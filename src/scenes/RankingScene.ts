@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playMusic } from '../music';
 import { askShopName } from '../install/nameDialog';
 import { fetchMyRank, fetchTop, myShopId, rankingEnabled, syncShop, type RankRow } from '../net/ranking';
 import { shopRow, type Board } from '../net/rankingRows';
@@ -34,6 +35,7 @@ export class RankingScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('menu');
     const bg = this.add.graphics();
     bg.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
     const g = this.add.graphics().setDepth(10);

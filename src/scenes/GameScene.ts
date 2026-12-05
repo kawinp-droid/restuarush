@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { musicJingle, playMusic, setMusicTempo, stopMusic } from '../music';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddTopping } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
@@ -80,6 +81,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.input.dragDistanceThreshold = 8;
+    playMusic('kitchen');
     const stats = this.stats();
     const seed = (Date.now() ^ (this.level * 7919)) >>> 0;
     if (this.mode === 'endless') {
@@ -379,6 +381,7 @@ export class GameScene extends Phaser.Scene {
   pause(title: string): void {
     if (this.finished || this.pauseLayer) return;
     if (this.counting) this.cancelCountdown();
+    stopMusic();
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
     bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
@@ -394,6 +397,8 @@ export class GameScene extends Phaser.Scene {
     unlockAudio();
     this.pauseLayer?.destroy();
     this.pauseLayer = null;
+    playMusic('kitchen');
+    if (Math.ceil(this.s.timeLeft) <= 10) setMusicTempo(1.25);
     if (this.counting && !this.introUp) this.startCountdown();
   }
 
@@ -445,7 +450,8 @@ export class GameScene extends Phaser.Scene {
     updateSave((sv) => ({ ...(endless ? recordEndless(sv, coins) : recordRound(sv, this.level, coins, stars)), syncPending: true }));
     void syncShop();
     this.syncAll();
-    sfx(endless || stars > 0 ? 'win' : 'lose');
+    stopMusic();
+    if (!musicJingle(endless || stars > 0 ? 'win' : 'end')) sfx(endless || stars > 0 ? 'win' : 'lose');
     const g = this.add.graphics().setDepth(90);
     g.fillStyle(0x000000, 0.45).fillRect(0, 0, W, H);
     const t = text(this, W / 2, H / 2, endless ? 'ปิดร้าน!' : 'หมดเวลา!', 96, '#ffffff', true).setStroke('#2a1430', 12).setDepth(91).setScale(0.3);
@@ -470,6 +476,7 @@ export class GameScene extends Phaser.Scene {
     this.timeText.setColor(sec <= 10 ? TXT.bad : '#ffffff');
     if (sec !== this.lastSec) {
       if (sec <= 10 && sec > 0 && this.lastSec !== -1) {
+        if (sec === 10) setMusicTempo(1.25);
         this.pop(this.timeText, 1.3);
         sfx('tick');
       }

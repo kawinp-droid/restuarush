@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { setMusicMuted } from '../music';
+import { getSave } from '../saveStore';
 import { ASSET_KEYS } from '../assets';
 import { RASTER, rasterKeys } from '../view/art';
 import { sfx, unlockAudio } from '../audio';
@@ -26,6 +28,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   async create(): Promise<void> {
+    setMusicMuted(getSave().musicMuted);
     try {
       await Promise.all([document.fonts.load(`36px ${FONT}`), document.fonts.load(`bold 36px ${FONT}`)]);
     } catch {

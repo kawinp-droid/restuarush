@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playMusic, setMusicMuted } from '../music';
 import { setMuted } from '../audio';
 import { askShopName } from '../install/nameDialog';
 import { syncShop } from '../net/ranking';
@@ -15,6 +16,8 @@ export class MenuScene extends Phaser.Scene {
   create(): void {
     const save = getSave();
     setMuted(save.muted);
+    setMusicMuted(save.musicMuted);
+    playMusic('menu');
     nightBg(this, 360);
 
     coinBadge(this, save.coins);
@@ -33,11 +36,16 @@ export class MenuScene extends Phaser.Scene {
     button(this, 850, 420, 'เปิดร้าน', () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 96, size: 46, fill: COLORS.lettuce });
     button(this, 745, 532, 'อัพเกรด', () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 84, size: 34, fill: COLORS.mustard });
     button(this, 955, 532, 'Ranking', () => this.scene.start('Ranking'), { w: 205, h: 84, size: 34, fill: COLORS.sky });
-    const sound = button(this, 850, 640, save.muted ? 'เสียง: ปิด' : 'เสียง: เปิด', () => {
+    const sound = button(this, 745, 636, save.muted ? 'เสียง: ปิด' : 'เสียง: เปิด', () => {
       const s = updateSave((d) => ({ ...d, muted: !d.muted }));
       setMuted(s.muted);
       (sound.getData('label') as Phaser.GameObjects.Text).setText(s.muted ? 'เสียง: ปิด' : 'เสียง: เปิด');
-    }, { w: 400, h: 72, size: 30, fill: 0xffffff });
+    }, { w: 205, h: 68, size: 28, fill: 0xffffff });
+    const music = button(this, 955, 636, save.musicMuted ? 'เพลง: ปิด' : 'เพลง: เปิด', () => {
+      const s = updateSave((d) => ({ ...d, musicMuted: !d.musicMuted }));
+      setMusicMuted(s.musicMuted);
+      (music.getData('label') as Phaser.GameObjects.Text).setText(s.musicMuted ? 'เพลง: ปิด' : 'เพลง: เปิด');
+    }, { w: 205, h: 68, size: 28, fill: 0xffffff });
   }
 
   private rename(label: Phaser.GameObjects.Text): void {

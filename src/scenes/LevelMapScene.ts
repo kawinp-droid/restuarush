@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playMusic } from '../music';
 import { fit } from '../view/art';
 import { LEVEL_CAP } from '../core/config';
 import { highestUnlockedLevel } from '../core/save';
@@ -19,6 +20,7 @@ export class LevelMapScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('menu');
     const save = getSave();
     const unlocked = highestUnlockedLevel(save);
     const shown = LEVEL_CAP !== null && unlocked >= LEVEL_CAP ? unlocked : unlocked + 1;

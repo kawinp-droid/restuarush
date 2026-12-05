@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playMusic } from '../music';
 import { LEVEL_CAP } from '../core/config';
 import { getLevelSpec } from '../core/levels';
 import type { Stars } from '../core/types';
@@ -15,6 +16,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   create(data: ResultData): void {
+    playMusic('menu');
     const { level, coins, stars } = data;
     // Display only: GameScene already saved this round when time ran out.
     const save = getSave();

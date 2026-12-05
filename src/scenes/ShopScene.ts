@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playMusic } from '../music';
 import { buyUpgrade, highestUnlockedLevel } from '../core/save';
 import { isUpgradeVisible, UPGRADES, upgradeCost, type UpgradeId } from '../core/upgrades';
 import { sfx } from '../audio';
@@ -38,6 +39,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('menu');
     this.children.removeAll(true);
     const save = getSave();
     const bg = this.add.graphics();
