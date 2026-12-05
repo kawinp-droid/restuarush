@@ -10,7 +10,7 @@ export const MENU_UNLOCK: Record<MenuId, number> = { burger: 1, fries: 4, soda: 
 export const MENU_ORDER: MenuId[] = ['burger', 'fries', 'soda', 'pizza', 'icecream'];
 export const SPECIAL_FROM_LEVEL = 10;
 /** Highest playable level; null = endless. */
-export const LEVEL_CAP: number | null = 10;
+export const LEVEL_CAP: number | null = null;
 
 // ---- Economy ----
 export const PRICES = { burger: 10, burgerTopping: 2, fries: 6, soda: 5, pizza: 14, pizzaTopping: 3, icecreamPerScoop: 4 };
@@ -49,3 +49,4 @@ export const EPS = 1e-9;
 
 // ---- Upgrades ----
 export const UPGRADE_COST_GROWTH = 1.6;
+export const ICE_SCOOP_SEC = 0.6;

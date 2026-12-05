@@ -1,4 +1,4 @@
-import type { OrderItem, Topping } from './types';
+import type { OrderItem, PizzaTopping, Topping } from './types';
 
 export interface Plate { bun: boolean; patty: boolean; toppings: Topping[] }
 
@@ -24,4 +24,19 @@ export function plateToItem(p: Plate): OrderItem | null {
 
 export function plateIsEmpty(p: Plate): boolean {
   return !p.bun && !p.patty && p.toppings.length === 0;
+}
+
+export interface PizzaPrep { hasBase: boolean; topping: PizzaTopping | null }
+export const createPizzaPrep = (): PizzaPrep => ({ hasBase: false, topping: null });
+
+export function prepAddBase(p: PizzaPrep): boolean {
+  if (p.hasBase) return false;
+  p.hasBase = true;
+  return true;
+}
+
+export function prepAddTopping(p: PizzaPrep, t: PizzaTopping): boolean {
+  if (!p.hasBase || p.topping) return false;
+  p.topping = t;
+  return true;
 }

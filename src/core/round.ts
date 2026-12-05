@@ -1,11 +1,14 @@
-import { createPlate, type Plate } from './assembly';
+import { createPizzaPrep, createPlate, type PizzaPrep, type Plate } from './assembly';
 import { EPS, MAX_DT, ROUND_SECONDS } from './config';
 import { createCustomer, type Customer } from './customers';
 import { customerPayout, starsFor } from './economy';
 import { getLevelSpec, type LevelSpec } from './levels';
 import { isComplete, tryServe } from './order';
 import { createRng, type Rng } from './rng';
-import { createFryer, createGrill, fryerTick, grillTick, type Fryer, type Grill } from './stations';
+import {
+  createFryer, createGrill, createIceCream, createOven, createSoda, fryerTick, grillTick, iceTick, ovenTick, sodaTick,
+  type Fryer, type Grill, type IceCream, type Oven, type Soda,
+} from './stations';
 import type { KitchenStats, OrderItem, Stars } from './types';
 
 export type RoundEvent =
@@ -28,6 +31,10 @@ export interface RoundState {
   grill: Grill;
   fryer: Fryer;
   plate: Plate;
+  soda: Soda;
+  pizzaPrep: PizzaPrep;
+  oven: Oven;
+  icecream: IceCream;
 }
 
 export const FIRST_SPAWN_SEC = 1;
@@ -47,6 +54,10 @@ export function createRound(level: number, stats: KitchenStats, seed: number): R
     grill: createGrill(stats.grillSlots),
     fryer: createFryer(),
     plate: createPlate(),
+    soda: createSoda(),
+    pizzaPrep: createPizzaPrep(),
+    oven: createOven(),
+    icecream: createIceCream(),
   };
 }
 
@@ -67,6 +78,9 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   s.timeLeft = Math.max(0, s.timeLeft - dt);
   grillTick(s.grill, dt, s.stats);
   fryerTick(s.fryer, dt, s.stats);
+  sodaTick(s.soda, dt, s.stats);
+  ovenTick(s.oven, dt, s.stats);
+  iceTick(s.icecream, dt);
   s.slots.forEach((c, slot) => {
     if (!c) return;
     c.patienceLeft = Math.max(0, c.patienceLeft - dt);

@@ -136,3 +136,15 @@ test('same seed gives identical event log', () => {
 test('level spec is attached', () => {
   expect(createRound(4, baseStats, 1).spec).toEqual(getLevelSpec(4));
 });
+
+test('round has phase 2 stations', () => {
+  const s = createRound(16, baseStats, 1);
+  expect(s.soda.phase).toBe('empty');
+  expect(s.oven.phase).toBe('empty');
+  expect(s.icecream.cone).toBe(0);
+  expect(s.pizzaPrep.hasBase).toBe(false);
+  s.soda.phase = 'filling';
+  s.soda.t = 0;
+  advance(s, 3.05);
+  expect(s.soda.phase).toBe('full');
+});

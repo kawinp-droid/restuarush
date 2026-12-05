@@ -1,5 +1,6 @@
-import { EPS } from './config';
-import type { KitchenStats } from './types';
+import type { PizzaPrep } from './assembly';
+import { EPS, ICE_SCOOP_SEC } from './config';
+import type { KitchenStats, OrderItem, PizzaTopping } from './types';
 
 export type GrillPhase = 'empty' | 'side1' | 'needFlip' | 'side2' | 'done' | 'burnt';
 /** t = seconds spent in the current phase. */
@@ -78,4 +79,109 @@ export function fryerTick(f: Fryer, dt: number, stats: KitchenStats): void {
     f.t = 0;
     f.portions = stats.fryerPortions;
   }
+}
+
+// ---------- Phase 2: soda, oven, ice cream ----------
+
+export interface Soda { phase: 'empty' | 'filling' | 'full'; t: number }
+export const createSoda = (): Soda => ({ phase: 'empty', t: 0 });
+
+export function sodaStart(s: Soda): boolean {
+  if (s.phase !== 'empty') return false;
+  s.phase = 'filling';
+  s.t = 0;
+  return true;
+}
+
+export function sodaTake(s: Soda): boolean {
+  if (s.phase !== 'full') return false;
+  s.phase = 'empty';
+  s.t = 0;
+  return true;
+}
+
+export function sodaTick(s: Soda, dt: number, stats: KitchenStats): void {
+  if (s.phase !== 'filling') return;
+  s.t += dt;
+  if (s.t >= stats.sodaFillSec - EPS) {
+    s.phase = 'full';
+    s.t = 0;
+  }
+}
+
+export interface Oven { phase: 'empty' | 'baking' | 'done' | 'burnt'; t: number; topping: PizzaTopping | null }
+export const createOven = (): Oven => ({ phase: 'empty', t: 0, topping: null });
+
+export function ovenInsert(o: Oven, p: PizzaPrep): boolean {
+  if (o.phase !== 'empty' || !p.hasBase) return false;
+  o.phase = 'baking';
+  o.t = 0;
+  o.topping = p.topping;
+  p.hasBase = false;
+  p.topping = null;
+  return true;
+}
+
+export function ovenTake(o: Oven): OrderItem | null {
+  if (o.phase !== 'done') return null;
+  const item: OrderItem = { kind: 'pizza', topping: o.topping };
+  o.phase = 'empty';
+  o.t = 0;
+  o.topping = null;
+  return item;
+}
+
+export function ovenTrash(o: Oven): boolean {
+  if (o.phase !== 'burnt' && o.phase !== 'done') return false;
+  o.phase = 'empty';
+  o.t = 0;
+  o.topping = null;
+  return true;
+}
+
+export function ovenTick(o: Oven, dt: number, stats: KitchenStats): void {
+  if (o.phase !== 'baking' && o.phase !== 'done') return;
+  o.t += dt;
+  const d = o.phase === 'baking' ? stats.ovenBakeSec : stats.ovenBurnSec;
+  if (o.t >= d - EPS) {
+    o.t -= d;
+    o.phase = o.phase === 'baking' ? 'done' : 'burnt';
+    if (o.phase === 'done' && o.t >= stats.ovenBurnSec - EPS) {
+      o.t -= stats.ovenBurnSec;
+      o.phase = 'burnt';
+    }
+  }
+}
+
+export interface IceCream { holding: boolean; holdT: number; cone: 0 | 1 | 2 | 3 }
+export const createIceCream = (): IceCream => ({ holding: false, holdT: 0, cone: 0 });
+
+export function iceHoldStart(m: IceCream): boolean {
+  if (m.cone !== 0 || m.holding) return false;
+  m.holding = true;
+  m.holdT = 0;
+  return true;
+}
+
+/** Scoops the current hold would give (1..3). */
+export function iceScoops(holdT: number): 1 | 2 | 3 {
+  return Math.min(3, 1 + Math.floor((holdT + EPS) / ICE_SCOOP_SEC)) as 1 | 2 | 3;
+}
+
+export function iceHoldEnd(m: IceCream): void {
+  if (!m.holding) return;
+  m.holding = false;
+  m.cone = iceScoops(m.holdT);
+}
+
+export function iceTake(m: IceCream): OrderItem | null {
+  if (m.cone === 0) return null;
+  const item: OrderItem = { kind: 'icecream', scoops: m.cone };
+  m.cone = 0;
+  m.holdT = 0;
+  return item;
+}
+
+export function iceTick(m: IceCream, dt: number): void {
+  if (m.holding) m.holdT += dt;
 }

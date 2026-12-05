@@ -106,3 +106,101 @@ describe('fryer', () => {
     expect(fryerTakePortion(f)).toBe(false);
   });
 });
+
+import {
+  createIceCream, createOven, createSoda, iceHoldEnd, iceHoldStart, iceTake, iceTick,
+  ovenInsert, ovenTake, ovenTick, ovenTrash, sodaStart, sodaTake, sodaTick,
+} from '../../src/core/stations';
+import { createPizzaPrep, prepAddBase, prepAddTopping } from '../../src/core/assembly';
+
+describe('soda', () => {
+  test('fills in sodaFillSec, one cup at a time', () => {
+    const s = createSoda();
+    expect(sodaTake(s)).toBe(false);
+    expect(sodaStart(s)).toBe(true);
+    expect(sodaStart(s)).toBe(false);
+    sodaTick(s, 2.9, baseStats);
+    expect(s.phase).toBe('filling');
+    sodaTick(s, 0.2, baseStats);
+    expect(s.phase).toBe('full');
+    expect(sodaTake(s)).toBe(true);
+    expect(s.phase).toBe('empty');
+  });
+});
+
+describe('pizza', () => {
+  test('topping needs a base first, and only one topping', () => {
+    const p = createPizzaPrep();
+    expect(prepAddTopping(p, 'mushroom')).toBe(false);
+    expect(prepAddBase(p)).toBe(true);
+    expect(prepAddBase(p)).toBe(false);
+    expect(prepAddTopping(p, 'mushroom')).toBe(true);
+    expect(prepAddTopping(p, 'pepperoni')).toBe(false);
+  });
+
+  test('oven bakes then burns', () => {
+    const o = createOven();
+    const p = createPizzaPrep();
+    expect(ovenInsert(o, p)).toBe(false); // no base
+    prepAddBase(p);
+    prepAddTopping(p, 'pepperoni');
+    expect(ovenInsert(o, p)).toBe(true);
+    expect(p).toEqual({ hasBase: false, topping: null });
+    expect(ovenTake(o)).toBeNull();
+    ovenTick(o, 6, baseStats);
+    expect(o.phase).toBe('done');
+    ovenTick(o, 6, baseStats);
+    expect(o.phase).toBe('burnt');
+    expect(ovenTake(o)).toBeNull();
+    expect(ovenTrash(o)).toBe(true);
+    expect(o.phase).toBe('empty');
+  });
+
+  test('taking a done pizza returns the item and empties the oven', () => {
+    const o = createOven();
+    const p = createPizzaPrep();
+    prepAddBase(p);
+    ovenInsert(o, p);
+    ovenTick(o, 6, baseStats);
+    expect(ovenTake(o)).toEqual({ kind: 'pizza', topping: null });
+    expect(o.phase).toBe('empty');
+  });
+
+  test('oven refuses a second pizza while busy', () => {
+    const o = createOven();
+    const p = createPizzaPrep();
+    prepAddBase(p);
+    ovenInsert(o, p);
+    prepAddBase(p);
+    expect(ovenInsert(o, p)).toBe(false);
+    expect(p.hasBase).toBe(true);
+  });
+});
+
+describe('ice cream', () => {
+  const hold = (sec: number) => {
+    const m = createIceCream();
+    expect(iceHoldStart(m)).toBe(true);
+    for (let t = 0; t < sec - 1e-9; t += 0.1) iceTick(m, 0.1);
+    iceHoldEnd(m);
+    return m;
+  };
+  test('scoops = 1 + floor(hold / 0.6), max 3', () => {
+    expect(hold(0.5).cone).toBe(1);
+    expect(hold(0.7).cone).toBe(2);
+    expect(hold(1.3).cone).toBe(3);
+    expect(hold(5).cone).toBe(3);
+  });
+  test('cannot start while a cone is waiting; take resets', () => {
+    const m = hold(0.7);
+    expect(iceHoldStart(m)).toBe(false);
+    expect(iceTake(m)).toEqual({ kind: 'icecream', scoops: 2 });
+    expect(m.cone).toBe(0);
+    expect(iceTake(m)).toBeNull();
+  });
+  test('releasing without holding does nothing', () => {
+    const m = createIceCream();
+    iceHoldEnd(m);
+    expect(m.cone).toBe(0);
+  });
+});

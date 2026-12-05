@@ -43,3 +43,15 @@ test('patience uses type multiplier and upgrade multiplier', () => {
   expect(c.tipMult).toBe(1);
   expect(c.order.served.every((s) => !s)).toBe(true);
 });
+
+test('level 30: 2000 customers include all types; big orders have max+1 items', () => {
+  const spec = getLevelSpec(30);
+  const rng = createRng(11);
+  const types = new Set<string>();
+  for (let i = 0; i < 2000; i++) {
+    const c = createCustomer(i, spec, rng, 1);
+    types.add(c.type);
+    if (c.type === 'bigOrder') expect(c.order.items.length).toBe(spec.maxItemsPerOrder + 1);
+  }
+  expect(types.size).toBe(3);
+});

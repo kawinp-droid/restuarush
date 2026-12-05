@@ -54,3 +54,7 @@ test('buyUpgrade spends coins, refuses when poor or maxed', () => {
   expect(s.upgrades.grillSpeed).toBe(1);
   expect(buyUpgrade({ ...defaultSave(), coins: 9999, upgrades: { counter: 1 } }, 'counter')).toBeNull();
 });
+
+test('endless mode: level 10 stars unlock level 11', () => {
+  expect(highestUnlockedLevel({ ...defaultSave(), stars: { 10: 1 } }, null)).toBe(11);
+});
