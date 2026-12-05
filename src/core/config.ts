@@ -46,3 +46,6 @@ export const OVEN_BAKE_SEC = 6;
 export const OVEN_BURN_SEC = 6;
 export const CUSTOMER_SLOTS = 3;
 export const EPS = 1e-9;
+
+// ---- Upgrades ----
+export const UPGRADE_COST_GROWTH = 1.6;
