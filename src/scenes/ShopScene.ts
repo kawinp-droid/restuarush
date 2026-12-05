@@ -26,14 +26,15 @@ export class ShopScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.children.removeAll();
+    this.children.removeAll(true);
     const save = getSave();
     const g = this.add.graphics();
-    g.fillStyle(0xfff1d6, 1).fillRect(0, 0, W, H);
-    g.fillStyle(COLORS.mustard, 1).fillRect(0, 0, W, 120);
-    g.lineStyle(4, COLORS.ink, 1).lineBetween(0, 120, W, 120);
-    text(this, 180, 60, 'อัพเกรดร้าน', 44, '#3b2414', true).setOrigin(0, 0.5);
-    button(this, 90, 60, 'กลับ', () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff, color: '#3b2414' });
+    g.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
+    g.fillStyle(COLORS.nightDeep, 0.95).fillRect(0, 0, W, 120);
+    g.fillStyle(COLORS.ink, 1).fillRect(0, 118, W, 6);
+    g.fillStyle(COLORS.mustard, 1).fillRect(0, 118, W, 3);
+    text(this, 180, 60, 'อัพเกรดร้าน', 44, '#ffffff', true).setOrigin(0, 0.5);
+    button(this, 90, 60, 'กลับ', () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff });
     coinBadge(this, save.coins);
 
     const top = highestUnlockedLevel(save);
@@ -44,14 +45,15 @@ export class ShopScene extends Phaser.Scene {
       const lvl = save.upgrades[u.id] ?? 0;
       const cost = upgradeCost(u, lvl);
       const rg = this.add.graphics();
-      rg.fillStyle(0xffffff, 1).fillRoundedRect(20, y - rowH / 2 + 6, W - 40, rowH - 12, 20);
-      rg.lineStyle(3, COLORS.ink, 1).strokeRoundedRect(20, y - rowH / 2 + 6, W - 40, rowH - 12, 20);
+      rg.fillStyle(COLORS.ink, 1).fillRoundedRect(17, y - rowH / 2 + 3, W - 34, rowH - 6, 22);
+      rg.fillStyle(COLORS.panel, 1).fillRoundedRect(20, y - rowH / 2 + 6, W - 40, rowH - 12, 20);
+      rg.fillStyle(0x4a3d88, 1).fillRoundedRect(30, y - rowH / 2 + 14, 92, rowH - 28, 16);
       const icon = this.add.image(76, y, ICON[u.id]);
       icon.setScale(64 / Math.max(icon.width, icon.height));
-      text(this, 130, y - 16, u.nameTh, 30, '#3b2414', true).setOrigin(0, 0.5);
-      text(this, 130, y + 20, `${u.descTh} · ระดับ ${lvl}/${u.maxLevel}`, 22, '#8a5a36').setOrigin(0, 0.5);
+      text(this, 130, y - 16, u.nameTh, 30, '#ffffff', true).setOrigin(0, 0.5);
+      text(this, 130, y + 20, `${u.descTh} · ระดับ ${lvl}/${u.maxLevel}`, 22, '#c9bdf0').setOrigin(0, 0.5);
       if (cost === null) {
-        text(this, W - 120, y, 'เต็มแล้ว', 28, '#2e9e44', true);
+        text(this, W - 120, y, 'เต็มแล้ว', 28, '#5ee07a', true);
         return;
       }
       const b = button(this, W - 120, y, `${cost}`, () => {

@@ -1,42 +1,66 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
+import { H, W } from './layout';
 
 export const FONT = 'Kanit';
-export const INK = '#3b2414';
+/** Outline colour shared with the SVG art (anime cel style). */
+export const INK = '#2a1430';
 export const COLORS = {
-  cream: 0xffe9c7, ink: 0x3b2414, tomato: 0xe94f37, mustard: 0xf6b93b, lettuce: 0x6ab04c,
-  wood: 0xc68b59, woodDark: 0x8a5a36, tile: 0xfff6e6, sky: 0x7ec4cf, grey: 0xb8a99a,
+  ink: 0x2a1430, tomato: 0xff4f8b, mustard: 0xffc93c, lettuce: 0x4cc96a, sky: 0x7fd6ff,
+  grey: 0x6a6488, indigo: 0x5a6be0, night: 0x2b2350, nightDeep: 0x1a1430, panel: 0x3a2f6e, lavender: 0xd8ccff,
+  wood: 0xb9845a,
 };
+/** Text colours used across scenes. */
+export const TXT = { main: '#ffffff', soft: '#c9bdf0', gold: '#ffd23f', pink: '#ff7eb6', good: '#5ee07a', bad: '#ff6b7a' };
 
-export function text(scene: Phaser.Scene, x: number, y: number, str: string, size = 36, color = INK, bold = false): Phaser.GameObjects.Text {
-  return scene.add.text(x, y, str, {
-    fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal',
-    padding: { top: Math.round(size * 0.25), bottom: Math.round(size * 0.1) },
-  }).setOrigin(0.5);
+/** Multiply each RGB channel by `f` (f<1 darkens, f>1 lightens toward white). */
+export function shade(color: number, f: number): number {
+  const ch = (c: number) => Math.round(f <= 1 ? c * f : c + (255 - c) * (f - 1));
+  const r = ch((color >> 16) & 255), g = ch((color >> 8) & 255), b = ch(color & 255);
+  return (Math.min(255, r) << 16) | (Math.min(255, g) << 8) | Math.min(255, b);
 }
 
-export interface ButtonOpts { w?: number; h?: number; fill?: number; size?: number; color?: string; disabled?: boolean }
+export function text(scene: Phaser.Scene, x: number, y: number, str: string, size = 36, color = TXT.main, bold = false): Phaser.GameObjects.Text {
+  const t = scene.add.text(x, y, str, {
+    fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal',
+    padding: { top: Math.round(size * 0.25), bottom: Math.round(size * 0.1), left: 4, right: 4 },
+  }).setOrigin(0.5);
+  if (bold) t.setStroke(INK, Math.max(4, Math.round(size * 0.16)));
+  return t;
+}
 
-/** Rounded button with a press-scale tween. Returns the container; set `.setData('disabled', true)` to grey it. */
+export interface ButtonOpts { w?: number; h?: number; fill?: number; size?: number; disabled?: boolean }
+
+/** White is the old "secondary" colour; in the night palette that becomes indigo. */
+const tone = (f: number): number => (f === 0xffffff ? COLORS.indigo : f);
+
+function drawButton(g: Phaser.GameObjects.Graphics, w: number, h: number, fill: number): void {
+  const r = Math.min(22, h / 3);
+  g.clear();
+  g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 14, r + 3);
+  g.fillStyle(shade(fill, 0.6), 1).fillRoundedRect(-w / 2, -h / 2 + 8, w, h, r);
+  g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, r);
+  g.fillStyle(shade(fill, 0.82), 1).fillRoundedRect(-w / 2, h / 2 - h * 0.34, w, h * 0.34, { tl: 0, tr: 0, bl: r, br: r });
+  g.fillStyle(0xffffff, 0.35).fillRoundedRect(-w / 2 + 14, -h / 2 + 7, w - 28, Math.max(6, h * 0.16), Math.max(3, h * 0.08));
+  g.lineStyle(3, shade(fill, 1.55), 1).strokeRoundedRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, r - 2);
+}
+
+/** Cel-shaded button with a press-scale tween. Returns the container. */
 export function button(scene: Phaser.Scene, x: number, y: number, label: string, onTap: () => void, opts: ButtonOpts = {}): Phaser.GameObjects.Container {
-  const { w = 320, h = 96, fill = COLORS.tomato, size = 40, color = '#ffffff', disabled = false } = opts;
+  const { w = 320, h = 96, size = 40, disabled = false } = opts;
+  const fill = tone(opts.fill ?? COLORS.tomato);
   const g = scene.add.graphics();
-  const draw = (f: number) => {
-    g.clear();
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2, -h / 2 + 6, w, h, 24);
-    g.fillStyle(f, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 24);
-    g.lineStyle(5, COLORS.ink, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 24);
-  };
+  const draw = (f: number) => drawButton(g, w, h, tone(f));
   draw(disabled ? COLORS.grey : fill);
-  const t = text(scene, 0, 0, label, size, color, true);
-  const c = scene.add.container(x, y, [g, t]).setSize(w, h + 6);
+  const t = text(scene, 0, -2, label, size, TXT.main, true);
+  const c = scene.add.container(x, y, [g, t]).setSize(w, h + 10);
   c.setData('label', t);
   c.setData('redraw', draw);
   c.setData('disabled', disabled);
   c.setInteractive({ useHandCursor: true });
   c.on('pointerdown', () => {
     if (c.getData('disabled')) return;
-    scene.tweens.add({ targets: c, scale: 0.94, duration: 60, yoyo: true });
+    pressPop(scene, c, 0.94);
   });
   c.on('pointerup', () => {
     if (c.getData('disabled')) return;
@@ -46,40 +70,80 @@ export function button(scene: Phaser.Scene, x: number, y: number, label: string,
   return c;
 }
 
+/** Press feedback that always returns to the object's resting scale (safe to spam). */
+export function pressPop(scene: Phaser.Scene, obj: Phaser.GameObjects.Container, to: number): void {
+  const base = (obj.getData('baseScale') as number | undefined) ?? obj.scale;
+  obj.setData('baseScale', base);
+  scene.tweens.killTweensOf(obj);
+  obj.setScale(base);
+  scene.tweens.add({ targets: obj, scale: base * to, duration: 60, yoyo: true, onComplete: () => obj.setScale(base) });
+}
+
 export function setButtonEnabled(c: Phaser.GameObjects.Container, enabled: boolean, fill = COLORS.tomato): void {
   c.setData('disabled', !enabled);
   (c.getData('redraw') as (f: number) => void)(enabled ? fill : COLORS.grey);
 }
 
-/** Simple rounded panel. */
-export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill = 0xffffff): Phaser.GameObjects.Graphics {
+/** Night-purple panel with a light rim. */
+export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill: number = COLORS.panel): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics({ x, y });
-  g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2, -h / 2 + 6, w, h, 28);
-  g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 28);
-  g.lineStyle(5, COLORS.ink, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 28);
+  g.fillStyle(0x000000, 0.35).fillRoundedRect(-w / 2 + 4, -h / 2 + 12, w, h, 28);
+  g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 30);
+  g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 26);
+  g.fillStyle(0xffffff, 0.07).fillRoundedRect(-w / 2, -h / 2, w, 70, { tl: 26, tr: 26, bl: 0, br: 0 });
+  g.lineStyle(3, COLORS.lavender, 0.8).strokeRoundedRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 16, 20);
   return g;
 }
 
 /** Square tappable kitchen tile with an icon. */
-export function tile(scene: Phaser.Scene, x: number, y: number, key: string, onTap: () => void, size = 104, iconScale = 0.72, fill = 0xffffff): Phaser.GameObjects.Container {
+export function tile(scene: Phaser.Scene, x: number, y: number, key: string, onTap: () => void, size = 104, iconScale = 0.72, fill = 0xf4f1ff): Phaser.GameObjects.Container {
   const g = scene.add.graphics();
-  g.fillStyle(COLORS.ink, 1).fillRoundedRect(-size / 2, -size / 2 + 5, size, size, 20);
-  g.fillStyle(fill, 1).fillRoundedRect(-size / 2, -size / 2, size, size, 20);
-  g.lineStyle(4, COLORS.ink, 1).strokeRoundedRect(-size / 2, -size / 2, size, size, 20);
-  const img = scene.add.image(0, 0, key);
+  g.fillStyle(COLORS.ink, 1).fillRoundedRect(-size / 2 - 3, -size / 2 - 3, size + 6, size + 12, 20);
+  g.fillStyle(shade(fill, 0.72), 1).fillRoundedRect(-size / 2, -size / 2 + 6, size, size, 18);
+  g.fillStyle(fill, 1).fillRoundedRect(-size / 2, -size / 2, size, size, 18);
+  g.fillStyle(0xffffff, 0.6).fillRoundedRect(-size / 2 + 10, -size / 2 + 6, size - 20, 8, 4);
+  const img = scene.add.image(0, 2, key);
   const s = (size * iconScale) / Math.max(img.width, img.height);
   img.setScale(s);
-  const c = scene.add.container(x, y, [g, img]).setSize(size, size + 5);
+  const c = scene.add.container(x, y, [g, img]).setSize(size, size + 6);
   c.setInteractive({ useHandCursor: true });
-  c.on('pointerdown', () => scene.tweens.add({ targets: c, scale: 0.92, duration: 50, yoyo: true }));
+  c.on('pointerdown', () => pressPop(scene, c, 0.9));
   c.on('pointerup', onTap);
   return c;
 }
 
-/** Thin progress bar drawn into `g` centered at (x,y). */
+/** Progress bar drawn into `g` centered at (x,y). */
 export function bar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, frac: number, color: number): void {
   g.fillStyle(COLORS.ink, 1).fillRoundedRect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6, (h + 6) / 2);
-  g.fillStyle(0xffffff, 1).fillRoundedRect(x - w / 2, y - h / 2, w, h, h / 2);
+  g.fillStyle(COLORS.nightDeep, 1).fillRoundedRect(x - w / 2, y - h / 2, w, h, h / 2);
   const fw = Math.max(0, Math.min(1, frac)) * w;
-  if (fw > 1) g.fillStyle(color, 1).fillRoundedRect(x - w / 2, y - h / 2, fw, h, Math.min(h / 2, fw / 2));
+  if (fw > 2) {
+    const r = Math.min(h / 2, fw / 2);
+    g.fillStyle(color, 1).fillRoundedRect(x - w / 2, y - h / 2, fw, h, r);
+    g.fillStyle(0xffffff, 0.4).fillRect(x - w / 2 + r, y - h / 2 + 2, Math.max(0, fw - 2 * r), Math.max(1, h * 0.25));
+  }
+}
+
+/** Night-sky gradient backdrop with slowly turning light rays, used by every menu screen. */
+export function nightBg(scene: Phaser.Scene, raysY = 520): void {
+  const g = scene.add.graphics();
+  g.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
+  const rays = scene.add.image(W / 2, raysY, 'rays').setDisplaySize(2400, 2400).setAlpha(0.9);
+  scene.tweens.add({ targets: rays, angle: 360, duration: 60000, repeat: -1 });
+  // a few twinkling stars
+  for (let i = 0; i < 14; i++) {
+    const s = scene.add.image(Phaser.Math.Between(20, W - 20), Phaser.Math.Between(20, H - 20), 'spark')
+      .setDisplaySize(14, 14).setAlpha(0.2);
+    scene.tweens.add({ targets: s, alpha: 0.9, duration: Phaser.Math.Between(700, 1600), yoyo: true, repeat: -1, delay: i * 140 });
+  }
+}
+
+/** One-shot sparkle burst at (x,y). */
+export function burst(scene: Phaser.Scene, x: number, y: number, n = 12, tints = [0xffd23f, 0xff7eb6, 0x7fd6ff, 0xffffff]): void {
+  const em = scene.add.particles(0, 0, 'spark', {
+    speed: { min: 140, max: 360 }, angle: { min: 0, max: 360 }, scale: { start: 0.16, end: 0 },
+    lifespan: { min: 380, max: 700 }, rotate: { min: 0, max: 180 }, tint: tints, emitting: false,
+  }).setDepth(80);
+  em.explode(n, x, y);
+  scene.time.delayedCall(900, () => em.destroy());
 }

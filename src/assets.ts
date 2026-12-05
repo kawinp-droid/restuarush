@@ -8,5 +8,6 @@ export const ASSET_KEYS = [
   'face_happy', 'face_ok', 'face_angry', 'sweat',
   'soda_machine', 'soda_cup', 'oven', 'dough', 'pizza_base', 'pizza_burnt', 'pepperoni', 'mushroom',
   'icecream_machine', 'cone_1', 'cone_2', 'cone_3',
+  'bg_wall', 'counter', 'bg_kitchen', 'rays', 'spark',
 ] as const;
 export type AssetKey = (typeof ASSET_KEYS)[number];

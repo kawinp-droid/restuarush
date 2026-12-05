@@ -3,7 +3,7 @@ import { LEVEL_CAP } from '../core/config';
 import { highestUnlockedLevel } from '../core/save';
 import { getSave } from '../saveStore';
 import { H, W } from '../view/layout';
-import { button, COLORS, text } from '../view/ui';
+import { button, COLORS, nightBg, shade, text } from '../view/ui';
 import { coinBadge } from './MenuScene';
 
 const COLS = 4;
@@ -21,6 +21,7 @@ export class LevelMapScene extends Phaser.Scene {
     const save = getSave();
     const unlocked = highestUnlockedLevel(save);
     const shown = LEVEL_CAP !== null && unlocked >= LEVEL_CAP ? unlocked : unlocked + 1;
+    nightBg(this, 640);
     const list = this.add.container(0, 0);
     for (let l = 1; l <= shown; l++) {
       const x = W / 2 + ((l - 1) % COLS - (COLS - 1) / 2) * CELL;
@@ -30,10 +31,11 @@ export class LevelMapScene extends Phaser.Scene {
 
     // Header drawn on top of the scrolling list.
     const head = this.add.graphics().setDepth(50);
-    head.fillStyle(COLORS.tomato, 1).fillRect(0, 0, W, 120);
-    head.lineStyle(4, COLORS.ink, 1).lineBetween(0, 120, W, 120);
+    head.fillStyle(COLORS.nightDeep, 0.95).fillRect(0, 0, W, 120);
+    head.fillStyle(COLORS.ink, 1).fillRect(0, 118, W, 6);
+    head.fillStyle(COLORS.tomato, 1).fillRect(0, 118, W, 3);
     text(this, 180, 60, 'เลือกด่าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(51);
-    button(this, 90, 60, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff, color: '#3b2414' }).setDepth(51);
+    button(this, 90, 60, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(51);
     coinBadge(this, save.coins).setDepth(101);
 
     // Vertical drag-to-scroll when the list is taller than the screen.
@@ -53,12 +55,15 @@ export class LevelMapScene extends Phaser.Scene {
   private levelTile(x: number, y: number, level: number, open: boolean, stars: number): Phaser.GameObjects.Container {
     const g = this.add.graphics();
     const s = 128;
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-s / 2, -s / 2 + 6, s, s, 26);
-    g.fillStyle(open ? 0xffffff : COLORS.grey, 1).fillRoundedRect(-s / 2, -s / 2, s, s, 26);
-    g.lineStyle(5, COLORS.ink, 1).strokeRoundedRect(-s / 2, -s / 2, s, s, 26);
+    const f = open ? (stars > 0 ? 0x6a4fd0 : COLORS.tomato) : 0x2e2850;
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-s / 2 - 3, -s / 2 - 3, s + 6, s + 14, 28);
+    g.fillStyle(shade(f, 0.6), 1).fillRoundedRect(-s / 2, -s / 2 + 8, s, s, 26);
+    g.fillStyle(f, 1).fillRoundedRect(-s / 2, -s / 2, s, s, 26);
+    if (open) g.fillStyle(0xffffff, 0.3).fillRoundedRect(-s / 2 + 14, -s / 2 + 8, s - 28, 12, 6);
+    g.lineStyle(3, shade(f, 1.5), open ? 1 : 0.4).strokeRoundedRect(-s / 2 + 3, -s / 2 + 3, s - 6, s - 6, 23);
     const parts: Phaser.GameObjects.GameObject[] = [g];
     if (open) {
-      parts.push(text(this, 0, -12, String(level), 52, '#3b2414', true));
+      parts.push(text(this, 0, -12, String(level), 52, '#ffffff', true));
       for (let i = 0; i < 3; i++) {
         parts.push(this.add.image((i - 1) * 34, 36, i < stars ? 'star_on' : 'star_off').setDisplaySize(32, 32));
       }

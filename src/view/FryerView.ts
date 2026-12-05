@@ -21,7 +21,7 @@ export class FryerView {
     this.fries = scene.add.image(FRIES_READY.x, FRIES_READY.y, 'fries').setDisplaySize(96, 96).setDepth(33);
     this.fries.setInteractive({ useHandCursor: true });
     makeDraggable(scene, this.fries, { canDrag: () => fryer.phase === 'ready', targets: h.targets, onDrop: h.onFriesDrop });
-    this.count = text(scene, FRIES_READY.x + 42, FRIES_READY.y - 40, '', 30, '#ffffff', true).setDepth(34).setStroke('#3b2414', 6);
+    this.count = text(scene, FRIES_READY.x + 42, FRIES_READY.y - 40, '', 30, '#ffffff', true).setDepth(34).setStroke('#2a1430', 6);
   }
 
   sync(): void {

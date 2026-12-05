@@ -15,7 +15,7 @@ const game = new Phaser.Game({
   parent: 'game',
   width: 720,
   height: 1280,
-  backgroundColor: '#ffe9c7',
+  backgroundColor: '#1a1430',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
   scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene],

@@ -22,10 +22,10 @@ export class CustomerView {
     const bodyW = big ? 150 : 128;
     this.body = scene.add.image(0, 0, `customer_${(customer.id % 5) + 1}`);
     this.body.setDisplaySize(bodyW, bodyW * (140 / 120));
-    this.face = scene.add.image(0, -this.body.displayHeight * 0.12, 'face_happy').setDisplaySize(bodyW * 0.95, bodyW * 0.71);
+    // Face overlay shares the body's 120x140 frame.
+    this.face = scene.add.image(0, 0, 'face_happy').setDisplaySize(this.body.displayWidth, this.body.displayHeight);
     const parts: Phaser.GameObjects.GameObject[] = [this.body, this.face];
     if (customer.type === 'impatient') {
-      this.body.setTint(0xffb3b3);
       parts.push(scene.add.image(bodyW * 0.38, -this.body.displayHeight * 0.32, 'sweat').setDisplaySize(26, 29));
     }
     const bodyC = scene.add.container(0, CUSTOMER_Y - BUBBLE_TOP + 20, parts);
@@ -38,16 +38,19 @@ export class CustomerView {
     const bh = rows * (ICON + 8) + 16;
     this.bubbleBottom = bh;
     const bub = scene.add.graphics();
+    bub.fillStyle(0x000000, 0.3).fillRoundedRect(-bw / 2 + 3, 6, bw, bh, 18);
+    bub.fillStyle(COLORS.ink, 1).fillRoundedRect(-bw / 2 - 3, -3, bw + 6, bh + 6, 20);
+    bub.fillTriangle(-15, bh, 15, bh, 0, bh + 20);
     bub.fillStyle(0xffffff, 1).fillRoundedRect(-bw / 2, 0, bw, bh, 18);
-    bub.fillTriangle(-12, bh - 2, 12, bh - 2, 0, bh + 16);
-    bub.lineStyle(4, COLORS.ink, 1).strokeRoundedRect(-bw / 2, 0, bw, bh, 18);
+    bub.fillTriangle(-11, bh - 2, 11, bh - 2, 0, bh + 15);
+    bub.fillStyle(0xe8e2ff, 1).fillRoundedRect(-bw / 2, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
     const bubbleParts: Phaser.GameObjects.GameObject[] = [bub];
     items.forEach((it, i) => {
       const cx = cols === 1 ? 0 : (i % 2 === 0 ? -1 : 1) * (ICON / 2 + 6);
       const cy = 8 + (ICON + 8) * Math.floor(i / cols) + ICON / 2 + 4;
       const icon = itemIcon(scene, it, ICON);
       icon.setPosition(cx, cy);
-      const check = text(scene, cx + 18, cy + 14, '✓', 34, '#2e9e44', true).setVisible(false);
+      const check = text(scene, cx + 18, cy + 14, '✓', 34, '#3bc45a', true).setVisible(false);
       this.icons.push(icon);
       this.checks.push(check);
       bubbleParts.push(icon, check);

@@ -28,8 +28,10 @@ export class OvenView {
 
   constructor(private scene: Phaser.Scene, private getPrep: () => PizzaPrep, private oven: Oven, private stats: KitchenStats, h: OvenHandlers) {
     const board = scene.add.graphics().setDepth(29);
-    board.fillStyle(0xc68b59, 1).fillCircle(PIZZA_PREP.x, PIZZA_PREP.y, 72);
-    board.lineStyle(4, COLORS.ink, 1).strokeCircle(PIZZA_PREP.x, PIZZA_PREP.y, 72);
+    board.fillStyle(COLORS.ink, 1).fillCircle(PIZZA_PREP.x, PIZZA_PREP.y + 4, 75);
+    board.fillStyle(0x8a5a3a, 1).fillCircle(PIZZA_PREP.x, PIZZA_PREP.y + 4, 72);
+    board.fillStyle(COLORS.wood, 1).fillCircle(PIZZA_PREP.x, PIZZA_PREP.y, 72);
+    board.lineStyle(3, 0xe0b080, 1).strokeCircle(PIZZA_PREP.x, PIZZA_PREP.y, 60);
     this.prepC = scene.add.container(PIZZA_PREP.x, PIZZA_PREP.y).setSize(130, 130).setDepth(40);
     this.prepC.setInteractive({ useHandCursor: true });
     makeDraggable(scene, this.prepC, { canDrag: () => getPrep().hasBase, targets: h.targets, onDrop: h.onPrepDrop });
