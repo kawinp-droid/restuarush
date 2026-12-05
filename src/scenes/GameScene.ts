@@ -10,7 +10,8 @@ import {
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
 import { kitchenStats } from '../core/upgrades';
 import { getSave, updateSave } from '../saveStore';
-import { recordRound } from '../core/save';
+import { highestUnlockedLevel, recordEndless, recordRound } from '../core/save';
+import { endlessSpec } from '../core/endless';
 import { sfx, unlockAudio } from '../audio';
 import { AssemblyView } from '../view/AssemblyView';
 import { CustomerView } from '../view/CustomerView';
@@ -23,10 +24,13 @@ import { SodaView } from '../view/SodaView';
 import { COUNTER_Y, customerXs, FRYER, H, HUD_H, ICE, KITCHEN_Y, ROW_D_Y, SODA, TRASH, W } from '../view/layout';
 import { burst, button, COLORS, panel, shade, text, tile, TXT } from '../view/ui';
 
-export interface GameData { level: number }
+/** Challenge plays a numbered level; open-shop (endless) plays timed rounds with no target. */
+export interface GameData { level?: number; mode?: 'challenge' | 'endless' }
 
 export class GameScene extends Phaser.Scene {
   private level = 1;
+  private mode: 'challenge' | 'endless' = 'challenge';
+  private endlessRound = 1;
   private s!: RoundState;
   private customers: (CustomerView | null)[] = [];
   private xs: number[] = [];
@@ -57,6 +61,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   init(data: GameData): void {
+    this.mode = data.mode ?? 'challenge';
     this.level = data.level ?? 1;
     this.finished = false;
     this.introUp = false;
@@ -75,7 +80,16 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.input.dragDistanceThreshold = 8;
     const stats = this.stats();
-    this.s = createRound(this.level, stats, (Date.now() ^ (this.level * 7919)) >>> 0);
+    const seed = (Date.now() ^ (this.level * 7919)) >>> 0;
+    if (this.mode === 'endless') {
+      const save = getSave();
+      const spec = endlessSpec(save.endless.rounds, highestUnlockedLevel(save));
+      this.level = spec.level;
+      this.endlessRound = save.endless.rounds + 1;
+      this.s = createRound(spec.level, stats, seed, { spec, seconds: stats.openSec, scored: false });
+    } else {
+      this.s = createRound(this.level, stats, seed);
+    }
     this.roundSec = this.s.timeLeft;
     this.xs = customerXs(stats.customerSlots);
     this.customers = this.s.slots.map(() => null);
@@ -221,6 +235,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Before the first try of a level that introduces a menu item, explain it. */
   private maybeIntro(): boolean {
+    if (this.mode === 'endless') return false;
     if ((getSave().stars[this.level] ?? 0) > 0) return false;
     const intro = INTROS.find((i) => i.level === this.level);
     if (!intro) return false;
@@ -268,10 +283,11 @@ export class GameScene extends Phaser.Scene {
     pg.fillStyle(0xffffff, 1).fillRoundedRect(-9, -12, 7, 22, 3).fillRoundedRect(2, -12, 7, 22, 3);
     pauseBtn.add(pg);
     pauseBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => this.pause('หยุดชั่วคราว'));
-    text(this, 96, HUD_H / 2 - 2, `ด่าน ${this.level}`, 32, TXT.main, true).setOrigin(0, 0.5).setDepth(51);
+    const label = this.mode === 'endless' ? `เปิดร้าน · รอบ ${this.endlessRound}` : `ด่าน ${this.level}`;
+    text(this, 96, HUD_H / 2 - 2, label, 32, TXT.main, true).setOrigin(0, 0.5).setDepth(51);
     this.timeText = text(this, W / 2, 30, '', 44, '#ffffff', true).setDepth(51);
     this.timeBar = this.add.graphics().setDepth(49);
-    text(this, W / 2 + 110, 32, `เป้า ${this.s.spec.targetCoins}`, 26, TXT.soft).setOrigin(0, 0.5).setDepth(51);
+    if (this.mode === 'challenge') text(this, W / 2 + 110, 32, `เป้า ${this.s.spec.targetCoins}`, 26, TXT.soft).setOrigin(0, 0.5).setDepth(51);
     this.add.image(W - 168, 32, 'coin').setDisplaySize(42, 42).setDepth(51);
     this.coinText = text(this, W - 98, 32, '0', 32, TXT.gold, true).setDepth(51);
     this.comboText = text(this, W - 340, 32, '', 32, TXT.gold, true).setDepth(51);
@@ -367,8 +383,9 @@ export class GameScene extends Phaser.Scene {
     bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
     const t = text(this, W / 2, 190, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
     const resume = button(this, W / 2, 330, 'เล่นต่อ', () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
-    const quit = button(this, W / 2, 470, 'ออกจากด่าน', () => this.scene.start('LevelMap'), { w: 380, fill: 0xffffff });
-    const note = text(this, W / 2, 560, 'ออกกลางด่าน รอบนี้จะไม่ถูกบันทึก', 26, '#ffffff');
+    const endless = this.mode === 'endless';
+    const quit = button(this, W / 2, 470, endless ? 'ออกจากร้าน' : 'ออกจากด่าน', () => this.scene.start(endless ? 'Menu' : 'LevelMap'), { w: 380, fill: 0xffffff });
+    const note = text(this, W / 2, 560, endless ? 'ออกกลางรอบ เงินรอบนี้จะไม่ถูกบันทึก' : 'ออกกลางด่าน รอบนี้จะไม่ถูกบันทึก', 26, '#ffffff');
     this.pauseLayer = this.add.container(0, 0, [bg, t, resume, quit, note]).setDepth(200);
   }
 
@@ -423,17 +440,18 @@ export class GameScene extends Phaser.Scene {
   private finish(coins: number, stars: 0 | 1 | 2 | 3): void {
     this.finished = true;
     // Save right away: the app may be closed or evicted while the banner shows.
-    updateSave((sv) => recordRound(sv, this.level, coins, stars));
+    const endless = this.mode === 'endless';
+    updateSave((sv) => ({ ...(endless ? recordEndless(sv, coins) : recordRound(sv, this.level, coins, stars)), syncPending: true }));
     this.syncAll();
-    sfx(stars > 0 ? 'win' : 'lose');
+    sfx(endless || stars > 0 ? 'win' : 'lose');
     const g = this.add.graphics().setDepth(90);
     g.fillStyle(0x000000, 0.45).fillRect(0, 0, W, H);
-    const t = text(this, W / 2, H / 2, 'หมดเวลา!', 96, '#ffffff', true).setStroke('#2a1430', 12).setDepth(91).setScale(0.3);
+    const t = text(this, W / 2, H / 2, endless ? 'ปิดร้าน!' : 'หมดเวลา!', 96, '#ffffff', true).setStroke('#2a1430', 12).setDepth(91).setScale(0.3);
     this.tweens.add({ targets: t, scale: 1, duration: 300, ease: 'Back.Out' });
     this.input.enabled = false;
     this.time.delayedCall(1300, () => {
       this.input.enabled = true;
-      this.scene.start('Result', { level: this.level, coins, stars });
+      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0 } : { mode: 'challenge', level: this.level, coins, stars });
     });
   }
 

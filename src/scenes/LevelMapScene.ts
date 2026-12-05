@@ -76,7 +76,7 @@ export class LevelMapScene extends Phaser.Scene {
       c.setInteractive({ useHandCursor: true });
       c.on('pointerup', () => {
         if (this.dragDist > 12) return;
-        this.scene.start('Game', { level });
+        this.scene.start('Game', { mode: 'challenge', level });
       });
     }
     return c;

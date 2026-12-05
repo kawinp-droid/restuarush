@@ -40,7 +40,7 @@ export class BootScene extends Phaser.Scene {
       unlockAudio();
       sfx('tap');
       const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get('level') : null;
-      if (dev) this.scene.start('Game', { level: Number(dev) });
+      if (dev) this.scene.start('Game', dev === 'endless' ? { mode: 'endless' } : { mode: 'challenge', level: Number(dev) });
       else this.scene.start('Menu');
     });
   }

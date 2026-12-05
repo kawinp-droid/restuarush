@@ -2,18 +2,29 @@ import { LEVEL_CAP } from './config';
 import type { Stars } from './types';
 import { UPGRADE_IDS, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
 
+export interface EndlessStats { rounds: number; totalEarned: number; bestRound: number }
+
 export interface SaveData {
-  version: 1;
+  version: 2;
   coins: number;
   upgrades: Partial<Record<UpgradeId, number>>;
   stars: Record<number, Stars>;
   muted: boolean;
+  /** null until the player names the shop. */
+  shopName: string | null;
+  musicMuted: boolean;
+  endless: EndlessStats;
+  /** Something the ranking shows changed and has not reached the server yet. */
+  syncPending: boolean;
 }
 
 export const SAVE_KEY = 'restuarush.save';
 
 export function defaultSave(): SaveData {
-  return { version: 1, coins: 0, upgrades: {}, stars: {}, muted: false };
+  return {
+    version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false,
+  };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -27,7 +38,8 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   } catch {
     return out;
   }
-  if (!isObj(raw) || raw.version !== 1) return out;
+  // version 1 (first release) has a subset of the version 2 fields
+  if (!isObj(raw) || (raw.version !== 1 && raw.version !== 2)) return out;
   if (isCount(raw.coins)) out.coins = raw.coins;
   if (isObj(raw.upgrades)) {
     for (const id of UPGRADE_IDS) {
@@ -42,6 +54,15 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
     }
   }
   if (typeof raw.muted === 'boolean') out.muted = raw.muted;
+  if (typeof raw.shopName === 'string' && raw.shopName.trim()) out.shopName = raw.shopName;
+  if (typeof raw.musicMuted === 'boolean') out.musicMuted = raw.musicMuted;
+  if (isObj(raw.endless)) {
+    for (const k of ['rounds', 'totalEarned', 'bestRound'] as const) {
+      const v = raw.endless[k];
+      if (isCount(v)) out.endless[k] = v;
+    }
+  }
+  if (typeof raw.syncPending === 'boolean') out.syncPending = raw.syncPending;
   return out;
 }
 
@@ -65,6 +86,15 @@ export function recordRound(save: SaveData, level: number, coinsEarned: number, 
   const nextStars = { ...save.stars };
   if (stars > prev) nextStars[level] = stars;
   return { ...save, coins: save.coins + coinsEarned, stars: nextStars };
+}
+
+export function recordEndless(save: SaveData, coinsEarned: number): SaveData {
+  const e = save.endless;
+  return {
+    ...save,
+    coins: save.coins + coinsEarned,
+    endless: { rounds: e.rounds + 1, totalEarned: e.totalEarned + coinsEarned, bestRound: Math.max(e.bestRound, coinsEarned) },
+  };
 }
 
 export function buyUpgrade(save: SaveData, id: UpgradeId): SaveData | null {

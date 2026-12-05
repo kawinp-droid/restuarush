@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buyUpgrade, defaultSave, highestUnlockedLevel, loadSave, recordRound, SAVE_KEY, writeSave } from '../../src/core/save';
+import { buyUpgrade, defaultSave, highestUnlockedLevel, loadSave, recordEndless, recordRound, SAVE_KEY, writeSave } from '../../src/core/save';
 
 const store = (v: string | null) => ({ getItem: (k: string) => (k === SAVE_KEY ? v : null) });
 
@@ -57,4 +57,42 @@ test('buyUpgrade spends coins, refuses when poor or maxed', () => {
 
 test('endless mode: level 10 stars unlock level 11', () => {
   expect(highestUnlockedLevel({ ...defaultSave(), stars: { 10: 1 } }, null)).toBe(11);
+});
+
+test('a version 1 save from the live game loads as version 2 with everything kept', () => {
+  const v1 = { version: 1, coins: 1214, upgrades: { grillSlots: 2, sodaSpeed: 1, counter: 1 }, stars: { 1: 3, 2: 2, 15: 1 }, muted: true };
+  const s = loadSave(store(JSON.stringify(v1)));
+  expect(s).toEqual({
+    ...defaultSave(), version: 2, coins: 1214, upgrades: { grillSlots: 2, sodaSpeed: 1, counter: 1 },
+    stars: { 1: 3, 2: 2, 15: 1 }, muted: true,
+  });
+  expect(s.shopName).toBeNull();
+  expect(s.musicMuted).toBe(false);
+  expect(s.endless).toEqual({ rounds: 0, totalEarned: 0, bestRound: 0 });
+  expect(s.syncPending).toBe(false);
+});
+
+test('version 2 fields round-trip and bad ones fall back', () => {
+  let saved = '';
+  const data = { ...defaultSave(), shopName: 'ร้านป้า', musicMuted: true, endless: { rounds: 4, totalEarned: 900, bestRound: 300 }, syncPending: true };
+  writeSave({ setItem: (_k, v) => { saved = v; } }, data);
+  expect(loadSave(store(saved))).toEqual(data);
+  const bad = loadSave(store(JSON.stringify({ version: 2, shopName: 42, musicMuted: 'yes', endless: { rounds: -1, totalEarned: 5, bestRound: 'x' }, syncPending: 1 })));
+  expect(bad.shopName).toBeNull();
+  expect(bad.musicMuted).toBe(false);
+  expect(bad.endless).toEqual({ rounds: 0, totalEarned: 5, bestRound: 0 });
+  expect(bad.syncPending).toBe(false);
+});
+
+test('recordEndless adds coins, counts the round and keeps the best', () => {
+  let s = recordEndless({ ...defaultSave(), coins: 10 }, 120);
+  s = recordEndless(s, 80);
+  expect(s.coins).toBe(210);
+  expect(s.endless).toEqual({ rounds: 2, totalEarned: 200, bestRound: 120 });
+});
+
+test('spending coins never lowers the open-shop total', () => {
+  const s = buyUpgrade(recordEndless(defaultSave(), 100), 'grillSpeed')!;
+  expect(s.coins).toBe(50);
+  expect(s.endless.totalEarned).toBe(100);
 });
