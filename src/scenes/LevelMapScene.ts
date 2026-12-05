@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { centerView, edges, FULL } from '../view/screen';
 import { playMusic } from '../music';
 import { fit } from '../view/art';
 import { LEVEL_CAP } from '../core/config';
@@ -20,6 +21,8 @@ export class LevelMapScene extends Phaser.Scene {
   }
 
   create(): void {
+    centerView(this);
+    const L = edges(this).left;
     playMusic('menu');
     const save = getSave();
     const unlocked = highestUnlockedLevel(save);
@@ -34,11 +37,11 @@ export class LevelMapScene extends Phaser.Scene {
 
     // Header drawn on top of the scrolling list.
     const head = this.add.graphics().setDepth(50);
-    head.fillStyle(COLORS.nightDeep, 0.95).fillRect(0, 0, W, 100);
-    head.fillStyle(COLORS.ink, 1).fillRect(0, 98, W, 6);
-    head.fillStyle(COLORS.tomato, 1).fillRect(0, 98, W, 3);
-    text(this, 180, 52, 'เลือกด่าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(51);
-    button(this, 90, 50, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(51);
+    head.fillStyle(COLORS.nightDeep, 0.95).fillRect(FULL.x, FULL.y, FULL.w, 100 - FULL.y);
+    head.fillStyle(COLORS.ink, 1).fillRect(FULL.x, 98, FULL.w, 6);
+    head.fillStyle(COLORS.tomato, 1).fillRect(FULL.x, 98, FULL.w, 3);
+    text(this, L + 180, 52, 'เลือกด่าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(51);
+    button(this, L + 90, 50, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(51);
     coinBadge(this, save.coins).setDepth(101);
 
     // Vertical drag-to-scroll when the list is taller than the screen.

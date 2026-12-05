@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
+import { centerView, edges, FULL } from '../view/screen';
 import { playMusic } from '../music';
 import { askShopName } from '../install/nameDialog';
 import { fetchMyRank, fetchTop, myShopId, rankingEnabled, syncShop, type RankRow } from '../net/ranking';
 import { shopRow, type Board } from '../net/rankingRows';
 import { getSave, updateSave } from '../saveStore';
-import { H, W } from '../view/layout';
+import { W } from '../view/layout';
 import { button, COLORS, setButtonEnabled, text, TXT } from '../view/ui';
 
 const LIST_TOP = 196;
@@ -36,15 +37,17 @@ export class RankingScene extends Phaser.Scene {
 
   create(): void {
     playMusic('menu');
+    centerView(this);
+    const { left: L, right: R } = edges(this);
     const bg = this.add.graphics();
-    bg.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
+    bg.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
     const g = this.add.graphics().setDepth(10);
-    g.fillStyle(COLORS.nightDeep, 1).fillRect(0, 0, W, 100);
-    g.fillStyle(COLORS.ink, 1).fillRect(0, 98, W, 6);
-    g.fillStyle(COLORS.tomato, 1).fillRect(0, 98, W, 3);
-    text(this, 180, 52, 'Ranking', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
-    button(this, 90, 50, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
-    button(this, W - 150, 50, 'แก้ชื่อร้าน', () => this.rename(), { w: 230, h: 70, size: 30, fill: COLORS.mustard }).setDepth(11);
+    g.fillStyle(COLORS.nightDeep, 1).fillRect(FULL.x, FULL.y, FULL.w, 100 - FULL.y);
+    g.fillStyle(COLORS.ink, 1).fillRect(FULL.x, 98, FULL.w, 6);
+    g.fillStyle(COLORS.tomato, 1).fillRect(FULL.x, 98, FULL.w, 3);
+    text(this, L + 180, 52, 'Ranking', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
+    button(this, L + 90, 50, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
+    button(this, R - 150, 50, 'แก้ชื่อร้าน', () => this.rename(), { w: 230, h: 70, size: 30, fill: COLORS.mustard }).setDepth(11);
 
     this.tabs.challenge = button(this, W / 2 - 160, 150, 'Challenge', () => this.show('challenge'), { w: 300, h: 64, size: 32 });
     this.tabs.endless = button(this, W / 2 + 160, 150, 'เปิดร้าน', () => this.show('endless'), { w: 300, h: 64, size: 32, fill: COLORS.lettuce });
@@ -145,7 +148,7 @@ export class RankingScene extends Phaser.Scene {
     let startScroll = 0;
     let down = false;
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      down = p.y > LIST_TOP && p.y < LIST_BOTTOM;
+      down = p.worldY > LIST_TOP && p.worldY < LIST_BOTTOM;
       startY = p.y;
       startScroll = this.scrollY;
     });

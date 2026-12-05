@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
+import { centerView, edges } from '../view/screen';
 import { playMusic, setMusicMuted } from '../music';
 import { setMuted } from '../audio';
 import { askShopName } from '../install/nameDialog';
 import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
 import { burgerStack } from '../view/items';
-import { W } from '../view/layout';
 import { button, COLORS, INK, nightBg, text, TXT } from '../view/ui';
 
 export class MenuScene extends Phaser.Scene {
@@ -14,6 +14,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    centerView(this);
     const save = getSave();
     setMuted(save.muted);
     setMusicMuted(save.musicMuted);
@@ -59,18 +60,20 @@ export class MenuScene extends Phaser.Scene {
 
 /** Top-left shop name; tap to rename. */
 function shopNameBadge(scene: Phaser.Scene, name: string | null, onTap: () => void): Phaser.GameObjects.Text {
-  const label = text(scene, 92, 55, name ?? '', 30, TXT.soft, true).setOrigin(0, 0.5).setDepth(101);
-  text(scene, 50, 55, '✎', 34, TXT.gold, true).setDepth(101);
-  const hit = scene.add.zone(26, 16, 520, 78).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+  const L = edges(scene).left;
+  const label = text(scene, L + 92, 55, name ?? '', 30, TXT.soft, true).setOrigin(0, 0.5).setDepth(101);
+  text(scene, L + 50, 55, '✎', 34, TXT.gold, true).setDepth(101);
+  const hit = scene.add.zone(L + 26, 16, 520, 78).setOrigin(0, 0).setInteractive({ useHandCursor: true });
   hit.on('pointerup', onTap);
   return label;
 }
 
 export function coinBadge(scene: Phaser.Scene, coins: number): Phaser.GameObjects.Text {
+  const R = edges(scene).right;
   const g = scene.add.graphics().setDepth(100);
-  g.fillStyle(COLORS.ink, 1).fillRoundedRect(W - 254, 16, 228, 78, 39);
-  g.fillStyle(COLORS.panel, 1).fillRoundedRect(W - 250, 20, 220, 70, 35);
-  g.lineStyle(2, COLORS.lavender, 0.6).strokeRoundedRect(W - 244, 26, 208, 58, 29);
-  scene.add.image(W - 210, 55, 'coin').setDisplaySize(52, 52).setDepth(101);
-  return text(scene, W - 120, 55, String(coins), 36, TXT.gold, true).setDepth(101);
+  g.fillStyle(COLORS.ink, 1).fillRoundedRect(R - 254, 16, 228, 78, 39);
+  g.fillStyle(COLORS.panel, 1).fillRoundedRect(R - 250, 20, 220, 70, 35);
+  g.lineStyle(2, COLORS.lavender, 0.6).strokeRoundedRect(R - 244, 26, 208, 58, 29);
+  scene.add.image(R - 210, 55, 'coin').setDisplaySize(52, 52).setDepth(101);
+  return text(scene, R - 120, 55, String(coins), 36, TXT.gold, true).setDepth(101);
 }

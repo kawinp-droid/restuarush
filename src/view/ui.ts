@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FULL } from './screen';
 import { sfx } from '../audio';
 import { H, W } from './layout';
 
@@ -127,12 +128,12 @@ export function bar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: num
 /** Night-sky gradient backdrop with slowly turning light rays, used by every menu screen. */
 export function nightBg(scene: Phaser.Scene, raysY = 520): void {
   const g = scene.add.graphics();
-  g.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
+  g.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
   const rays = scene.add.image(W / 2, raysY, 'rays').setDisplaySize(2400, 2400).setAlpha(0.9);
   scene.tweens.add({ targets: rays, angle: 360, duration: 60000, repeat: -1 });
   // a few twinkling stars
-  for (let i = 0; i < 14; i++) {
-    const s = scene.add.image(Phaser.Math.Between(20, W - 20), Phaser.Math.Between(20, H - 20), 'spark')
+  for (let i = 0; i < 18; i++) {
+    const s = scene.add.image(Phaser.Math.Between(-300, W + 300), Phaser.Math.Between(20, H - 20), 'spark')
       .setDisplaySize(14, 14).setAlpha(0.2);
     scene.tweens.add({ targets: s, alpha: 0.9, duration: Phaser.Math.Between(700, 1600), yoyo: true, repeat: -1, delay: i * 140 });
   }

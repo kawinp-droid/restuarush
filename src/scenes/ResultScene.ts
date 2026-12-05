@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { centerView } from '../view/screen';
 import { playMusic } from '../music';
 import { LEVEL_CAP } from '../core/config';
 import { getLevelSpec } from '../core/levels';
@@ -17,6 +18,7 @@ export class ResultScene extends Phaser.Scene {
 
   create(data: ResultData): void {
     playMusic('menu');
+    centerView(this);
     const { level, coins, stars } = data;
     // Display only: GameScene already saved this round when time ran out.
     const save = getSave();

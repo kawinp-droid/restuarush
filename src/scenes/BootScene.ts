@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { centerView } from '../view/screen';
 import { setMusicMuted } from '../music';
 import { getSave } from '../saveStore';
 import { ASSET_KEYS } from '../assets';
@@ -13,6 +14,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
+    centerView(this);
     const bar = this.add.graphics();
     this.load.on('progress', (p: number) => {
       bar.clear();

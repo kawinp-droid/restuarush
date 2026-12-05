@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { centerView, edges, FULL } from '../view/screen';
 import { playMusic } from '../music';
 import { buyUpgrade, highestUnlockedLevel } from '../core/save';
 import { isUpgradeVisible, UPGRADES, upgradeCost, type UpgradeId } from '../core/upgrades';
@@ -40,19 +41,21 @@ export class ShopScene extends Phaser.Scene {
 
   create(): void {
     playMusic('menu');
+    centerView(this);
+    const L = edges(this).left;
     this.children.removeAll(true);
     const save = getSave();
     const bg = this.add.graphics();
-    bg.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
+    bg.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
     const list = this.add.container(0, 0);
     const g = this.add.graphics().setDepth(10);
-    g.fillStyle(COLORS.nightDeep, 1).fillRect(0, 0, W, 100);
-    g.fillStyle(COLORS.ink, 1).fillRect(0, 98, W, 6);
-    g.fillStyle(COLORS.mustard, 1).fillRect(0, 98, W, 3);
+    g.fillStyle(COLORS.nightDeep, 1).fillRect(FULL.x, FULL.y, FULL.w, 100 - FULL.y);
+    g.fillStyle(COLORS.ink, 1).fillRect(FULL.x, 98, FULL.w, 6);
+    g.fillStyle(COLORS.mustard, 1).fillRect(FULL.x, 98, FULL.w, 3);
     // header swallows taps so rows scrolled underneath it cannot be pressed
-    this.add.zone(W / 2, 50, W, 100).setInteractive().setDepth(10);
-    text(this, 180, 52, 'อัพเกรดร้าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
-    button(this, 90, 50, 'กลับ', () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
+    this.add.zone(W / 2, (100 + FULL.y) / 2, FULL.w, 100 - FULL.y).setInteractive().setDepth(10);
+    text(this, L + 180, 52, 'อัพเกรดร้าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
+    button(this, L + 90, 50, 'กลับ', () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
     coinBadge(this, save.coins);
 
     const top = highestUnlockedLevel(save);

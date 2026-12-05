@@ -18,7 +18,8 @@ export default defineConfig({
         lang: 'th',
         start_url: BASE,
         scope: BASE,
-        display: 'standalone',
+        // Android hides the status and navigation bars; iOS treats this as standalone
+        display: 'fullscreen',
         orientation: 'landscape',
         background_color: '#120e24',
         theme_color: '#1a1430',

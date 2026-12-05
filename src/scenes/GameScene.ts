@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { centerView, edges, FULL } from '../view/screen';
 import { musicJingle, playMusic, setMusicTempo, stopMusic } from '../music';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddTopping } from '../core/assembly';
@@ -53,6 +54,9 @@ export class GameScene extends Phaser.Scene {
   private cdTimer: Phaser.Time.TimerEvent | null = null;
   private cdText!: Phaser.GameObjects.Text;
   private lastNum!: Phaser.GameObjects.Text;
+  /** Visible screen edges in world x (wider than 0..W on wide phones). */
+  private edgeL = 0;
+  private edgeR = W;
   private timeBar!: Phaser.GameObjects.Graphics;
   private roundSec = 1;
   private lastSec = -1;
@@ -80,6 +84,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    centerView(this);
     this.input.dragDistanceThreshold = 8;
     playMusic('kitchen');
     const stats = this.stats();
@@ -244,8 +249,8 @@ export class GameScene extends Phaser.Scene {
     if (!intro) return false;
     this.introUp = true;
     const bg = this.add.graphics();
-    bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
-    bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
+    bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
     const card = panel(this, W / 2, 370, 640, 520);
     const title = text(this, W / 2, 170, intro.title, 50, '#ff7eb6', true);
     const img = this.add.image(W / 2, 285, intro.icon);
@@ -261,24 +266,33 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawBackground(): void {
-    this.add.image(0, 0, 'bg_wall').setOrigin(0).setDisplaySize(W, COUNTER_Y).setDepth(0);
+    // each strip is mirrored on both sides so screens wider than 16:9 continue the room seamlessly
+    const strip = (key: string, y: number, h: number, depth: number): void => {
+      for (const dx of [-W, 0, W]) {
+        this.add.image(dx, y, key).setOrigin(0).setDisplaySize(W, h).setFlipX(dx !== 0).setDepth(depth);
+      }
+    };
+    strip('bg_wall', 0, COUNTER_Y, 0);
     // counter is drawn above customers so their bodies tuck behind it
-    this.add.image(0, COUNTER_Y, 'counter').setOrigin(0).setDisplaySize(W, KITCHEN_Y - COUNTER_Y + 10).setDepth(20);
-    this.add.image(0, KITCHEN_Y + 8, 'bg_kitchen').setOrigin(0).setDisplaySize(W, H - KITCHEN_Y - 8).setDepth(1);
+    strip('counter', COUNTER_Y, KITCHEN_Y - COUNTER_Y + 10, 20);
+    strip('bg_kitchen', KITCHEN_Y + 8, H - KITCHEN_Y - 8, 1);
   }
 
   private drawHud(): void {
+    const { left: L, right: R } = edges(this);
+    this.edgeL = L;
+    this.edgeR = R;
     const g = this.add.graphics().setDepth(50);
-    g.fillStyle(COLORS.nightDeep, 0.92).fillRect(0, 0, W, HUD_H);
-    g.fillStyle(COLORS.ink, 1).fillRect(0, HUD_H - 2, W, 6);
-    g.fillStyle(COLORS.tomato, 1).fillRect(0, HUD_H - 2, W, 3);
+    g.fillStyle(COLORS.nightDeep, 0.92).fillRect(FULL.x, FULL.y, FULL.w, HUD_H - FULL.y);
+    g.fillStyle(COLORS.ink, 1).fillRect(FULL.x, HUD_H - 2, FULL.w, 6);
+    g.fillStyle(COLORS.tomato, 1).fillRect(FULL.x, HUD_H - 2, FULL.w, 3);
     // timer capsule
     g.fillStyle(COLORS.ink, 1).fillRoundedRect(W / 2 - 92, 6, 184, 52, 26);
     g.fillStyle(COLORS.panel, 1).fillRoundedRect(W / 2 - 89, 9, 178, 46, 23);
     // coin capsule
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(W - 196, 6, 178, 52, 26);
-    g.fillStyle(COLORS.panel, 1).fillRoundedRect(W - 193, 9, 172, 46, 23);
-    const pauseBtn = this.add.container(44, HUD_H / 2 - 2).setDepth(51).setSize(84, 84);
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(R - 196, 6, 178, 52, 26);
+    g.fillStyle(COLORS.panel, 1).fillRoundedRect(R - 193, 9, 172, 46, 23);
+    const pauseBtn = this.add.container(L + 44, HUD_H / 2 - 2).setDepth(51).setSize(84, 84);
     const pg = this.add.graphics();
     pg.fillStyle(COLORS.ink, 1).fillRoundedRect(-27, -27, 54, 58, 16);
     pg.fillStyle(shade(COLORS.indigo, 0.6), 1).fillRoundedRect(-24, -21, 48, 48, 13);
@@ -287,13 +301,13 @@ export class GameScene extends Phaser.Scene {
     pauseBtn.add(pg);
     pauseBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => this.pause('หยุดชั่วคราว'));
     const label = this.mode === 'endless' ? `เปิดร้าน · รอบ ${this.endlessRound}` : `ด่าน ${this.level}`;
-    text(this, 96, HUD_H / 2 - 2, label, 32, TXT.main, true).setOrigin(0, 0.5).setDepth(51);
+    text(this, L + 96, HUD_H / 2 - 2, label, 32, TXT.main, true).setOrigin(0, 0.5).setDepth(51);
     this.timeText = text(this, W / 2, 30, '', 44, '#ffffff', true).setDepth(51);
     this.timeBar = this.add.graphics().setDepth(49);
     if (this.mode === 'challenge') text(this, W / 2 + 110, 32, `เป้า ${this.s.spec.targetCoins}`, 26, TXT.soft).setOrigin(0, 0.5).setDepth(51);
-    this.add.image(W - 168, 32, 'coin').setDisplaySize(42, 42).setDepth(51);
-    this.coinText = text(this, W - 98, 32, '0', 32, TXT.gold, true).setDepth(51);
-    this.comboText = text(this, W - 340, 32, '', 32, TXT.gold, true).setDepth(51);
+    this.add.image(R - 168, 32, 'coin').setDisplaySize(42, 42).setDepth(51);
+    this.coinText = text(this, R - 98, 32, '0', 32, TXT.gold, true).setDepth(51);
+    this.comboText = text(this, R - 340, 32, '', 32, TXT.gold, true).setDepth(51);
   }
 
   /** Stations whose menu item is not unlocked yet are dimmed and do nothing. */
@@ -383,8 +397,8 @@ export class GameScene extends Phaser.Scene {
     if (this.counting) this.cancelCountdown();
     stopMusic();
     const bg = this.add.graphics();
-    bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
-    bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
+    bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
     const t = text(this, W / 2, 190, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
     const resume = button(this, W / 2, 330, 'เล่นต่อ', () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
     const endless = this.mode === 'endless';
@@ -439,7 +453,7 @@ export class GameScene extends Phaser.Scene {
     sfx('coin');
     const t = text(this, x, y, `+${coins}`, 44, '#ffd23f', true).setStroke('#2a1430', 8).setDepth(70);
     this.tweens.add({ targets: t, y: y - 60, duration: 500, ease: 'Cubic.Out' });
-    this.tweens.add({ targets: t, x: W - 98, y: 32, scale: 0.5, alpha: 0.2, delay: 550, duration: 400, onComplete: () => t.destroy() });
+    this.tweens.add({ targets: t, x: this.edgeR - 98, y: 32, scale: 0.5, alpha: 0.2, delay: 550, duration: 400, onComplete: () => t.destroy() });
     this.time.delayedCall(900, () => this.pop(this.coinText, 1.3));
   }
 
@@ -453,7 +467,7 @@ export class GameScene extends Phaser.Scene {
     stopMusic();
     if (!musicJingle(endless || stars > 0 ? 'win' : 'end')) sfx(endless || stars > 0 ? 'win' : 'lose');
     const g = this.add.graphics().setDepth(90);
-    g.fillStyle(0x000000, 0.45).fillRect(0, 0, W, H);
+    g.fillStyle(0x000000, 0.45).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
     const t = text(this, W / 2, H / 2, endless ? 'ปิดร้าน!' : 'หมดเวลา!', 96, '#ffffff', true).setStroke('#2a1430', 12).setDepth(91).setScale(0.3);
     this.tweens.add({ targets: t, scale: 1, duration: 300, ease: 'Back.Out' });
     this.input.enabled = false;
@@ -490,8 +504,9 @@ export class GameScene extends Phaser.Scene {
     const frac = Math.max(0, this.s.timeLeft / this.roundSec);
     const barColor = sec <= 10 ? COLORS.tomato : sec <= 20 ? COLORS.mustard : COLORS.lettuce;
     this.timeBar.clear();
-    this.timeBar.fillStyle(COLORS.nightDeep, 0.85).fillRect(0, HUD_H + 1, W, 8);
-    this.timeBar.fillStyle(barColor, 1).fillRect(0, HUD_H + 1, W * frac, 8);
+    const span = this.edgeR - this.edgeL;
+    this.timeBar.fillStyle(COLORS.nightDeep, 0.85).fillRect(this.edgeL, HUD_H + 1, span, 8);
+    this.timeBar.fillStyle(barColor, 1).fillRect(this.edgeL, HUD_H + 1, span * frac, 8);
     this.coinText.setText(String(this.s.coins));
     this.comboText.setText(this.s.combo >= 2 ? `คอมโบ x${this.s.combo}` : '');
     if (this.s.combo !== this.lastCombo) {
