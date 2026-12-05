@@ -1,0 +1,45 @@
+import { expect, test } from 'vitest';
+import { createCustomer, generateOrderItems } from '../../src/core/customers';
+import { getLevelSpec } from '../../src/core/levels';
+import { createRng } from '../../src/core/rng';
+
+test('level 5 orders only burger/fries, one item, toppings ≤2 distinct and sorted', () => {
+  const spec = getLevelSpec(5);
+  const rng = createRng(3);
+  for (let i = 0; i < 500; i++) {
+    const items = generateOrderItems(spec, rng, 'normal');
+    expect(items.length).toBe(1);
+    const it = items[0];
+    expect(['burger', 'fries']).toContain(it.kind);
+    if (it.kind === 'burger') {
+      expect(it.toppings.length).toBeLessThanOrEqual(2);
+      expect(new Set(it.toppings).size).toBe(it.toppings.length);
+      expect([...it.toppings].sort()).toEqual(it.toppings);
+    }
+  }
+});
+
+test('big orders have one more item than the level max', () => {
+  const spec = getLevelSpec(8);
+  const rng = createRng(4);
+  const sizes = new Set<number>();
+  for (let i = 0; i < 300; i++) sizes.add(generateOrderItems(spec, rng, 'bigOrder').length);
+  expect(Math.max(...sizes)).toBe(3);
+});
+
+test('level 9 customers are all normal; level 30 has specials', () => {
+  const rng = createRng(5);
+  for (let i = 0; i < 500; i++) expect(createCustomer(i, getLevelSpec(9), rng, 1).type).toBe('normal');
+  const types = new Set<string>();
+  for (let i = 0; i < 500; i++) types.add(createCustomer(i, getLevelSpec(30), rng, 1).type);
+  expect(types).toEqual(new Set(['normal', 'impatient', 'bigOrder']));
+});
+
+test('patience uses type multiplier and upgrade multiplier', () => {
+  const rng = createRng(6);
+  const c = createCustomer(1, getLevelSpec(1), rng, 1.5);
+  expect(c.patienceMax).toBe(60);
+  expect(c.patienceLeft).toBe(60);
+  expect(c.tipMult).toBe(1);
+  expect(c.order.served.every((s) => !s)).toBe(true);
+});

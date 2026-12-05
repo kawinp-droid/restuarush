@@ -17,3 +17,20 @@ export const PRICES = { burger: 10, burgerTopping: 2, fries: 6, soda: 5, pizza: 
 export const TIP_RATE = 0.5;
 export const COMBO_STEP = 0.1;
 export const COMBO_MAX_BONUS_STEPS = 10;
+
+// ---- Level curve ----
+export const PATIENCE_START = 40;
+export const PATIENCE_STEP = 1.2;
+export const PATIENCE_MIN = 12;
+export const SPAWN_START = 9;
+export const SPAWN_STEP = 0.35;
+export const SPAWN_MIN = 2.5;
+export const TARGET_RATIO = 0.55;
+export const SPECIAL_CHANCE_START = 0.15;
+export const SPECIAL_CHANCE_STEP = 0.01;
+export const SPECIAL_CHANCE_MAX = 0.35;
+
+// ---- Customers ----
+export const IMPATIENT_PATIENCE = 0.6;
+export const IMPATIENT_TIP = 2;
+export const BIG_ORDER_PATIENCE = 1.3;
