@@ -34,3 +34,15 @@ export const SPECIAL_CHANCE_MAX = 0.35;
 export const IMPATIENT_PATIENCE = 0.6;
 export const IMPATIENT_TIP = 2;
 export const BIG_ORDER_PATIENCE = 1.3;
+
+// ---- Stations (base values before upgrades) ----
+export const GRILL_COOK_SEC = 4;
+export const GRILL_BURN_SEC = 5;
+export const GRILL_SLOTS = 2;
+export const FRYER_SEC = 5;
+export const FRYER_PORTIONS = 2;
+export const SODA_FILL_SEC = 3;
+export const OVEN_BAKE_SEC = 6;
+export const OVEN_BURN_SEC = 6;
+export const CUSTOMER_SLOTS = 3;
+export const EPS = 1e-9;
