@@ -12,6 +12,10 @@ import { LevelMapScene } from './scenes/LevelMapScene';
 import { ResultScene } from './scenes/ResultScene';
 import { RankingScene } from './scenes/RankingScene';
 import { ShopScene } from './scenes/ShopScene';
+import { setLang, t } from './i18n';
+import { getSave } from './saveStore';
+
+setLang(getSave().lang);
 
 const box = document.getElementById('game')!;
 fitGameBox(box);
@@ -53,7 +57,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   suspendAudio();
   const g = game.scene.getScene('Game') as GameScene | null;
-  if (g && g.scene.isActive()) g.pause('พักก่อน');
+  if (g && g.scene.isActive()) g.pause(t('game.break'));
 });
 
 // Holding the phone upright covers the game with a "rotate" prompt (index.html): freeze the round meanwhile.
@@ -61,7 +65,7 @@ const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
 portrait.addEventListener('change', () => {
   if (!portrait.matches) return;
   const g = game.scene.getScene('Game') as GameScene | null;
-  if (g && g.scene.isActive()) g.pause('พักก่อน');
+  if (g && g.scene.isActive()) g.pause(t('game.break'));
 });
 
 // iOS needs a fresh user gesture to restart audio after the app was backgrounded.

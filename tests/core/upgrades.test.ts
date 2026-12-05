@@ -37,9 +37,6 @@ test('station upgrades hidden until the menu unlocks', () => {
   expect(isUpgradeVisible(def('counter'), 6)).toBe(false);
 });
 
-test('every upgrade has a Thai name', () => {
-  for (const u of UPGRADES) expect(u.nameTh.length).toBeGreaterThan(0);
-});
 
 test('grill grows to 6 slots over 4 levels', () => {
   expect(kitchenStats({ grillSlots: 4 }).grillSlots).toBe(6);

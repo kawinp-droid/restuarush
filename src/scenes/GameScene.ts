@@ -26,6 +26,7 @@ import { OvenView } from '../view/OvenView';
 import { SodaView } from '../view/SodaView';
 import { COUNTER_Y, customerXs, FRYER, H, HUD_H, ICE, KITCHEN_Y, ROW_D_Y, SODA, TRASH, W } from '../view/layout';
 import { burst, button, COLORS, panel, shade, text, tile, TXT } from '../view/ui';
+import { t } from '../i18n';
 
 /** Challenge plays a numbered level; open-shop (endless) plays timed rounds with no target. */
 export interface GameData { level?: number; mode?: 'challenge' | 'endless' }
@@ -215,7 +216,7 @@ export class GameScene extends Phaser.Scene {
   private startCountdown(): void {
     this.cdTimer?.remove(false);
     this.counting = true;
-    const steps = ['3', '2', '1', 'เปิดร้าน!'];
+    const steps = ['3', '2', '1', t('game.go')];
     let i = 0;
     const show = (): void => {
       const last = i === steps.length - 1;
@@ -252,11 +253,11 @@ export class GameScene extends Phaser.Scene {
     bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
     bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
     const card = panel(this, W / 2, 370, 640, 520);
-    const title = text(this, W / 2, 170, intro.title, 50, '#ff7eb6', true);
+    const title = text(this, W / 2, 170, t(`intro.${intro.key}.title`), 50, '#ff7eb6', true);
     const img = this.add.image(W / 2, 285, intro.icon);
     img.setScale(150 / Math.max(img.width, img.height));
-    const body = text(this, W / 2, 425, intro.body, 30, TXT.soft).setAlign('center').setWordWrapWidth(520);
-    const go = button(this, W / 2, 550, 'เริ่มเลย!', () => {
+    const body = text(this, W / 2, 425, t(`intro.${intro.key}.body`), 30, TXT.soft).setAlign('center').setWordWrapWidth(520);
+    const go = button(this, W / 2, 550, t('game.letsGo'), () => {
       layer.destroy();
       this.introUp = false;
       if (!this.pauseLayer) this.startCountdown();
@@ -299,12 +300,12 @@ export class GameScene extends Phaser.Scene {
     pg.fillStyle(COLORS.indigo, 1).fillRoundedRect(-24, -24, 48, 46, 13);
     pg.fillStyle(0xffffff, 1).fillRoundedRect(-9, -12, 7, 22, 3).fillRoundedRect(2, -12, 7, 22, 3);
     pauseBtn.add(pg);
-    pauseBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => this.pause('หยุดชั่วคราว'));
-    const label = this.mode === 'endless' ? `เปิดร้าน · รอบ ${this.endlessRound}` : `ด่าน ${this.level}`;
+    pauseBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => this.pause(t('game.paused')));
+    const label = this.mode === 'endless' ? t('game.endlessLabel', { n: this.endlessRound }) : t('game.levelLabel', { n: this.level });
     text(this, L + 96, HUD_H / 2 - 2, label, 32, TXT.main, true).setOrigin(0, 0.5).setDepth(51);
     this.timeText = text(this, W / 2, 30, '', 44, '#ffffff', true).setDepth(51);
     this.timeBar = this.add.graphics().setDepth(49);
-    if (this.mode === 'challenge') text(this, W / 2 + 110, 32, `เป้า ${this.s.spec.targetCoins}`, 26, TXT.soft).setOrigin(0, 0.5).setDepth(51);
+    if (this.mode === 'challenge') text(this, W / 2 + 110, 32, t('game.target', { n: this.s.spec.targetCoins }), 26, TXT.soft).setOrigin(0, 0.5).setDepth(51);
     this.add.image(R - 168, 32, 'coin').setDisplaySize(42, 42).setDepth(51);
     this.coinText = text(this, R - 98, 32, '0', 32, TXT.gold, true).setDepth(51);
     this.comboText = text(this, R - 340, 32, '', 32, TXT.gold, true).setDepth(51);
@@ -328,7 +329,7 @@ export class GameScene extends Phaser.Scene {
     g.lineStyle(2, COLORS.lavender, 0.5).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 18);
     if (label) {
       fit(this.add.image(x, y - 26, 'lock'), 52, 52).setDepth(61);
-      text(this, x, y + 34, `ปลดล็อก\nด่าน ${level}`, 24, '#ffffff', true).setDepth(61).setAlign('center');
+      text(this, x, y + 34, t('game.unlockAt', { n: level }), 24, '#ffffff', true).setDepth(61).setAlign('center');
     } else {
       fit(this.add.image(x, y, 'lock'), 44, 44).setDepth(61);
     }
@@ -399,12 +400,12 @@ export class GameScene extends Phaser.Scene {
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
     bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
-    const t = text(this, W / 2, 190, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
-    const resume = button(this, W / 2, 330, 'เล่นต่อ', () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
+    const head = text(this, W / 2, 190, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
+    const resume = button(this, W / 2, 330, t('game.resume'), () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
     const endless = this.mode === 'endless';
-    const quit = button(this, W / 2, 470, endless ? 'ออกจากร้าน' : 'ออกจากด่าน', () => this.scene.start(endless ? 'Menu' : 'LevelMap'), { w: 380, fill: 0xffffff });
-    const note = text(this, W / 2, 560, endless ? 'ออกกลางรอบ เงินรอบนี้จะไม่ถูกบันทึก' : 'ออกกลางด่าน รอบนี้จะไม่ถูกบันทึก', 26, '#ffffff');
-    this.pauseLayer = this.add.container(0, 0, [bg, t, resume, quit, note]).setDepth(200);
+    const quit = button(this, W / 2, 470, t(endless ? 'game.quitShop' : 'game.quitLevel'), () => this.scene.start(endless ? 'Menu' : 'LevelMap'), { w: 380, fill: 0xffffff });
+    const note = text(this, W / 2, 560, t(endless ? 'game.quitShopNote' : 'game.quitLevelNote'), 26, '#ffffff');
+    this.pauseLayer = this.add.container(0, 0, [bg, head, resume, quit, note]).setDepth(200);
   }
 
   private resume(): void {
@@ -468,8 +469,8 @@ export class GameScene extends Phaser.Scene {
     if (!musicJingle(endless || stars > 0 ? 'win' : 'end')) sfx(endless || stars > 0 ? 'win' : 'lose');
     const g = this.add.graphics().setDepth(90);
     g.fillStyle(0x000000, 0.45).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
-    const t = text(this, W / 2, H / 2, endless ? 'ปิดร้าน!' : 'หมดเวลา!', 96, '#ffffff', true).setStroke('#2a1430', 12).setDepth(91).setScale(0.3);
-    this.tweens.add({ targets: t, scale: 1, duration: 300, ease: 'Back.Out' });
+    const banner = text(this, W / 2, H / 2, t(endless ? 'game.closed' : 'game.timeUp'), 96, '#ffffff', true).setStroke('#2a1430', 12).setDepth(91).setScale(0.3);
+    this.tweens.add({ targets: banner, scale: 1, duration: 300, ease: 'Back.Out' });
     this.input.enabled = false;
     this.time.delayedCall(1300, () => {
       this.input.enabled = true;
@@ -508,7 +509,7 @@ export class GameScene extends Phaser.Scene {
     this.timeBar.fillStyle(COLORS.nightDeep, 0.85).fillRect(this.edgeL, HUD_H + 1, span, 8);
     this.timeBar.fillStyle(barColor, 1).fillRect(this.edgeL, HUD_H + 1, span * frac, 8);
     this.coinText.setText(String(this.s.coins));
-    this.comboText.setText(this.s.combo >= 2 ? `คอมโบ x${this.s.combo}` : '');
+    this.comboText.setText(this.s.combo >= 2 ? t('game.combo', { n: this.s.combo }) : '');
     if (this.s.combo !== this.lastCombo) {
       if (this.s.combo >= 2) this.pop(this.comboText, 1.45);
       this.lastCombo = this.s.combo;
@@ -523,15 +524,10 @@ export class GameScene extends Phaser.Scene {
   }
 }
 
-const INTROS: { level: number; title: string; icon: string; body: string }[] = [
-  { level: 1, title: 'วิธีเล่น', icon: 'patty_cooked',
-    body: 'แตะกล่องเนื้อเพื่อวางบนเตา พอสุกแล้วแตะพลิก สุกอีกด้านก็แตะย้ายลงจาน ใส่ขนมปังกับผักให้ตรงออเดอร์ แล้วลากจานไปให้ลูกค้า' },
-  { level: MENU_UNLOCK.fries, title: 'เมนูใหม่: เฟรนช์ฟราย!', icon: 'fries',
-    body: 'แตะหม้อทอด รอจนสุก แล้วลากเฟรนช์ฟรายไปเสิร์ฟ ทอดหนึ่งครั้งได้หลายที่' },
-  { level: MENU_UNLOCK.soda, title: 'เมนูใหม่: น้ำอัดลม!', icon: 'soda_cup',
-    body: 'แตะตู้น้ำ รอจนเต็มแก้ว แล้วลากไปเสิร์ฟ ด่านนี้ลูกค้าเริ่มสั่งทีละหลายอย่างแล้วนะ' },
-  { level: MENU_UNLOCK.pizza, title: 'เมนูใหม่: พิซซ่า!', icon: 'pizza_base',
-    body: 'แตะแป้ง ใส่หน้าถ้าลูกค้าสั่ง ลากเข้าเตาอบ พออบเสร็จก็ลากไปเสิร์ฟ อย่าปล่อยไว้นานจนไหม้' },
-  { level: MENU_UNLOCK.icecream, title: 'เมนูใหม่: ไอศกรีม!', icon: 'cone_3',
-    body: 'แตะเครื่องไอศกรีมได้ 1 ลูก แตะซ้ำเพิ่มทีละลูก (สูงสุด 3) หรือกดค้างให้ไหลเอง แล้วลากไปเสิร์ฟ' },
+const INTROS: { level: number; key: 'howTo' | 'fries' | 'soda' | 'pizza' | 'icecream'; icon: string }[] = [
+  { level: 1, key: 'howTo', icon: 'patty_cooked' },
+  { level: MENU_UNLOCK.fries, key: 'fries', icon: 'fries' },
+  { level: MENU_UNLOCK.soda, key: 'soda', icon: 'soda_cup' },
+  { level: MENU_UNLOCK.pizza, key: 'pizza', icon: 'pizza_base' },
+  { level: MENU_UNLOCK.icecream, key: 'icecream', icon: 'cone_3' },
 ];

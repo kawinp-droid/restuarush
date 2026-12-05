@@ -1,4 +1,5 @@
 import { cleanShopName, randomShopName, SHOP_NAME_MAX } from '../core/save';
+import { t } from '../i18n';
 
 let open: Promise<string> | null = null;
 
@@ -24,12 +25,12 @@ export function askShopName(current: string | null): Promise<string> {
       'box-shadow:0 6px 0 #2a1430',
     ].join(';');
     box.innerHTML = `
-      <div style="font-weight:700;font-size:20px">ตั้งชื่อร้าน <span style="font-weight:400;color:#c9bdf0;font-size:14px">· ขึ้นในหน้า Ranking</span></div>`;
+      <div style="font-weight:700;font-size:20px">${t('name.title')} <span style="font-weight:400;color:#c9bdf0;font-size:14px">${t('name.hint')}</span></div>`;
     const input = document.createElement('input');
     input.type = 'text';
     input.maxLength = SHOP_NAME_MAX * 3; // Thai vowel/tone marks are extra code units; cleanShopName caps visible characters
     input.value = current ?? '';
-    input.placeholder = 'เช่น ร้านอร่อยของเรา';
+    input.placeholder = t('name.placeholder');
     input.autocomplete = 'off';
     input.enterKeyHint = 'done';
     input.style.cssText = [
@@ -46,8 +47,8 @@ export function askShopName(current: string | null): Promise<string> {
       b.style.cssText = `font:700 18px Kanit,sans-serif;color:#fff;background:${bg};border:3px solid #2a1430;border-radius:16px;padding:4px 26px;touch-action:manipulation`;
       return b;
     };
-    const ok = btn('ตกลง', '#ff4f8b', 'submit');
-    const skip = btn(current ? 'ยกเลิก' : 'ข้าม', '#5a6be0', 'button');
+    const ok = btn(t('name.ok'), '#ff4f8b', 'submit');
+    const skip = btn(t(current ? 'name.cancel' : 'name.skip'), '#5a6be0', 'button');
     row.append(skip, ok);
     box.append(input, row);
     shade.appendChild(box);
@@ -62,9 +63,9 @@ export function askShopName(current: string | null): Promise<string> {
     };
     box.addEventListener('submit', (e) => {
       e.preventDefault();
-      done(cleanShopName(input.value) ?? current ?? randomShopName(Math.random));
+      done(cleanShopName(input.value) ?? current ?? randomShopName(Math.random, t('name.random')));
     });
-    skip.addEventListener('click', () => done(current ?? randomShopName(Math.random)));
+    skip.addEventListener('click', () => done(current ?? randomShopName(Math.random, t('name.random'))));
     // stop taps from reaching the game canvas underneath
     for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup']) {
       shade.addEventListener(ev, (e) => e.stopPropagation());

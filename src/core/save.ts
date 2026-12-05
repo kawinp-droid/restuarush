@@ -16,6 +16,7 @@ export interface SaveData {
   endless: EndlessStats;
   /** Something the ranking shows changed and has not reached the server yet. */
   syncPending: boolean;
+  lang: 'th' | 'en';
 }
 
 export const SAVE_KEY = 'restuarush.save';
@@ -23,7 +24,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false,
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th',
   };
 }
 
@@ -56,6 +57,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   if (typeof raw.muted === 'boolean') out.muted = raw.muted;
   if (typeof raw.shopName === 'string') out.shopName = cleanShopName(raw.shopName);
   if (typeof raw.musicMuted === 'boolean') out.musicMuted = raw.musicMuted;
+  if (raw.lang === 'th' || raw.lang === 'en') out.lang = raw.lang;
   if (isObj(raw.endless)) {
     for (const k of ['rounds', 'totalEarned', 'bestRound'] as const) {
       const v = raw.endless[k];
@@ -129,7 +131,7 @@ export function graphemes(s: string): string[] {
 }
 
 /** Fallback name when the player skips naming: ร้านอร่อย #1234. */
-export function randomShopName(rand: () => number): string {
+export function randomShopName(rand: () => number, prefix = 'ร้านอร่อย'): string {
   const n = 1000 + Math.floor(Math.min(0.9999, Math.max(0, rand())) * 9000);
-  return `ร้านอร่อย #${n}`;
+  return `${prefix} #${n}`;
 }

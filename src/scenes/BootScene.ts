@@ -7,6 +7,7 @@ import { RASTER, rasterKeys } from '../view/art';
 import { sfx, unlockAudio } from '../audio';
 import { syncShop } from '../net/ranking';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
+import { t } from '../i18n';
 
 /** Startup progress for the self-diagnosis box in index.html. */
 function stage(name: string): void {
@@ -48,7 +49,7 @@ export class BootScene extends Phaser.Scene {
     this.children.removeAll(true);
     nightBg(this, 360);
     text(this, 640, 290, 'Restuarush', 96, TXT.pink, true).setStroke(INK, 14);
-    const tap = text(this, 640, 520, 'แตะเพื่อเริ่ม', 48, '#ffffff', true);
+    const tap = text(this, 640, 520, t('boot.tap'), 48, '#ffffff', true);
     text(this, 640, 690, `v ${__BUILD__}`, 20, TXT.soft).setAlpha(0.6);
     this.tweens.add({ targets: tap, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
     this.input.once('pointerup', () => {

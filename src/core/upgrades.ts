@@ -10,8 +10,6 @@ export type UpgradeId =
 
 export interface UpgradeDef {
   id: UpgradeId;
-  nameTh: string;
-  descTh: string;
   maxLevel: number;
   baseCost: number;
   requires: MenuId | null;
@@ -19,35 +17,35 @@ export interface UpgradeDef {
 }
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'grillSpeed', nameTh: 'เตาไฟแรง', descTh: 'เนื้อสุกเร็วขึ้น', maxLevel: 5, baseCost: 50, requires: null,
+  { id: 'grillSpeed', maxLevel: 5, baseCost: 50, requires: null,
     apply: (s, l) => { s.grillCookSec *= 0.85 ** l; } },
-  { id: 'grillSlots', nameTh: 'เพิ่มช่องเตา', descTh: 'ย่างได้พร้อมกันมากขึ้น', maxLevel: 4, baseCost: 150, requires: null,
+  { id: 'grillSlots', maxLevel: 4, baseCost: 150, requires: null,
     apply: (s, l) => { s.grillSlots += l; } },
-  { id: 'grillBurn', nameTh: 'เตากันไหม้', descTh: 'เนื้อไหม้ช้าลง', maxLevel: 3, baseCost: 60, requires: null,
+  { id: 'grillBurn', maxLevel: 3, baseCost: 60, requires: null,
     apply: (s, l) => { s.grillBurnSec += 1.5 * l; } },
-  { id: 'fryerSpeed', nameTh: 'หม้อทอดเทอร์โบ', descTh: 'ทอดเร็วขึ้น', maxLevel: 4, baseCost: 60, requires: 'fries',
+  { id: 'fryerSpeed', maxLevel: 4, baseCost: 60, requires: 'fries',
     apply: (s, l) => { s.fryerSec *= 0.85 ** l; } },
-  { id: 'fryerPortions', nameTh: 'ตะกร้าใหญ่', descTh: 'ทอดได้ครั้งละมากขึ้น', maxLevel: 2, baseCost: 120, requires: 'fries',
+  { id: 'fryerPortions', maxLevel: 2, baseCost: 120, requires: 'fries',
     apply: (s, l) => { s.fryerPortions += l; } },
-  { id: 'decor', nameTh: 'ตกแต่งร้าน', descTh: 'ลูกค้าใจเย็นขึ้น', maxLevel: 5, baseCost: 70, requires: null,
+  { id: 'decor', maxLevel: 5, baseCost: 70, requires: null,
     apply: (s, l) => { s.patienceMult += 0.1 * l; } },
-  { id: 'sign', nameTh: 'ป้ายร้านเรืองแสง', descTh: 'ได้ทิปมากขึ้น', maxLevel: 5, baseCost: 70, requires: null,
+  { id: 'sign', maxLevel: 5, baseCost: 70, requires: null,
     apply: (s, l) => { s.tipMult += 0.15 * l; } },
-  { id: 'sodaSpeed', nameTh: 'ตู้น้ำแรงดันสูง', descTh: 'กดน้ำเร็วขึ้น', maxLevel: 3, baseCost: 80, requires: 'soda',
+  { id: 'sodaSpeed', maxLevel: 3, baseCost: 80, requires: 'soda',
     apply: (s, l) => { s.sodaFillSec *= 0.8 ** l; } },
-  { id: 'ovenSpeed', nameTh: 'เตาอบร้อนจัด', descTh: 'อบพิซซ่าเร็วขึ้น', maxLevel: 3, baseCost: 120, requires: 'pizza',
+  { id: 'ovenSpeed', maxLevel: 3, baseCost: 120, requires: 'pizza',
     apply: (s, l) => { s.ovenBakeSec *= 0.85 ** l; } },
-  { id: 'counter', nameTh: 'ขยายเคาน์เตอร์', descTh: 'รับลูกค้าได้ 4 คน', maxLevel: 1, baseCost: 400, requires: 'soda',
+  { id: 'counter', maxLevel: 1, baseCost: 400, requires: 'soda',
     apply: (s, l) => { s.customerSlots += l; } },
-  { id: 'plate2', nameTh: 'จานใบที่ 2', descTh: 'ประกอบเบอร์เกอร์ได้ 2 จาน', maxLevel: 1, baseCost: 250, requires: null,
+  { id: 'plate2', maxLevel: 1, baseCost: 250, requires: null,
     apply: (s, l) => { s.plates += l; } },
-  { id: 'soda2', nameTh: 'ตู้น้ำหัวที่ 2', descTh: 'กดน้ำได้ 2 แก้ว', maxLevel: 1, baseCost: 200, requires: 'soda',
+  { id: 'soda2', maxLevel: 1, baseCost: 200, requires: 'soda',
     apply: (s, l) => { s.sodaCups += l; } },
-  { id: 'oven2', nameTh: 'เตาอบใบที่ 2', descTh: 'อบพิซซ่าได้ 2 ถาด', maxLevel: 1, baseCost: 300, requires: 'pizza',
+  { id: 'oven2', maxLevel: 1, baseCost: 300, requires: 'pizza',
     apply: (s, l) => { s.ovens += l; } },
-  { id: 'ice2', nameTh: 'ไอศกรีมช่องที่ 2', descTh: 'ทำได้ 2 โคน', maxLevel: 1, baseCost: 300, requires: 'icecream',
+  { id: 'ice2', maxLevel: 1, baseCost: 300, requires: 'icecream',
     apply: (s, l) => { s.iceMachines += l; } },
-  { id: 'openHours', nameTh: 'ขยายเวลาเปิดร้าน', descTh: 'โหมดเปิดร้าน +10 วิ', maxLevel: 3, baseCost: 150, requires: null,
+  { id: 'openHours', maxLevel: 3, baseCost: 150, requires: null,
     apply: (s, l) => { s.openSec += OPEN_SEC_STEP * l; } },
 ];
 

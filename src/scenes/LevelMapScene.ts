@@ -8,6 +8,7 @@ import { getSave } from '../saveStore';
 import { H, W } from '../view/layout';
 import { button, COLORS, nightBg, shade, text } from '../view/ui';
 import { coinBadge } from './MenuScene';
+import { t } from '../i18n';
 
 const COLS = 7;
 const CELL = 160;
@@ -40,8 +41,8 @@ export class LevelMapScene extends Phaser.Scene {
     head.fillStyle(COLORS.nightDeep, 0.95).fillRect(FULL.x, FULL.y, FULL.w, 100 - FULL.y);
     head.fillStyle(COLORS.ink, 1).fillRect(FULL.x, 98, FULL.w, 6);
     head.fillStyle(COLORS.tomato, 1).fillRect(FULL.x, 98, FULL.w, 3);
-    text(this, L + 180, 52, 'เลือกด่าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(51);
-    button(this, L + 90, 50, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(51);
+    text(this, L + 180, 52, t('map.title'), 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(51);
+    button(this, L + 90, 50, t('common.back'), () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(51);
     coinBadge(this, save.coins).setDepth(101);
 
     // Vertical drag-to-scroll when the list is taller than the screen.

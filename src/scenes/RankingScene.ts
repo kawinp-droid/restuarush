@@ -7,6 +7,7 @@ import { shopRow, type Board } from '../net/rankingRows';
 import { getSave, updateSave } from '../saveStore';
 import { W } from '../view/layout';
 import { button, COLORS, setButtonEnabled, text, TXT } from '../view/ui';
+import { t } from '../i18n';
 
 const LIST_TOP = 196;
 const LIST_BOTTOM = 620;
@@ -46,11 +47,11 @@ export class RankingScene extends Phaser.Scene {
     g.fillStyle(COLORS.ink, 1).fillRect(FULL.x, 98, FULL.w, 6);
     g.fillStyle(COLORS.tomato, 1).fillRect(FULL.x, 98, FULL.w, 3);
     text(this, L + 180, 52, 'Ranking', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
-    button(this, L + 90, 50, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
-    button(this, R - 150, 50, 'แก้ชื่อร้าน', () => this.rename(), { w: 230, h: 70, size: 30, fill: COLORS.mustard }).setDepth(11);
+    button(this, L + 90, 50, t('common.back'), () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
+    button(this, R - 150, 50, t('rank.rename'), () => this.rename(), { w: 230, h: 70, size: 30, fill: COLORS.mustard }).setDepth(11);
 
-    this.tabs.challenge = button(this, W / 2 - 160, 150, 'Challenge', () => this.show('challenge'), { w: 300, h: 64, size: 32 });
-    this.tabs.endless = button(this, W / 2 + 160, 150, 'เปิดร้าน', () => this.show('endless'), { w: 300, h: 64, size: 32, fill: COLORS.lettuce });
+    this.tabs.challenge = button(this, W / 2 - 160, 150, t('menu.challenge'), () => this.show('challenge'), { w: 300, h: 64, size: 32 });
+    this.tabs.endless = button(this, W / 2 + 160, 150, t('rank.tabEndless'), () => this.show('endless'), { w: 300, h: 64, size: 32, fill: COLORS.lettuce });
 
     // list area: a panel, then rows clipped to it
     const frame = this.add.graphics();
@@ -77,10 +78,10 @@ export class RankingScene extends Phaser.Scene {
     this.list!.y = LIST_TOP;
     this.pinned!.removeAll(true);
     if (!rankingEnabled()) {
-      this.message('ยังไม่เปิดใช้ Ranking', 'เดี๋ยวเปิดให้เร็วๆ นี้ ตั้งชื่อร้านรอไว้ก่อนได้เลย');
+      this.message(t('rank.offTitle'), t('rank.offSub'));
       return;
     }
-    this.message('กำลังโหลด...', '');
+    this.message(t('rank.loading'), '');
     void this.fetchBoard(board, ++this.loadId);
   }
 
@@ -90,10 +91,10 @@ export class RankingScene extends Phaser.Scene {
     if (id !== this.loadId || !this.scene.isActive()) return;
     this.list!.removeAll(true);
     if (!rows) {
-      this.message('ต่อเน็ตเพื่อดูอันดับ', 'ลองใหม่อีกครั้งเมื่อออนไลน์');
+      this.message(t('rank.offlineTitle'), t('rank.offlineSub'));
       return;
     }
-    if (rows.length === 0) this.message('ยังไม่มีใครติดอันดับ', board === 'challenge' ? 'เก็บดาวในโหมด Challenge แล้วกลับมาดู' : 'เปิดร้านหาเงินแล้วกลับมาดู');
+    if (rows.length === 0) this.message(t('rank.emptyTitle'), t(board === 'challenge' ? 'rank.emptyChallenge' : 'rank.emptyEndless'));
     rows.forEach((r, i) => this.row(this.list!, i * ROW_H, i + 1, r, r.id === me));
     this.maxScroll = Math.max(0, rows.length * ROW_H - (LIST_BOTTOM - LIST_TOP));
     if (!rows.some((r) => r.id === me)) this.pinMine(rank);

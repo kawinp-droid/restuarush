@@ -122,3 +122,14 @@ test('cleanShopName counts Thai letters with their marks as one character', () =
   const long = cleanShopName('น่ารัก'.repeat(5)) ?? '';
   expect(long.endsWith('ั') || long.endsWith('่') || long.endsWith('้')).toBe(false);
 });
+
+test('language defaults to Thai, keeps a valid choice and ignores junk', () => {
+  expect(defaultSave().lang).toBe('th');
+  expect(loadSave(store(JSON.stringify({ version: 1, coins: 3 }))).lang).toBe('th');
+  expect(loadSave(store(JSON.stringify({ version: 2, lang: 'en' }))).lang).toBe('en');
+  expect(loadSave(store(JSON.stringify({ version: 2, lang: 'fr' }))).lang).toBe('th');
+});
+
+test('randomShopName can use another prefix', () => {
+  expect(randomShopName(() => 0.5, 'Tasty Shop')).toMatch(/^Tasty Shop #\d{4}$/);
+});

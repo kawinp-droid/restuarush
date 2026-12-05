@@ -8,6 +8,7 @@ import { getSave, updateSave } from '../saveStore';
 import { H, W } from '../view/layout';
 import { button, COLORS, setButtonEnabled, text } from '../view/ui';
 import { coinBadge } from './MenuScene';
+import { t } from '../i18n';
 
 const ICON: Record<UpgradeId, string> = {
   grillSpeed: 'grill_slot', grillSlots: 'grill_slot', grillBurn: 'patty_cooked', fryerSpeed: 'fryer', fryerPortions: 'fries',
@@ -54,8 +55,8 @@ export class ShopScene extends Phaser.Scene {
     g.fillStyle(COLORS.mustard, 1).fillRect(FULL.x, 98, FULL.w, 3);
     // header swallows taps so rows scrolled underneath it cannot be pressed
     this.add.zone(W / 2, (100 + FULL.y) / 2, FULL.w, 100 - FULL.y).setInteractive().setDepth(10);
-    text(this, L + 180, 52, 'อัพเกรดร้าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
-    button(this, L + 90, 50, 'กลับ', () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
+    text(this, L + 180, 52, t('shop.title'), 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
+    button(this, L + 90, 50, t('common.back'), () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
     coinBadge(this, save.coins);
 
     const top = highestUnlockedLevel(save);
@@ -79,10 +80,10 @@ export class ShopScene extends Phaser.Scene {
       rg.fillStyle(0x4a3d88, 1).fillRoundedRect(cx + 10, y - rowH / 2 + 14, 92, rowH - 28, 16);
       const icon = add(this.add.image(cx + 56, y, ICON[u.id]));
       icon.setScale(64 / Math.max(icon.width, icon.height));
-      add(text(this, cx + 116, y - 16, u.nameTh, 30, '#ffffff', true).setOrigin(0, 0.5));
-      add(text(this, cx + 116, y + 20, `${u.descTh} · ระดับ ${lvl}/${u.maxLevel}`, 22, '#c9bdf0').setOrigin(0, 0.5));
+      add(text(this, cx + 116, y - 16, t(`upg.${u.id}.name`), 30, '#ffffff', true).setOrigin(0, 0.5));
+      add(text(this, cx + 116, y + 20, `${t(`upg.${u.id}.desc`)} · ${t('shop.level', { n: lvl, max: u.maxLevel })}`, 22, '#c9bdf0').setOrigin(0, 0.5));
       if (cost === null) {
-        add(text(this, cx + colW - 100, y, 'เต็มแล้ว', 28, '#5ee07a', true));
+        add(text(this, cx + colW - 100, y, t('shop.maxed'), 28, '#5ee07a', true));
         return;
       }
       const b = add(button(this, cx + colW - 100, y, `${cost}`, () => {

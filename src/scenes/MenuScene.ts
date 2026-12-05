@@ -7,6 +7,7 @@ import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
 import { burgerStack } from '../view/items';
 import { button, COLORS, INK, nightBg, text, TXT } from '../view/ui';
+import { getLang, setLang, t } from '../i18n';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -22,6 +23,7 @@ export class MenuScene extends Phaser.Scene {
     nightBg(this, 360);
 
     coinBadge(this, save.coins);
+    langSwitch(this, () => this.scene.restart());
     const nameLabel = shopNameBadge(this, save.shopName, () => this.rename(nameLabel));
     if (save.shopName === null) this.rename(nameLabel);
 
@@ -32,19 +34,19 @@ export class MenuScene extends Phaser.Scene {
     title.setShadow(0, 8, '#000000', 0, true, true);
     this.tweens.add({ targets: title, scale: 1.04, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
-    button(this, 850, 306, 'Challenge', () => this.scene.start('LevelMap'), { w: 420, h: 96, size: 46 });
-    button(this, 850, 420, 'เปิดร้าน', () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 96, size: 46, fill: COLORS.lettuce });
-    button(this, 745, 532, 'อัพเกรด', () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 84, size: 34, fill: COLORS.mustard });
-    button(this, 955, 532, 'Ranking', () => this.scene.start('Ranking'), { w: 205, h: 84, size: 34, fill: COLORS.sky });
-    const sound = button(this, 745, 636, save.muted ? 'เสียง: ปิด' : 'เสียง: เปิด', () => {
+    button(this, 850, 306, t('menu.challenge'), () => this.scene.start('LevelMap'), { w: 420, h: 96, size: 46 });
+    button(this, 850, 420, t('menu.openShop'), () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 96, size: 46, fill: COLORS.lettuce });
+    button(this, 745, 532, t('common.upgrades'), () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 84, size: 34, fill: COLORS.mustard });
+    button(this, 955, 532, t('common.ranking'), () => this.scene.start('Ranking'), { w: 205, h: 84, size: 34, fill: COLORS.sky });
+    const sound = button(this, 745, 636, t(save.muted ? 'menu.soundOff' : 'menu.soundOn'), () => {
       const s = updateSave((d) => ({ ...d, muted: !d.muted }));
       setMuted(s.muted);
-      (sound.getData('label') as Phaser.GameObjects.Text).setText(s.muted ? 'เสียง: ปิด' : 'เสียง: เปิด');
+      (sound.getData('label') as Phaser.GameObjects.Text).setText(t(s.muted ? 'menu.soundOff' : 'menu.soundOn'));
     }, { w: 205, h: 68, size: 28, fill: 0xffffff });
-    const music = button(this, 955, 636, save.musicMuted ? 'เพลง: ปิด' : 'เพลง: เปิด', () => {
+    const music = button(this, 955, 636, t(save.musicMuted ? 'menu.musicOff' : 'menu.musicOn'), () => {
       const s = updateSave((d) => ({ ...d, musicMuted: !d.musicMuted }));
       setMusicMuted(s.musicMuted);
-      (music.getData('label') as Phaser.GameObjects.Text).setText(s.musicMuted ? 'เพลง: ปิด' : 'เพลง: เปิด');
+      (music.getData('label') as Phaser.GameObjects.Text).setText(t(s.musicMuted ? 'menu.musicOff' : 'menu.musicOn'));
     }, { w: 205, h: 68, size: 28, fill: 0xffffff });
   }
 
@@ -55,6 +57,29 @@ export class MenuScene extends Phaser.Scene {
       void syncShop();
     });
   }
+}
+
+/** TH | EN pill left of the coin badge; tapping switches language and redraws the menu. */
+function langSwitch(scene: Phaser.Scene, redraw: () => void): void {
+  const R = edges(scene).right;
+  const cx = R - 345;
+  const w = 150;
+  const h = 62;
+  const g = scene.add.graphics().setDepth(100);
+  g.fillStyle(COLORS.ink, 1).fillRoundedRect(cx - w / 2 - 4, 55 - h / 2 - 4, w + 8, h + 8, (h + 8) / 2);
+  g.fillStyle(COLORS.panel, 1).fillRoundedRect(cx - w / 2, 55 - h / 2, w, h, h / 2);
+  const cur = getLang();
+  (['th', 'en'] as const).forEach((l, i) => {
+    const x = cx - w / 4 + (i * w) / 2;
+    if (l === cur) g.fillStyle(COLORS.tomato, 1).fillRoundedRect(x - w / 4 + 4, 55 - h / 2 + 4, w / 2 - 8, h - 8, (h - 8) / 2);
+    text(scene, x, 55, l.toUpperCase(), 28, l === cur ? TXT.main : TXT.soft, true).setDepth(101);
+  });
+  scene.add.zone(cx, 55, w + 8, h + 8).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+    const next = getLang() === 'th' ? 'en' : 'th';
+    updateSave((d) => ({ ...d, lang: next }));
+    setLang(next);
+    redraw();
+  });
 }
 
 /** Top-left shop name; tap to rename. */
