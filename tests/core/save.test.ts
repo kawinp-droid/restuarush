@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buyUpgrade, defaultSave, highestUnlockedLevel, loadSave, recordEndless, recordRound, SAVE_KEY, writeSave } from '../../src/core/save';
+import { buyUpgrade, cleanShopName, defaultSave, randomShopName, highestUnlockedLevel, loadSave, recordEndless, recordRound, SAVE_KEY, writeSave } from '../../src/core/save';
 
 const store = (v: string | null) => ({ getItem: (k: string) => (k === SAVE_KEY ? v : null) });
 
@@ -95,4 +95,30 @@ test('spending coins never lowers the open-shop total', () => {
   const s = buyUpgrade(recordEndless(defaultSave(), 100), 'grillSpeed')!;
   expect(s.coins).toBe(50);
   expect(s.endless.totalEarned).toBe(100);
+});
+
+test('cleanShopName trims, collapses spaces and caps at 16 characters', () => {
+  expect(cleanShopName('  ร้าน   ของฉัน ')).toBe('ร้าน ของฉัน');
+  expect(Array.from(cleanShopName('ก'.repeat(20)) ?? '')).toHaveLength(16);
+  expect(cleanShopName('   ')).toBeNull();
+  expect(cleanShopName('a\nb\tc')).toBe('a b c');
+});
+
+test('randomShopName gives a burger shop with four digits', () => {
+  expect(randomShopName(() => 0.5)).toMatch(/^ร้านเบอร์เกอร์ #\d{4}$/);
+  expect(randomShopName(() => 0)).toMatch(/^ร้านเบอร์เกอร์ #\d{4}$/);
+  expect(randomShopName(() => 0.9999)).toMatch(/^ร้านเบอร์เกอร์ #\d{4}$/);
+});
+
+test('a stored shop name is cleaned on load', () => {
+  const s = loadSave(store(JSON.stringify({ version: 2, shopName: '  ' + 'ข'.repeat(30) })));
+  expect(Array.from(s.shopName ?? '')).toHaveLength(16);
+  expect(loadSave(store(JSON.stringify({ version: 2, shopName: '   ' }))).shopName).toBeNull();
+});
+
+test('cleanShopName counts Thai letters with their marks as one character', () => {
+  // 'ร้านของแฟน น่ารัก' is 17 code points but 13 visible characters
+  expect(cleanShopName('ร้านของแฟน น่ารัก')).toBe('ร้านของแฟน น่ารัก');
+  const long = cleanShopName('น่ารัก'.repeat(5)) ?? '';
+  expect(long.endsWith('ั') || long.endsWith('่') || long.endsWith('้')).toBe(false);
 });

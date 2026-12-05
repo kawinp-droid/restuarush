@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { setMuted } from '../audio';
+import { askShopName } from '../install/nameDialog';
 import { getSave, updateSave } from '../saveStore';
 import { burgerStack } from '../view/items';
 import { W } from '../view/layout';
@@ -16,6 +17,8 @@ export class MenuScene extends Phaser.Scene {
     nightBg(this, 360);
 
     coinBadge(this, save.coins);
+    const nameLabel = shopNameBadge(this, save.shopName, () => this.rename(nameLabel));
+    if (save.shopName === null) this.rename(nameLabel);
 
     const burger = burgerStack(this, 230, { bun: true, patty: true, toppings: ['lettuce', 'tomato', 'onion'] });
     burger.setPosition(330, 520);
@@ -34,6 +37,22 @@ export class MenuScene extends Phaser.Scene {
       (sound.getData('label') as Phaser.GameObjects.Text).setText(s.muted ? 'เสียง: ปิด' : 'เสียง: เปิด');
     }, { w: 400, h: 72, size: 30, fill: 0xffffff });
   }
+
+  private rename(label: Phaser.GameObjects.Text): void {
+    void askShopName(getSave().shopName).then((name) => {
+      const s = updateSave((d) => (d.shopName === name ? d : { ...d, shopName: name, syncPending: true }));
+      if (label.active) label.setText(s.shopName ?? '');
+    });
+  }
+}
+
+/** Top-left shop name; tap to rename. */
+function shopNameBadge(scene: Phaser.Scene, name: string | null, onTap: () => void): Phaser.GameObjects.Text {
+  const label = text(scene, 92, 55, name ?? '', 30, TXT.soft, true).setOrigin(0, 0.5).setDepth(101);
+  text(scene, 50, 55, '✎', 34, TXT.gold, true).setDepth(101);
+  const hit = scene.add.zone(26, 16, 520, 78).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+  hit.on('pointerup', onTap);
+  return label;
 }
 
 export function coinBadge(scene: Phaser.Scene, coins: number): Phaser.GameObjects.Text {

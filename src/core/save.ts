@@ -54,7 +54,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
     }
   }
   if (typeof raw.muted === 'boolean') out.muted = raw.muted;
-  if (typeof raw.shopName === 'string' && raw.shopName.trim()) out.shopName = raw.shopName;
+  if (typeof raw.shopName === 'string') out.shopName = cleanShopName(raw.shopName);
   if (typeof raw.musicMuted === 'boolean') out.musicMuted = raw.musicMuted;
   if (isObj(raw.endless)) {
     for (const k of ['rounds', 'totalEarned', 'bestRound'] as const) {
@@ -104,4 +104,32 @@ export function buyUpgrade(save: SaveData, id: UpgradeId): SaveData | null {
   const cost = upgradeCost(def, cur);
   if (cost === null || save.coins < cost) return null;
   return { ...save, coins: save.coins - cost, upgrades: { ...save.upgrades, [id]: cur + 1 } };
+}
+
+export const SHOP_NAME_MAX = 16;
+
+/** Trim, collapse whitespace and cap at 16 visible characters; empty → null. */
+export function cleanShopName(raw: string): string | null {
+  const s = raw.replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  return graphemes(s).slice(0, SHOP_NAME_MAX).join('').trim();
+}
+
+/** Visible characters: a Thai consonant keeps its vowel and tone marks. */
+export function graphemes(s: string): string[] {
+  const Seg = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: 'grapheme' }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
+  if (Seg) return Array.from(new Seg('th', { granularity: 'grapheme' }).segment(s), (x) => x.segment);
+  // old browsers: attach combining marks (Thai above/below vowels and tones) to the previous letter
+  const out: string[] = [];
+  for (const ch of s) {
+    if (out.length && /[ัิ-ฺ็-๎̀-ͯ]/.test(ch)) out[out.length - 1] += ch;
+    else out.push(ch);
+  }
+  return out;
+}
+
+/** Fallback name when the player skips naming: ร้านเบอร์เกอร์ #1234. */
+export function randomShopName(rand: () => number): string {
+  const n = 1000 + Math.floor(Math.min(0.9999, Math.max(0, rand())) * 9000);
+  return `ร้านเบอร์เกอร์ #${n}`;
 }
