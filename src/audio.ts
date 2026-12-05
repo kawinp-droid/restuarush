@@ -35,7 +35,8 @@ export function sfx(name: SfxName): void {
 /** iOS only starts audio from inside a user gesture. Call from a tap handler. */
 export function unlockAudio(): void {
   const ctx = ZZFX.audioContext;
-  if (ctx.state !== 'running') void ctx.resume();
+  if (ctx.state === 'running') return;
+  void ctx.resume();
   // Play a silent buffer so iOS fully unlocks output.
   const src = ctx.createBufferSource();
   src.buffer = ctx.createBuffer(1, 1, 22050);

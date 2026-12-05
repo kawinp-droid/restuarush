@@ -1,6 +1,8 @@
 import '@fontsource/kanit/400.css';
 import '@fontsource/kanit/700.css';
 import Phaser from 'phaser';
+import { suspendAudio, unlockAudio } from './audio';
+import { showIosInstallHint } from './install/iosHint';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -20,3 +22,16 @@ const game = new Phaser.Game({
 });
 
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
+
+// Freeze the round when the phone locks or the player switches apps.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  suspendAudio();
+  const g = game.scene.getScene('Game') as GameScene | null;
+  if (g && g.scene.isActive()) g.pause('พักก่อน');
+});
+
+// iOS needs a fresh user gesture to restart audio after the app was backgrounded.
+document.addEventListener('pointerup', () => unlockAudio());
+
+showIosInstallHint(import.meta.env.DEV && new URLSearchParams(location.search).has('ioshint'));
