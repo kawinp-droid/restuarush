@@ -1,0 +1,39 @@
+import { COMBO_MAX_BONUS_STEPS, COMBO_STEP, PRICES, STAR_RATIOS, TIP_RATE } from './config';
+import type { OrderItem, Stars } from './types';
+
+export function itemPrice(item: OrderItem): number {
+  switch (item.kind) {
+    case 'burger':
+      return PRICES.burger + PRICES.burgerTopping * item.toppings.length;
+    case 'fries':
+      return PRICES.fries;
+    case 'soda':
+      return PRICES.soda;
+    case 'pizza':
+      return PRICES.pizza + (item.topping ? PRICES.pizzaTopping : 0);
+    case 'icecream':
+      return PRICES.icecreamPerScoop * item.scoops;
+  }
+}
+
+export function tipFor(basePrice: number, patienceFraction: number, tipMult: number): number {
+  return Math.round(basePrice * TIP_RATE * patienceFraction * tipMult);
+}
+
+/** `combo` = streak length including this customer. */
+export function comboMultiplier(combo: number): number {
+  return 1 + COMBO_STEP * Math.min(Math.max(combo - 1, 0), COMBO_MAX_BONUS_STEPS);
+}
+
+export function customerPayout(items: OrderItem[], patienceFraction: number, combo: number, tipMult: number): number {
+  const base = items.reduce((sum, it) => sum + itemPrice(it), 0);
+  return Math.round((base + tipFor(base, patienceFraction, tipMult)) * comboMultiplier(combo));
+}
+
+export function starsFor(coins: number, target: number): Stars {
+  let stars: Stars = 0;
+  STAR_RATIOS.forEach((r, i) => {
+    if (coins >= target * r) stars = (i + 1) as Stars;
+  });
+  return stars;
+}

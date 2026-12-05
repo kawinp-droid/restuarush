@@ -1,0 +1,45 @@
+import { describe, expect, test } from 'vitest';
+import { comboMultiplier, customerPayout, itemPrice, starsFor, tipFor } from '../../src/core/economy';
+
+describe('itemPrice', () => {
+  test('burger is 10 plus 2 per topping', () => {
+    expect(itemPrice({ kind: 'burger', toppings: [] })).toBe(10);
+    expect(itemPrice({ kind: 'burger', toppings: ['lettuce', 'tomato'] })).toBe(14);
+  });
+  test('pizza with topping is 17', () => {
+    expect(itemPrice({ kind: 'pizza', topping: 'mushroom' })).toBe(17);
+    expect(itemPrice({ kind: 'pizza', topping: null })).toBe(14);
+  });
+  test('ice cream is 4 per scoop', () => {
+    expect(itemPrice({ kind: 'icecream', scoops: 3 })).toBe(12);
+  });
+  test('fries and soda', () => {
+    expect(itemPrice({ kind: 'fries' })).toBe(6);
+    expect(itemPrice({ kind: 'soda' })).toBe(5);
+  });
+});
+
+test('tip scales with patience left', () => {
+  expect(tipFor(20, 1, 1)).toBe(10);
+  expect(tipFor(20, 0, 1)).toBe(0);
+  expect(tipFor(20, 1, 2)).toBe(20);
+});
+
+test('combo multiplier grows 0.1 per streak step and caps at x2', () => {
+  expect(comboMultiplier(0)).toBe(1);
+  expect(comboMultiplier(1)).toBe(1);
+  expect(comboMultiplier(3)).toBeCloseTo(1.2);
+  expect(comboMultiplier(50)).toBeCloseTo(2);
+});
+
+test('customer payout = (price + tip) x combo', () => {
+  expect(customerPayout([{ kind: 'burger', toppings: [] }], 1, 1, 1)).toBe(15);
+  expect(customerPayout([{ kind: 'burger', toppings: [] }, { kind: 'fries' }], 0, 3, 1)).toBe(19);
+});
+
+test('stars thresholds 1x, 1.5x, 2x target', () => {
+  expect(starsFor(29, 30)).toBe(0);
+  expect(starsFor(30, 30)).toBe(1);
+  expect(starsFor(45, 30)).toBe(2);
+  expect(starsFor(60, 30)).toBe(3);
+});
