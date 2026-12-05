@@ -5,9 +5,25 @@ import { fit, RASTER } from './art';
 import { itemIcon } from './items';
 import { bar, COLORS, text } from './ui';
 
-const ICON = 54;
-const BUBBLE_W = 140;
 const BUBBLE_X = 72;
+
+/** Order icon size: big enough to tell the burger's layers and the scoops apart on a phone. */
+const ICON = 80;
+
+interface BubbleLayout { bw: number; bh: number; at(i: number): { cx: number; cy: number } }
+
+/** One or two columns of order icons. */
+function bubbleLayout(n: number): BubbleLayout {
+  const cols = n > 1 ? 2 : 1;
+  const rows = Math.ceil(n / cols);
+  const cellW = ICON + 12;
+  const cellH = ICON + 8;
+  return {
+    bw: cols * cellW + 16,
+    bh: rows * cellH + 16,
+    at: (i) => ({ cx: 8 + cellW * (i % cols) + cellW / 2, cy: 8 + cellH * Math.floor(i / cols) + cellH / 2 }),
+  };
+}
 
 export class CustomerView {
   readonly root: Phaser.GameObjects.Container;
@@ -41,10 +57,8 @@ export class CustomerView {
 
     // Order bubble to the right of the customer, tail pointing at them.
     const items = customer.order.items;
-    const cols = items.length > 1 ? 2 : 1;
-    const rows = Math.ceil(items.length / cols);
-    const bw = cols === 1 ? 92 : BUBBLE_W;
-    const bh = rows * (ICON + 8) + 16;
+    const L = bubbleLayout(items.length);
+    const { bw, bh } = L;
     this.bubbleBottom = bh;
     this.bubbleW = bw;
     const bub = scene.add.graphics();
@@ -57,11 +71,10 @@ export class CustomerView {
     bub.fillStyle(0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
     const bubbleParts: Phaser.GameObjects.GameObject[] = [bub];
     items.forEach((it, i) => {
-      const cx = bw / 2 + (cols === 1 ? 0 : (i % 2 === 0 ? -1 : 1) * (ICON / 2 + 6));
-      const cy = 8 + (ICON + 8) * Math.floor(i / cols) + ICON / 2 + 4;
+      const { cx, cy } = L.at(i);
       const icon = itemIcon(scene, it, ICON);
       icon.setPosition(cx, cy);
-      const check = text(scene, cx + 16, cy + 12, '✓', 30, '#3bc45a', true).setVisible(false);
+      const check = text(scene, cx + ICON * 0.3, cy + ICON * 0.22, '✓', 34, '#3bc45a', true).setVisible(false);
       this.icons.push(icon);
       this.checks.push(check);
       bubbleParts.push(icon, check);
