@@ -15,15 +15,25 @@ const STYLE: Record<string, { wf: number; sq: number; ov: number }> = {
   bun_top: { wf: 1, sq: 0.82, ov: 0 },
 };
 
+/** Order bubbles: thin bun and patty, thick toppings with little overlap, so each topping reads at a glance. */
+const BOLD: Record<string, { wf: number; sq: number; ov: number }> = {
+  bun_bottom: { wf: 1, sq: 0.42, ov: 0.45 },
+  patty_cooked: { wf: 0.98, sq: 0.48, ov: 0.35 },
+  lettuce_layer: { wf: 1.08, sq: 0.75, ov: 0.3 },
+  tomato_layer: { wf: 0.98, sq: 0.72, ov: 0.3 },
+  onion_layer: { wf: 0.96, sq: 0.72, ov: 0.3 },
+  bun_top: { wf: 1, sq: 0.62, ov: 0 },
+};
+
 /**
  * Builds a burger stack in a container, bottom at y=0, width `w`; its height is in data 'h'.
  * Missing parts are simply omitted (used both for orders and the plate in progress).
  */
-export function burgerStack(scene: Phaser.Scene, w: number, parts: { bun: boolean; patty: boolean; toppings: Topping[] }): Phaser.GameObjects.Container {
+export function burgerStack(scene: Phaser.Scene, w: number, parts: { bun: boolean; patty: boolean; toppings: Topping[] }, bold = false): Phaser.GameObjects.Container {
   const c = scene.add.container(0, 0);
   let y = 0;
   const put = (key: string) => {
-    const st = STYLE[key];
+    const st = (bold ? BOLD : STYLE)[key];
     const lw = w * st.wf;
     const h = lw * bodyAspect(scene, key) * st.sq;
     c.add(stretch(scene.add.image(0, y - h / 2, key), lw, h));
@@ -38,11 +48,11 @@ export function burgerStack(scene: Phaser.Scene, w: number, parts: { bun: boolea
 }
 
 /** Pizza seen from above at `size` wide (the art is a slightly flattened ellipse). */
-export function pizzaImage(scene: Phaser.Scene, size: number, topping: PizzaTopping | null): Phaser.GameObjects.Container {
+export function pizzaImage(scene: Phaser.Scene, size: number, topping: PizzaTopping | null, toppingScale = 1): Phaser.GameObjects.Container {
   const base = fit(scene.add.image(0, 0, 'pizza_base'), size, size);
   const c = scene.add.container(0, 0, [base]);
   if (topping) {
-    const t = size * 0.24;
+    const t = size * 0.24 * toppingScale;
     const ry = (base.displayHeight * (RASTER.pizza_base?.bh ?? 1)) / size;
     for (const [dx, dy] of [[-0.2, -0.16], [0.2, -0.08], [-0.02, 0.2]]) {
       c.add(fit(scene.add.image(dx * size, dy * size * ry, topping), t, t));
@@ -55,9 +65,9 @@ export function pizzaImage(scene: Phaser.Scene, size: number, topping: PizzaTopp
 export function itemIcon(scene: Phaser.Scene, item: OrderItem, size: number): Phaser.GameObjects.Container {
   switch (item.kind) {
     case 'burger': {
-      const st = burgerStack(scene, size, { bun: true, patty: true, toppings: item.toppings });
+      const st = burgerStack(scene, size * 1.05, { bun: true, patty: true, toppings: item.toppings }, true);
       const h = st.getData('h') as number;
-      const s = Math.min(1, size / h);
+      const s = Math.min(1, (size * 1.08) / h);
       st.setScale(s);
       st.y = (h * s) / 2;
       return scene.add.container(0, 0, [st]);
@@ -67,7 +77,8 @@ export function itemIcon(scene: Phaser.Scene, item: OrderItem, size: number): Ph
     case 'soda':
       return scene.add.container(0, 0, [fit(scene.add.image(0, 0, 'soda_cup'), size * 0.9, size * 0.95)]);
     case 'pizza':
-      return scene.add.container(0, 0, [pizzaImage(scene, size * 0.95, item.topping)]);
+      // bigger toppings than on the real pizza, so pepperoni and mushroom are easy to tell apart
+      return scene.add.container(0, 0, [pizzaImage(scene, size * 0.98, item.topping, 1.45)]);
     case 'icecream':
       return scene.add.container(0, 0, [fitWhole(scene.add.image(0, 0, `cone_${item.scoops}`), size * 0.8, size)]);
   }

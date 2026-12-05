@@ -5,10 +5,10 @@ import { fit, RASTER } from './art';
 import { itemIcon } from './items';
 import { bar, COLORS, text } from './ui';
 
-const BUBBLE_X = 72;
+const BUBBLE_X = 64;
 
 /** Order icon size: big enough to tell the burger's layers and the scoops apart on a phone. */
-const ICON = 80;
+const ICON = 90;
 
 interface BubbleLayout { bw: number; bh: number; at(i: number): { cx: number; cy: number } }
 
@@ -16,12 +16,12 @@ interface BubbleLayout { bw: number; bh: number; at(i: number): { cx: number; cy
 function bubbleLayout(n: number): BubbleLayout {
   const cols = n > 1 ? 2 : 1;
   const rows = Math.ceil(n / cols);
-  const cellW = ICON + 12;
-  const cellH = ICON + 8;
+  const cellW = ICON + 6;
+  const cellH = ICON + 4;
   return {
-    bw: cols * cellW + 16,
-    bh: rows * cellH + 16,
-    at: (i) => ({ cx: 8 + cellW * (i % cols) + cellW / 2, cy: 8 + cellH * Math.floor(i / cols) + cellH / 2 }),
+    bw: cols * cellW + 12,
+    bh: rows * cellH + 14,
+    at: (i) => ({ cx: 6 + cellW * (i % cols) + cellW / 2, cy: 6 + cellH * Math.floor(i / cols) + cellH / 2 }),
   };
 }
 
