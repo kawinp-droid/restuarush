@@ -4,14 +4,15 @@ import { createRound, serve, tick, type RoundEvent, type RoundState } from '../c
 import { fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash } from '../core/stations';
 import type { OrderItem, Topping } from '../core/types';
 import { kitchenStats } from '../core/upgrades';
-import { sfx } from '../audio';
+import { getSave } from '../saveStore';
+import { sfx, unlockAudio } from '../audio';
 import { AssemblyView } from '../view/AssemblyView';
 import { CustomerView } from '../view/CustomerView';
 import { shake, type DropTarget } from '../view/drag';
 import { FryerView } from '../view/FryerView';
 import { GrillView } from '../view/GrillView';
 import { COUNTER_Y, customerXs, H, HUD_H, KITCHEN_Y, TRASH, W } from '../view/layout';
-import { COLORS, text, tile } from '../view/ui';
+import { button, COLORS, text, tile } from '../view/ui';
 
 export interface GameData { level: number }
 
@@ -28,6 +29,8 @@ export class GameScene extends Phaser.Scene {
   private coinText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
   private finished = false;
+  private paused = false;
+  private pauseLayer: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super('Game');
@@ -36,12 +39,13 @@ export class GameScene extends Phaser.Scene {
   init(data: GameData): void {
     this.level = data.level ?? 1;
     this.finished = false;
+    this.paused = false;
+    this.pauseLayer = null;
     this.customers = [];
   }
 
-  /** Overridden in Task 9 to read upgrades from the save. */
   protected stats() {
-    return kitchenStats({});
+    return kitchenStats(getSave().upgrades);
   }
 
   create(): void {
@@ -116,7 +120,13 @@ export class GameScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(50);
     g.fillStyle(COLORS.tomato, 1).fillRect(0, 0, W, HUD_H);
     g.lineStyle(4, COLORS.ink, 1).lineBetween(0, HUD_H, W, HUD_H);
-    text(this, 90, HUD_H / 2, `ด่าน ${this.level}`, 36, '#ffffff', true).setDepth(51);
+    const pauseBtn = this.add.container(46, HUD_H / 2).setDepth(51).setSize(76, 76);
+    const pg = this.add.graphics();
+    pg.fillStyle(0xffffff, 1).fillRoundedRect(-30, -30, 60, 60, 16);
+    pg.fillStyle(COLORS.ink, 1).fillRect(-12, -14, 8, 28).fillRect(4, -14, 8, 28);
+    pauseBtn.add(pg);
+    pauseBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => this.pause('หยุดชั่วคราว'));
+    text(this, 150, HUD_H / 2, `ด่าน ${this.level}`, 36, '#ffffff', true).setDepth(51);
     this.timeText = text(this, W / 2, HUD_H / 2, '', 44, '#ffffff', true).setDepth(51);
     this.add.image(W - 150, HUD_H / 2, 'coin').setDisplaySize(44, 44).setDepth(51);
     this.coinText = text(this, W - 80, HUD_H / 2, '0', 36, '#ffffff', true).setDepth(51);
@@ -190,8 +200,29 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Freezes the round and shows an overlay; used by the pause button and when the app is backgrounded. */
+  pause(title: string): void {
+    if (this.finished || this.paused) return;
+    this.paused = true;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
+    bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
+    const t = text(this, W / 2, 470, title, 64, '#ffffff', true).setStroke('#3b2414', 10);
+    const resume = button(this, W / 2, 640, 'เล่นต่อ', () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
+    const quit = button(this, W / 2, 790, 'ออกจากด่าน', () => this.scene.start('LevelMap'), { w: 380, fill: 0xffffff, color: '#3b2414' });
+    const note = text(this, W / 2, 880, 'ออกกลางด่าน รอบนี้จะไม่ถูกบันทึก', 26, '#ffffff');
+    this.pauseLayer = this.add.container(0, 0, [bg, t, resume, quit, note]).setDepth(200);
+  }
+
+  private resume(): void {
+    unlockAudio();
+    this.pauseLayer?.destroy();
+    this.pauseLayer = null;
+    this.paused = false;
+  }
+
   update(_t: number, deltaMs: number): void {
-    if (this.finished) return;
+    if (this.finished || this.paused) return;
     this.handle(tick(this.s, deltaMs / 1000));
     this.syncAll();
   }

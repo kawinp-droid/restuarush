@@ -4,7 +4,9 @@ import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
+import { LevelMapScene } from './scenes/LevelMapScene';
 import { ResultScene } from './scenes/ResultScene';
+import { ShopScene } from './scenes/ShopScene';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -14,7 +16,7 @@ const game = new Phaser.Game({
   backgroundColor: '#ffe9c7',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [BootScene, MenuScene, GameScene, ResultScene],
+  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene],
 });
 
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
