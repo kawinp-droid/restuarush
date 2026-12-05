@@ -26,7 +26,7 @@ export type TutAct =
 
 /** Places on screen the hand can point at; the scene turns them into coordinates. */
 export type TutSpot =
-  | 'pattyBox' | 'grillPatty' | 'grill' | 'bun' | 'lettuce' | 'plate0' | 'plate1' | 'fryer' | 'fries' | 'soda'
+  | 'pattyBox' | 'grillPatty' | 'grill' | 'grill0' | 'bun' | 'lettuce' | 'plate0' | 'plate1' | 'fryer' | 'fries' | 'soda'
   | 'cup0' | 'cup1' | 'dough' | 'pepperoni' | 'prep' | 'oven0' | 'oven1' | 'ice' | 'cone0' | 'cone1'
   | 'customer0' | 'customer1' | 'counter';
 
@@ -62,11 +62,11 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
     title: 'intro.howTo.title',
     customers: [{ items: [{ kind: 'burger', toppings: ['lettuce'] }] }],
     steps: [
-      { text: 'tut.burger.patty', at: 'pattyBox', allow: 'pattyBox', done: (s) => anyGrill(s, 'side1', 'needFlip', 'side2', 'done') || plate(s).patty },
+      { text: 'tut.burger.patty', at: 'pattyBox', to: 'grill0', allow: 'pattyBox', done: (s) => anyGrill(s, 'side1', 'needFlip', 'side2', 'done') || plate(s).patty },
       { text: 'tut.burger.flip', waitText: 'tut.burger.wait', at: 'grillPatty', allow: 'grill', ready: (s) => anyGrill(s, 'needFlip'), done: (s) => anyGrill(s, 'side2', 'done') || plate(s).patty },
-      { text: 'tut.burger.take', waitText: 'tut.burger.wait2', at: 'grillPatty', allow: 'grill', ready: (s) => anyGrill(s, 'done'), done: (s) => plate(s).patty },
-      { text: 'tut.burger.bun', at: 'bun', allow: 'bun', done: (s) => plate(s).bun },
-      { text: 'tut.burger.lettuce', at: 'lettuce', allow: 'lettuce', done: (s) => plate(s).toppings.includes('lettuce') },
+      { text: 'tut.burger.take', waitText: 'tut.burger.wait2', at: 'grillPatty', to: 'plate0', allow: 'grill', ready: (s) => anyGrill(s, 'done'), done: (s) => plate(s).patty },
+      { text: 'tut.burger.bun', at: 'bun', to: 'plate0', allow: 'bun', done: (s) => plate(s).bun },
+      { text: 'tut.burger.lettuce', at: 'lettuce', to: 'plate0', allow: 'lettuce', done: (s) => plate(s).toppings.includes('lettuce') },
       { text: 'tut.burger.serve', at: 'plate0', to: 'customer0', allow: 'plate' },
     ],
   },
@@ -91,8 +91,8 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
     title: 'intro.pizza.title',
     customers: [{ items: [{ kind: 'pizza', topping: 'pepperoni' }] }],
     steps: [
-      { text: 'tut.pizza.dough', at: 'dough', allow: 'dough', done: (s) => s.pizzaPrep.hasBase || ovenBusy(s) },
-      { text: 'tut.pizza.topping', at: 'pepperoni', allow: 'pepperoni', done: (s) => s.pizzaPrep.topping === 'pepperoni' || ovenBusy(s) },
+      { text: 'tut.pizza.dough', at: 'dough', to: 'prep', allow: 'dough', done: (s) => s.pizzaPrep.hasBase || ovenBusy(s) },
+      { text: 'tut.pizza.topping', at: 'pepperoni', to: 'prep', allow: 'pepperoni', done: (s) => s.pizzaPrep.topping === 'pepperoni' || ovenBusy(s) },
       { text: 'tut.pizza.oven', at: 'prep', to: 'oven0', allow: 'prep', done: ovenBusy },
       { text: 'tut.pizza.serve', waitText: 'tut.pizza.wait', at: 'oven0', to: 'customer0', allow: 'pizza', ready: (s) => s.ovens.some((o) => o.phase === 'done') },
     ],
@@ -118,7 +118,7 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
   plate2: {
     title: 'tut.plate2.title',
     customers: [],
-    steps: [{ text: 'tut.plate2.body', at: 'plate1', allow: 'selectPlate', done: (s) => s.activePlate === 1 }, ok('tut.plate2.after', 'plate1')],
+    steps: [ok('tut.plate2.body', 'plate1')],
   },
   soda2: { title: 'tut.soda2.title', customers: [], steps: [ok('tut.soda2.body', 'cup1')] },
   oven2: { title: 'tut.oven2.title', customers: [], steps: [ok('tut.oven2.body', 'oven1')] },

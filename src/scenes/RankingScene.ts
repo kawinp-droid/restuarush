@@ -2,10 +2,10 @@ import Phaser from 'phaser';
 import { centerView, edges, FULL } from '../view/screen';
 import { playMusic } from '../music';
 import { askShopName } from '../install/nameDialog';
-import { fetchMyRank, fetchTop, myShopId, rankingEnabled, syncShop, type RankRow } from '../net/ranking';
+import { fetchMyRank, fetchTop, lastRankingError, lastSyncFailure, myShopId, rankingEnabled, syncShop, type RankRow } from '../net/ranking';
 import { shopRow, type Board } from '../net/rankingRows';
 import { getSave, updateSave } from '../saveStore';
-import { W } from '../view/layout';
+import { H, W } from '../view/layout';
 import { button, COLORS, setButtonEnabled, text, TXT } from '../view/ui';
 import { t } from '../i18n';
 
@@ -86,14 +86,24 @@ export class RankingScene extends Phaser.Scene {
   }
 
   private async fetchBoard(board: Board, id: number): Promise<void> {
-    await syncShop();
+    // upload this shop's score alongside, never in front of, reading the board
+    const pending = getSave().syncPending;
+    const synced = syncShop();
+    void synced.then((ok) => {
+      // a score that would not upload: say why, small, so a screenshot explains it
+      if (!ok && pending && id === this.loadId && this.scene.isActive() && lastSyncFailure()) {
+        this.pinned!.add(text(this, W / 2, H - 14, `${t('rank.syncFail')} ${lastSyncFailure()}`, 16, TXT.soft).setAlpha(0.8));
+      }
+    });
     const [rows, me, rank] = await Promise.all([fetchTop(board), myShopId(), fetchMyRank(board)]);
     if (id !== this.loadId || !this.scene.isActive()) return;
     this.list!.removeAll(true);
     if (!rows) {
-      this.message(t('rank.offlineTitle'), t('rank.offlineSub'));
+      this.message(t('rank.offlineTitle'), t('rank.offlineSub'), lastRankingError());
       return;
     }
+    // once a pending score lands, read again so this shop shows in the list
+    if (pending) void synced.then((ok) => { if (ok && id === this.loadId && this.scene.isActive()) this.show(board); });
     if (rows.length === 0) this.message(t('rank.emptyTitle'), t(board === 'challenge' ? 'rank.emptyChallenge' : 'rank.emptyEndless'));
     rows.forEach((r, i) => this.row(this.list!, i * ROW_H, i + 1, r, r.id === me));
     this.maxScroll = Math.max(0, rows.length * ROW_H - (LIST_BOTTOM - LIST_TOP));
@@ -127,10 +137,11 @@ export class RankingScene extends Phaser.Scene {
     into.add(items);
   }
 
-  private message(title: string, sub: string): void {
+  private message(title: string, sub: string, detail = ''): void {
     const cy = (LIST_BOTTOM - LIST_TOP) / 2;
     this.list!.add(text(this, W / 2, cy - 22, title, 36, TXT.main, true));
     if (sub) this.list!.add(text(this, W / 2, cy + 26, sub, 24, TXT.soft));
+    if (detail) this.list!.add(text(this, W / 2, cy + 70, detail, 16, TXT.soft).setAlpha(0.7));
   }
 
   private rename(): void {

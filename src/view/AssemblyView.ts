@@ -2,54 +2,82 @@ import Phaser from 'phaser';
 import { plateIsEmpty, type Plate } from '../core/assembly';
 import type { Topping } from '../core/types';
 import { fit } from './art';
-import { makeDraggable, type DropTarget } from './drag';
+import { makeDraggable, makeSource, type DropTarget } from './drag';
 import { burgerStack } from './items';
 import { BUN_X, LETTUCE_X, ONION_X, PATTY_BOX_X, plateAt, plateSize, ROW_C_Y, TOMATO_X } from './layout';
 import { COLORS, tile } from './ui';
 
 export interface AssemblyHandlers {
-  onTapPattyBox: () => void;
-  onTapPart: (part: 'bun' | Topping) => void;
-  /** Plate `i` tapped or picked up: it becomes the plate ingredients go to. */
+  /** A raw patty pulled from the box and dropped on `t` (a grill spot). */
+  onPattyDrop: (t: DropTarget) => boolean;
+  /** An ingredient pulled from its tile and dropped on `t` (a plate). */
+  onPartDrop: (part: 'bun' | Topping, t: DropTarget) => boolean;
+  /** A tile was tapped instead of dragged. */
+  onTileTap: (tile: Phaser.GameObjects.Container) => void;
+  /** Plate `i` tapped: it becomes the plate a tapped grilled patty goes to. */
   onSelectPlate: (i: number) => void;
+  /** The burger on plate `i` (not the plate) dropped on a customer or the trash. */
   onPlateDrop: (i: number, t: DropTarget) => boolean;
   targets: () => DropTarget[];
+  plateTargets: () => DropTarget[];
+  grillTargets: () => DropTarget[];
 }
 
-/** Ingredient tiles and one or two burger plates. */
+/** Ingredient tiles and one or two plates. Plates stay put; only the burger on them is dragged. */
 export class AssemblyView {
   readonly plates: Phaser.GameObjects.Container[] = [];
+  /** The burger on each plate: the part that is dragged to a customer. */
+  readonly foods: Phaser.GameObjects.Container[] = [];
   private stacks: (Phaser.GameObjects.Container | null)[] = [];
   private keys: string[] = [];
   private rings: Phaser.GameObjects.Graphics[] = [];
+  private spots = plateAt(1);
   private size = plateSize(1);
   readonly tiles: Record<string, Phaser.GameObjects.Container> = {};
 
   constructor(private scene: Phaser.Scene, private getPlates: () => Plate[], private getActive: () => number, h: AssemblyHandlers) {
     const n = getPlates().length;
-    const spots = plateAt(n);
+    this.spots = plateAt(n);
     this.size = plateSize(n);
     const { w, h: ph } = this.size;
     for (let i = 0; i < n; i++) {
       const ring = scene.add.graphics();
       const plateImg = fit(scene.add.image(0, 14, 'plate'), w, ph);
-      const c = scene.add.container(spots[i].x, spots[i].y, [ring, plateImg]).setSize(w, 200).setDepth(40);
-      c.setInteractive(new Phaser.Geom.Rectangle(0, -60, w, 200), Phaser.Geom.Rectangle.Contains);
+      const c = scene.add.container(this.spots[i].x, this.spots[i].y, [ring, plateImg]).setSize(w, 120).setDepth(40);
+      c.setInteractive();
       c.on('pointerdown', () => h.onSelectPlate(i));
-      makeDraggable(scene, c, {
-        canDrag: () => !plateIsEmpty(getPlates()[i]), targets: h.targets, onDrop: (t) => h.onPlateDrop(i, t),
+      const food = scene.add.container(this.spots[i].x, this.spots[i].y).setSize(w, 150).setDepth(41);
+      food.setInteractive();
+      makeDraggable(scene, food, {
+        canDrag: () => !plateIsEmpty(getPlates()[i]), targets: h.targets, onDrop: (t) => h.onPlateDrop(i, t), onTap: () => h.onSelectPlate(i),
       });
       this.plates.push(c);
+      this.foods.push(food);
       this.rings.push(ring);
       this.stacks.push(null);
       this.keys.push('');
     }
 
-    this.tiles.pattyBox = tile(scene, PATTY_BOX_X, ROW_C_Y, 'patty_box', h.onTapPattyBox).setDepth(30);
-    this.tiles.bun = tile(scene, BUN_X, ROW_C_Y, 'bun_top', () => h.onTapPart('bun')).setDepth(30);
-    this.tiles.lettuce = tile(scene, LETTUCE_X, ROW_C_Y, 'lettuce_layer', () => h.onTapPart('lettuce')).setDepth(30);
-    this.tiles.tomato = tile(scene, TOMATO_X, ROW_C_Y, 'tomato_layer', () => h.onTapPart('tomato')).setDepth(30);
-    this.tiles.onion = tile(scene, ONION_X, ROW_C_Y, 'onion_layer', () => h.onTapPart('onion')).setDepth(30);
+    const source = (name: string, x: number, key: string, ghost: { key: string; w: number; h: number }, onDrop: (t: DropTarget) => boolean, targets: () => DropTarget[]) => {
+      const t = tile(scene, x, ROW_C_Y, key, () => undefined).setDepth(30);
+      makeSource(scene, t, {
+        ghost: (gx, gy) => fit(scene.add.image(gx, gy, ghost.key), ghost.w, ghost.h),
+        targets, onDrop, onTap: () => h.onTileTap(t),
+      });
+      this.tiles[name] = t;
+    };
+    source('pattyBox', PATTY_BOX_X, 'patty_box', { key: 'patty_raw', w: 92, h: 48 }, h.onPattyDrop, h.grillTargets);
+    const layer = { w: 120, h: 56 };
+    source('bun', BUN_X, 'bun_top', { key: 'bun_top', ...layer }, (t) => h.onPartDrop('bun', t), h.plateTargets);
+    source('lettuce', LETTUCE_X, 'lettuce_layer', { key: 'lettuce_layer', ...layer }, (t) => h.onPartDrop('lettuce', t), h.plateTargets);
+    source('tomato', TOMATO_X, 'tomato_layer', { key: 'tomato_layer', ...layer }, (t) => h.onPartDrop('tomato', t), h.plateTargets);
+    source('onion', ONION_X, 'onion_layer', { key: 'onion_layer', ...layer }, (t) => h.onPartDrop('onion', t), h.plateTargets);
+  }
+
+  /** Where ingredients can be dropped onto plate `i`. */
+  plateBounds(i: number): Phaser.Geom.Rectangle {
+    const p = this.spots[i];
+    return new Phaser.Geom.Rectangle(p.x - this.size.w / 2, p.y - 100, this.size.w, 150);
   }
 
   sync(): void {
@@ -67,7 +95,7 @@ export class AssemblyView {
       this.stacks[i]?.destroy();
       const st = burgerStack(this.scene, this.size.burger, p);
       st.y = -6;
-      this.plates[i].add(st);
+      this.foods[i].add(st);
       this.stacks[i] = st;
     });
   }

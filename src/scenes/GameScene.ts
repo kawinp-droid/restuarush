@@ -6,7 +6,7 @@ import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepA
 import { MENU_UNLOCK } from '../core/config';
 import { createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
 import {
-  fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash, iceAddScoop, iceHoldEnd, iceMachinePress, iceScoops, iceTake,
+  fryerStart, fryerTakePortion, grillFlip, grillPlaceAt, grillTake, grillTrash, iceAddScoop, iceHoldEnd, iceMachinePress, iceScoops, iceTake,
   ovenInsert, ovenTake, ovenTrash, sodaPress, sodaTake,
 } from '../core/stations';
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
@@ -71,6 +71,7 @@ export class GameScene extends Phaser.Scene {
   private roundSec = 1;
   private lastSec = -1;
   private lastCombo = 0;
+  private hint: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super('Game');
@@ -88,6 +89,7 @@ export class GameScene extends Phaser.Scene {
     this.customers = [];
     this.lastSec = -1;
     this.lastCombo = 0;
+    this.hint = null;
   }
 
   protected stats() {
@@ -124,11 +126,22 @@ export class GameScene extends Phaser.Scene {
 
     const targets = () => this.dropTargets();
     this.grillV = new GrillView(this, this.s.grill, stats, {
-      targets,
+      targets: () => [...this.dropTargets(), ...this.plateTargets()],
       onTapSlot: (i) => { if (this.may('grill')) this.tapGrill(i); },
-      onBurntDrop: (i, t) => {
-        if (t.id !== 'trash' || !grillTrash(this.s.grill, i)) return false;
-        sfx('trash');
+      onPattyDrop: (i, t) => {
+        if (t.id === 'trash') {
+          if (!grillTrash(this.s.grill, i)) return false;
+          sfx('trash');
+          return true;
+        }
+        // a grilled patty dropped on a plate
+        if (!t.id.startsWith('plate') || !this.may('grill')) return false;
+        const pi = Number(t.id.slice(5));
+        const plate = this.s.plates[pi];
+        if (!plate || plate.patty || !grillTake(this.s.grill, i)) { sfx('reject'); return false; }
+        plateAdd(plate, 'patty');
+        selectPlate(this.s, pi);
+        sfx('tap');
         return true;
       },
     });
@@ -141,15 +154,23 @@ export class GameScene extends Phaser.Scene {
     });
     this.asmV = new AssemblyView(this, () => this.s.plates, () => this.s.activePlate, {
       targets,
-      onTapPattyBox: () => {
-        if (!this.may('pattyBox')) return;
-        if (grillPlace(this.s.grill) >= 0) sfx('sizzle');
-        else { sfx('reject'); shake(this, this.asmV.tiles.pattyBox); }
+      plateTargets: () => this.plateTargets(),
+      grillTargets: () => this.s.grill.slots.map((_, i) => ({ id: `grill${i}`, bounds: () => this.grillSpot(i) })),
+      onTileTap: (tl) => this.dragHint(tl),
+      onPattyDrop: (t) => {
+        if (!this.may('pattyBox') || !t.id.startsWith('grill')) return false;
+        if (grillPlaceAt(this.s.grill, Number(t.id.slice(5))) >= 0) { sfx('sizzle'); return true; }
+        sfx('reject');
+        shake(this, this.asmV.tiles.pattyBox);
+        return false;
       },
-      onTapPart: (part: 'bun' | Topping) => {
-        if (!this.may(part === 'bun' || part === 'lettuce' ? part : null)) return;
-        if (plateAdd(this.s.plates[this.s.activePlate], part)) sfx('tap');
-        else { sfx('reject'); shake(this, this.asmV.tiles[part]); }
+      onPartDrop: (part: 'bun' | Topping, t) => {
+        if (!this.may(part === 'bun' || part === 'lettuce' ? part : null) || !t.id.startsWith('plate')) return false;
+        const pi = Number(t.id.slice(5));
+        if (plateAdd(this.s.plates[pi], part)) { selectPlate(this.s, pi); sfx('tap'); return true; }
+        sfx('reject');
+        shake(this, this.asmV.foods[pi]);
+        return false;
       },
       onSelectPlate: (i) => { if (this.may('selectPlate', true)) selectPlate(this.s, i); },
       onPlateDrop: (i, t) => {
@@ -191,15 +212,20 @@ export class GameScene extends Phaser.Scene {
     });
     this.ovenV = new OvenView(this, () => this.s.pizzaPrep, this.s.ovens, stats, {
       targets,
-      onTapDough: () => {
-        if (!has('pizza') || !this.may('dough')) return;
-        if (prepAddBase(this.s.pizzaPrep)) sfx('tap');
-        else { sfx('reject'); shake(this, this.ovenV.tiles.dough); }
+      prepTargets: () => [{ id: 'prep', bounds: () => this.ovenV.prepBounds() }],
+      onTileTap: (tl) => this.dragHint(tl),
+      onDoughDrop: (t) => {
+        if (!has('pizza') || !this.may('dough') || t.id !== 'prep') return false;
+        if (prepAddBase(this.s.pizzaPrep)) { sfx('tap'); return true; }
+        sfx('reject');
+        return false;
       },
-      onTapTopping: (tp: PizzaTopping) => {
-        if (!has('pizza') || !this.may(tp === 'pepperoni' ? tp : null)) return;
-        if (prepAddTopping(this.s.pizzaPrep, tp)) sfx('tap');
-        else { sfx('reject'); shake(this, this.ovenV.tiles[tp]); }
+      onToppingDrop: (tp: PizzaTopping, t) => {
+        if (!has('pizza') || !this.may(tp === 'pepperoni' ? tp : null) || t.id !== 'prep') return false;
+        if (prepAddTopping(this.s.pizzaPrep, tp)) { sfx('tap'); return true; }
+        sfx('reject');
+        shake(this, this.ovenV.prepC);
+        return false;
       },
       onPrepDrop: (t) => {
         if (!this.may('prep')) return false;
@@ -330,6 +356,7 @@ export class GameScene extends Phaser.Scene {
       case 'pattyBox': return { x: PATTY_BOX_X, y: ROW_C_Y };
       case 'grillPatty': return GrillView.pos(Math.max(0, this.s.grill.slots.findIndex((g) => g.phase !== 'empty')));
       case 'grill': return { x: GRILL.x0 + GRILL.step, y: GRILL.y0 + GRILL.step / 2 };
+      case 'grill0': return GrillView.pos(0);
       case 'bun': return { x: BUN_X, y: ROW_C_Y };
       case 'lettuce': return { x: LETTUCE_X, y: ROW_C_Y };
       case 'plate0': return nth(plateAt(this.s.plates.length), 0);
@@ -432,6 +459,27 @@ export class GameScene extends Phaser.Scene {
     t.push({ id: 'trash', bounds: () => this.trash.getBounds() });
     this.s.ovens.forEach((_, i) => t.push({ id: `oven${i}`, bounds: () => this.ovenV.ovenBounds(i) }));
     return t;
+  }
+
+  /** Plates as drop targets for ingredients and grilled patties. */
+  private plateTargets(): DropTarget[] {
+    return this.s.plates.map((_, i) => ({ id: `plate${i}`, bounds: () => this.asmV.plateBounds(i) }));
+  }
+
+  private grillSpot(i: number): Phaser.Geom.Rectangle {
+    const { x, y } = GrillView.pos(i);
+    return new Phaser.Geom.Rectangle(x - GRILL.cell / 2, y - GRILL.cell / 2, GRILL.cell, GRILL.cell);
+  }
+
+  /** A tile tapped instead of dragged: wiggle it and say to drag. */
+  private dragHint(tl: Phaser.GameObjects.Container): void {
+    if (this.tut) { this.tut.view.nudge(); return; }
+    sfx('reject');
+    shake(this, tl);
+    this.hint?.destroy();
+    const h = text(this, tl.x, tl.y - 74, t('game.dragHint'), 24, '#ffffff', true).setDepth(70);
+    this.hint = h;
+    this.tweens.add({ targets: h, y: h.y - 16, alpha: 0, delay: 700, duration: 400, onComplete: () => h.destroy() });
   }
 
   private rejectAt(t: DropTarget): void {

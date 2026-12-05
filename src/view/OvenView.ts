@@ -2,15 +2,20 @@ import Phaser from 'phaser';
 import type { PizzaPrep } from '../core/assembly';
 import type { Oven } from '../core/stations';
 import type { KitchenStats, PizzaTopping } from '../core/types';
-import { makeDraggable, type DropTarget } from './drag';
+import { makeDraggable, makeSource, type DropTarget } from './drag';
 import { pizzaImage } from './items';
 import { fit } from './art';
 import { DOUGH_X, MUSHROOM_X, OVEN_DOUBLE, ovenAt, ovenSize, PEPPERONI_X, PIZZA_PREP, ROW_D_Y } from './layout';
 import { bar, COLORS, tile } from './ui';
 
 export interface OvenHandlers {
-  onTapDough: () => void;
-  onTapTopping: (t: PizzaTopping) => void;
+  /** Dough pulled from its tile and dropped on `t` (the pizza board). */
+  onDoughDrop: (t: DropTarget) => boolean;
+  /** A topping pulled from its tile and dropped on `t` (the pizza board). */
+  onToppingDrop: (tp: PizzaTopping, t: DropTarget) => boolean;
+  /** A tile was tapped instead of dragged. */
+  onTileTap: (tile: Phaser.GameObjects.Container) => void;
+  prepTargets: () => DropTarget[];
   /** Prep dropped somewhere (an oven or trash). */
   onPrepDrop: (t: DropTarget) => boolean;
   /** Pizza from oven `i` dropped on a customer or trash. */
@@ -58,9 +63,22 @@ export class OvenView {
       this.outKeys.push('');
     });
 
-    this.tiles.dough = tile(scene, DOUGH_X, ROW_D_Y, 'dough', h.onTapDough).setDepth(30);
-    this.tiles.pepperoni = tile(scene, PEPPERONI_X, ROW_D_Y, 'pepperoni', () => h.onTapTopping('pepperoni')).setDepth(30);
-    this.tiles.mushroom = tile(scene, MUSHROOM_X, ROW_D_Y, 'mushroom', () => h.onTapTopping('mushroom')).setDepth(30);
+    const source = (name: string, x: number, size: number, onDrop: (t: DropTarget) => boolean) => {
+      const t = tile(scene, x, ROW_D_Y, name, () => undefined).setDepth(30);
+      makeSource(scene, t, {
+        ghost: (gx, gy) => fit(scene.add.image(gx, gy, name), size, size), targets: h.prepTargets, onDrop, onTap: () => h.onTileTap(t),
+      });
+      this.tiles[name] = t;
+    };
+    source('dough', DOUGH_X, 90, h.onDoughDrop);
+    source('pepperoni', PEPPERONI_X, 52, (t) => h.onToppingDrop('pepperoni', t));
+    source('mushroom', MUSHROOM_X, 56, (t) => h.onToppingDrop('mushroom', t));
+  }
+
+  /** The pizza board, where dough and toppings are dropped. */
+  prepBounds(): Phaser.Geom.Rectangle {
+    const { x, y, r } = PIZZA_PREP;
+    return new Phaser.Geom.Rectangle(x - r, y - r, r * 2, r * 2);
   }
 
   /** Drop zone of oven `i` in world coordinates. */

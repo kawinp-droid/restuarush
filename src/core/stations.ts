@@ -17,6 +17,16 @@ export function grillPlace(g: Grill): number {
   return i;
 }
 
+/** Patty dropped on grill spot `i`: cook it there, or on the first free spot if that one is taken. */
+export function grillPlaceAt(g: Grill, i: number): number {
+  const s = g.slots[i];
+  if (s && s.phase === 'empty') {
+    g.slots[i] = { phase: 'side1', t: 0 };
+    return i;
+  }
+  return grillPlace(g);
+}
+
 function setIf(g: Grill, i: number, from: GrillPhase, to: GrillPhase): boolean {
   const s = g.slots[i];
   if (!s || s.phase !== from) return false;

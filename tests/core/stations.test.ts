@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   createFryer, createGrill, fryerStart, fryerTakePortion, fryerTick,
-  grillFlip, grillPlace, grillTake, grillTick, grillTrash,
+  grillFlip, grillPlace, grillPlaceAt, grillTake, grillTick, grillTrash,
 } from '../../src/core/stations';
 import { baseStats, run } from './helpers';
 
@@ -240,4 +240,13 @@ describe('pressing a machine with two units', () => {
     expect(sodaPress(sodas)).toBe(1);
     expect(sodaPress(sodas)).toBe(-1);
   });
+});
+
+test('a patty dropped on a grill spot cooks there, or on the first free spot when it is taken', () => {
+  const g = createGrill(3);
+  expect(grillPlaceAt(g, 2)).toBe(2);
+  expect(g.slots[2].phase).toBe('side1');
+  expect(grillPlaceAt(g, 2)).toBe(0);
+  expect(grillPlaceAt(g, 9)).toBe(1);
+  expect(grillPlaceAt(g, 0)).toBe(-1);
 });

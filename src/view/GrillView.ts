@@ -16,7 +16,8 @@ const BAR_DY = 38;
 
 export interface GrillHandlers {
   onTapSlot: (i: number) => void;
-  onBurntDrop: (i: number, target: DropTarget) => boolean;
+  /** A done patty dropped on a plate, or a burnt one on the trash. */
+  onPattyDrop: (i: number, target: DropTarget) => boolean;
   targets: () => DropTarget[];
 }
 
@@ -44,9 +45,9 @@ export class GrillView {
       const p = fit(scene.add.image(x, y, 'patty_raw'), PATTY_W, PATTY_H).setDepth(31).setVisible(false);
       p.setInteractive({ useHandCursor: true });
       makeDraggable(scene, p, {
-        canDrag: () => grill.slots[i].phase === 'burnt',
+        canDrag: () => grill.slots[i].phase === 'burnt' || grill.slots[i].phase === 'done',
         targets: h.targets,
-        onDrop: (tg) => h.onBurntDrop(i, tg),
+        onDrop: (tg) => h.onPattyDrop(i, tg),
         onTap: () => h.onTapSlot(i),
       });
       this.patties.push(p);
