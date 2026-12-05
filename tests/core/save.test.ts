@@ -65,6 +65,8 @@ test('a version 1 save from the live game loads as version 2 with everything kep
   expect(s).toEqual({
     ...defaultSave(), version: 2, coins: 1214, upgrades: { grillSlots: 2, sodaSpeed: 1, counter: 1 },
     stars: { 1: 3, 2: 2, 15: 1 }, muted: true,
+    // already past level 15: everything up to pizza and special customers, plus the bought grill and counter
+    tutorials: ['burger', 'fries', 'soda', 'pizza', 'special', 'grill', 'counter'],
   });
   expect(s.shopName).toBeNull();
   expect(s.musicMuted).toBe(false);

@@ -6,7 +6,7 @@ import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepA
 import { MENU_UNLOCK } from '../core/config';
 import { createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
 import {
-  fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash, iceAddScoop, iceHoldEnd, iceMachinePress, iceTake,
+  fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash, iceAddScoop, iceHoldEnd, iceMachinePress, iceScoops, iceTake,
   ovenInsert, ovenTake, ovenTrash, sodaPress, sodaTake,
 } from '../core/stations';
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
@@ -24,8 +24,15 @@ import { GrillView } from '../view/GrillView';
 import { IceCreamView } from '../view/IceCreamView';
 import { OvenView } from '../view/OvenView';
 import { SodaView } from '../view/SodaView';
-import { COUNTER_Y, customerXs, FRYER, H, HUD_H, ICE, KITCHEN_Y, ROW_D_Y, SODA, TRASH, W } from '../view/layout';
-import { burst, button, COLORS, panel, shade, text, tile, TXT } from '../view/ui';
+import {
+  BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, DOUGH_X, FRIES_READY, FRYER, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X,
+  ovenAt, PATTY_BOX_X, PEPPERONI_X, PIZZA_PREP, plateAt, ROW_C_Y, ROW_D_Y, SODA, TRASH, W,
+} from '../view/layout';
+import {
+  currentStep, pendingTutorials, practiceTick, TUTORIALS, tutorialRound, type TutAct, type TutorialId, type TutSpot, type TutStep,
+} from '../core/tutorial';
+import { TutorialView } from '../view/TutorialView';
+import { burst, button, COLORS, shade, text, tile, TXT } from '../view/ui';
 import { t } from '../i18n';
 
 /** Challenge plays a numbered level; open-shop (endless) plays timed rounds with no target. */
@@ -49,7 +56,9 @@ export class GameScene extends Phaser.Scene {
   private coinText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
   private finished = false;
-  private introUp = false;
+  private data0: GameData = {};
+  /** A hands-on tutorial is running instead of the real round (see core/tutorial). */
+  private tut: { id: TutorialId; acked: number; view: TutorialView; done: boolean } | null = null;
   private counting = false;
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private cdTimer: Phaser.Time.TimerEvent | null = null;
@@ -68,10 +77,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   init(data: GameData): void {
+    this.data0 = { ...data };
+    this.tut = null;
     this.mode = data.mode ?? 'challenge';
     this.level = data.level ?? 1;
     this.finished = false;
-    this.introUp = false;
     this.counting = false;
     this.pauseLayer = null;
     this.cdTimer = null;
@@ -90,14 +100,21 @@ export class GameScene extends Phaser.Scene {
     playMusic('kitchen');
     const stats = this.stats();
     const seed = (Date.now() ^ (this.level * 7919)) >>> 0;
+    const save = getSave();
     if (this.mode === 'endless') {
-      const save = getSave();
       const spec = endlessSpec(save.endless.rounds, highestUnlockedLevel(save));
       this.level = spec.level;
       this.endlessRound = save.endless.rounds + 1;
       this.s = createRound(spec.level, stats, seed, { spec, seconds: stats.openSec, scored: false });
     } else {
       this.s = createRound(this.level, stats, seed);
+    }
+    // Something new in this kitchen: teach it with a practice round first.
+    const pending = pendingTutorials(save.tutorials, this.s.spec, stats);
+    if (pending.length > 0) {
+      const id = pending[0];
+      this.s = tutorialRound(id, this.s.spec.level, stats, seed, this.s.spec);
+      this.tut = { id, acked: 0, view: null as unknown as TutorialView, done: false };
     }
     this.roundSec = this.s.timeLeft;
     this.xs = customerXs(stats.customerSlots);
@@ -108,7 +125,7 @@ export class GameScene extends Phaser.Scene {
     const targets = () => this.dropTargets();
     this.grillV = new GrillView(this, this.s.grill, stats, {
       targets,
-      onTapSlot: (i) => this.tapGrill(i),
+      onTapSlot: (i) => { if (this.may('grill')) this.tapGrill(i); },
       onBurntDrop: (i, t) => {
         if (t.id !== 'trash' || !grillTrash(this.s.grill, i)) return false;
         sfx('trash');
@@ -118,22 +135,25 @@ export class GameScene extends Phaser.Scene {
     this.fryerV = new FryerView(this, this.s.fryer, stats, {
       targets,
       onTapFryer: () => {
-        if (this.s.spec.menu.includes('fries') && fryerStart(this.s.fryer, stats)) sfx('sizzle');
+        if (this.may('fryer') && this.s.spec.menu.includes('fries') && fryerStart(this.s.fryer, stats)) sfx('sizzle');
       },
-      onFriesDrop: (t) => this.dropServe(t, { kind: 'fries' }, () => fryerTakePortion(this.s.fryer)),
+      onFriesDrop: (t) => this.may('fries') && this.dropServe(t, { kind: 'fries' }, () => fryerTakePortion(this.s.fryer)),
     });
     this.asmV = new AssemblyView(this, () => this.s.plates, () => this.s.activePlate, {
       targets,
       onTapPattyBox: () => {
+        if (!this.may('pattyBox')) return;
         if (grillPlace(this.s.grill) >= 0) sfx('sizzle');
         else { sfx('reject'); shake(this, this.asmV.tiles.pattyBox); }
       },
       onTapPart: (part: 'bun' | Topping) => {
+        if (!this.may(part === 'bun' || part === 'lettuce' ? part : null)) return;
         if (plateAdd(this.s.plates[this.s.activePlate], part)) sfx('tap');
         else { sfx('reject'); shake(this, this.asmV.tiles[part]); }
       },
-      onSelectPlate: (i) => { selectPlate(this.s, i); },
+      onSelectPlate: (i) => { if (this.may('selectPlate', true)) selectPlate(this.s, i); },
       onPlateDrop: (i, t) => {
+        if (!this.may('plate')) return false;
         if (t.id === 'trash') { this.s.plates[i] = createPlate(); sfx('trash'); return true; }
         const item = plateToItem(this.s.plates[i]);
         if (!item) { this.rejectAt(t); return false; }
@@ -145,13 +165,13 @@ export class GameScene extends Phaser.Scene {
     const has = (m: MenuId) => this.s.spec.menu.includes(m);
     this.sodaV = new SodaView(this, this.s.sodas, stats, {
       targets,
-      onTap: () => { if (has('soda') && sodaPress(this.s.sodas) >= 0) sfx('tap'); },
-      onCupDrop: (i, t) => this.dropServe(t, { kind: 'soda' }, () => sodaTake(this.s.sodas[i])),
+      onTap: () => { if (this.may('soda') && has('soda') && sodaPress(this.s.sodas) >= 0) sfx('tap'); },
+      onCupDrop: (i, t) => this.may('cup') && this.dropServe(t, { kind: 'soda' }, () => sodaTake(this.s.sodas[i])),
     });
     this.iceV = new IceCreamView(this, this.s.ices, {
       targets,
       onHoldStart: () => {
-        if (!has('icecream')) return;
+        if (!has('icecream') || !this.may('ice')) return;
         // an empty unit starts a new cone (hold to fill); otherwise a waiting cone gets a scoop
         const i = iceMachinePress(this.s.ices);
         if (i >= 0) sfx(this.s.ices[i].holding ? 'tap' : 'ready');
@@ -162,26 +182,27 @@ export class GameScene extends Phaser.Scene {
         iceHoldEnd(m);
         sfx('ready');
       },
-      onConeTap: (i) => { if (has('icecream') && iceAddScoop(this.s.ices[i])) sfx('ready'); },
+      onConeTap: (i) => { if (has('icecream') && this.may('ice') && iceAddScoop(this.s.ices[i])) sfx('ready'); },
       onConeDrop: (i, t) => {
         const cone = this.s.ices[i].cone;
-        if (cone === 0) return false;
+        if (cone === 0 || !this.may('cone')) return false;
         return this.dropServe(t, { kind: 'icecream', scoops: cone }, () => iceTake(this.s.ices[i]));
       },
     });
     this.ovenV = new OvenView(this, () => this.s.pizzaPrep, this.s.ovens, stats, {
       targets,
       onTapDough: () => {
-        if (!has('pizza')) return;
+        if (!has('pizza') || !this.may('dough')) return;
         if (prepAddBase(this.s.pizzaPrep)) sfx('tap');
         else { sfx('reject'); shake(this, this.ovenV.tiles.dough); }
       },
       onTapTopping: (tp: PizzaTopping) => {
-        if (!has('pizza')) return;
+        if (!has('pizza') || !this.may(tp === 'pepperoni' ? tp : null)) return;
         if (prepAddTopping(this.s.pizzaPrep, tp)) sfx('tap');
         else { sfx('reject'); shake(this, this.ovenV.tiles[tp]); }
       },
       onPrepDrop: (t) => {
+        if (!this.may('prep')) return false;
         if (t.id === 'trash') { this.s.pizzaPrep = createPizzaPrep(); sfx('trash'); return true; }
         if (t.id.startsWith('oven') && ovenInsert(this.s.ovens[Number(t.id.slice(4))], this.s.pizzaPrep)) { sfx('sizzle'); return true; }
         if (t.id.startsWith('c')) this.rejectAt(t);
@@ -189,6 +210,7 @@ export class GameScene extends Phaser.Scene {
         return false;
       },
       onPizzaDrop: (i, t) => {
+        if (!this.may('pizza')) return false;
         const oven = this.s.ovens[i];
         if (t.id === 'trash') {
           if (!ovenTrash(oven)) return false;
@@ -203,13 +225,20 @@ export class GameScene extends Phaser.Scene {
     this.lockStations();
     this.cdText = text(this, W / 2, H / 2, '', 160, '#ffffff', true).setStroke('#2a1430', 16).setDepth(150).setVisible(false);
     this.lastNum = text(this, W / 2, H / 2 + 40, '', 220, '#ffffff', true).setDepth(45).setAlpha(0).setStroke('#2a1430', 14);
+    // practice customers are already standing at the counter
+    this.s.slots.forEach((c, i) => { if (c) this.customers[i] = new CustomerView(this, this.xs[i], c); });
     this.syncAll();
-    if (!this.maybeIntro()) this.startCountdown();
+    if (this.tut) {
+      this.tut.view = new TutorialView(this, () => this.endTutorial(), () => { if (this.tut) this.tut.acked++; });
+      this.syncTutorial();
+    } else {
+      this.startCountdown();
+    }
   }
 
-  /** Round is frozen while an intro card, the 3-2-1 countdown or the pause menu is up. */
+  /** Round is frozen during a tutorial, the 3-2-1 countdown or the pause menu. */
   private get frozen(): boolean {
-    return this.finished || this.introUp || this.counting || this.pauseLayer !== null;
+    return this.finished || this.tut !== null || this.counting || this.pauseLayer !== null;
   }
 
   /** 3 - 2 - 1 - เปิดร้าน! before the clock starts. Pausing cancels it; resuming starts it again. */
@@ -242,28 +271,86 @@ export class GameScene extends Phaser.Scene {
     this.cdText.setVisible(false);
   }
 
-  /** Before the first try of a level that introduces a menu item, explain it. */
-  private maybeIntro(): boolean {
-    if (this.mode === 'endless') return false;
-    if ((getSave().stars[this.level] ?? 0) > 0) return false;
-    const intro = INTROS.find((i) => i.level === this.level);
-    if (!intro) return false;
-    this.introUp = true;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
-    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
-    const card = panel(this, W / 2, 370, 640, 520);
-    const title = text(this, W / 2, 170, t(`intro.${intro.key}.title`), 50, '#ff7eb6', true);
-    const img = this.add.image(W / 2, 285, intro.icon);
-    img.setScale(150 / Math.max(img.width, img.height));
-    const body = text(this, W / 2, 425, t(`intro.${intro.key}.body`), 30, TXT.soft).setAlign('center').setWordWrapWidth(520);
-    const go = button(this, W / 2, 550, t('game.letsGo'), () => {
-      layer.destroy();
-      this.introUp = false;
-      if (!this.pauseLayer) this.startCountdown();
-    }, { w: 300, h: 90, fill: COLORS.lettuce });
-    const layer = this.add.container(0, 0, [bg, card, title, img, body, go]).setDepth(200);
-    return true;
+  /** Is this kitchen action allowed now? During a tutorial only the step's own action is. */
+  private may(a: TutAct | null, quiet = false): boolean {
+    if (!this.tut) return true;
+    const step = this.tutStep();
+    if (a !== null && step?.allow === a) return true;
+    if (!quiet) this.tut.view.nudge();
+    return false;
+  }
+
+  private tutStep(): TutStep | null {
+    return this.tut ? currentStep(TUTORIALS[this.tut.id], this.s, this.tut.acked) : null;
+  }
+
+  private syncTutorial(): void {
+    const tut = this.tut;
+    if (!tut || tut.done) return;
+    const def = TUTORIALS[tut.id];
+    const step = this.tutStep();
+    if (!step) {
+      tut.done = true;
+      // practice serving earns nothing; finished cooking lessons get a cheer, info-only ones just go on
+      if (def.customers.length > 0 && tut.id !== 'special') {
+        sfx('win');
+        tut.view.showDone(() => this.endTutorial());
+      } else {
+        this.endTutorial();
+      }
+      return;
+    }
+    const waiting = step.ready ? !step.ready(this.s) : false;
+    const special = tut.id === 'special';
+    tut.view.show({
+      title: t(def.title as Parameters<typeof t>[0]),
+      text: t(((waiting && step.waitText) || step.text) as Parameters<typeof t>[0]),
+      at: this.spot(step.at),
+      to: step.to ? this.spot(step.to) : undefined,
+      waiting,
+      info: step.allow === null,
+      bubbleX: special ? 1040 : 830,
+      bubbleW: special ? 440 : 700,
+    });
+  }
+
+  /** Mark the tutorial as seen and start this round again for real (or the next tutorial). */
+  private endTutorial(): void {
+    if (!this.tut) return;
+    const id = this.tut.id;
+    updateSave((sv) => ({ ...sv, tutorials: sv.tutorials.includes(id) ? sv.tutorials : [...sv.tutorials, id] }));
+    this.tut = null;
+    this.scene.restart(this.data0);
+  }
+
+  /** Screen position of a place the tutorial hand points at. */
+  private spot(p: TutSpot): { x: number; y: number } {
+    const nth = (pts: { x: number; y: number }[], i: number) => pts[Math.min(i, pts.length - 1)];
+    switch (p) {
+      case 'pattyBox': return { x: PATTY_BOX_X, y: ROW_C_Y };
+      case 'grillPatty': return GrillView.pos(Math.max(0, this.s.grill.slots.findIndex((g) => g.phase !== 'empty')));
+      case 'grill': return { x: GRILL.x0 + GRILL.step, y: GRILL.y0 + GRILL.step / 2 };
+      case 'bun': return { x: BUN_X, y: ROW_C_Y };
+      case 'lettuce': return { x: LETTUCE_X, y: ROW_C_Y };
+      case 'plate0': return nth(plateAt(this.s.plates.length), 0);
+      case 'plate1': return nth(plateAt(this.s.plates.length), 1);
+      case 'fryer': return FRYER;
+      case 'fries': return FRIES_READY;
+      case 'soda': return SODA;
+      case 'cup0': return nth(cupAt(this.s.sodas.length), 0);
+      case 'cup1': return nth(cupAt(this.s.sodas.length), 1);
+      case 'dough': return { x: DOUGH_X, y: ROW_D_Y };
+      case 'pepperoni': return { x: PEPPERONI_X, y: ROW_D_Y };
+      case 'prep': return PIZZA_PREP;
+      case 'oven0': return nth(ovenAt(this.s.ovens.length), 0);
+      case 'oven1': return nth(ovenAt(this.s.ovens.length), 1);
+      case 'ice': return ICE;
+      case 'cone0': return nth(coneAt(this.s.ices.length), 0);
+      case 'cone1': return nth(coneAt(this.s.ices.length), 1);
+      case 'customer0': return { x: this.xs[0], y: CUSTOMER_Y };
+      case 'customer1': return { x: this.xs[1], y: CUSTOMER_Y };
+      case 'counter': return { x: W / 2, y: COUNTER_Y + 14 };
+    }
   }
 
   private drawBackground(): void {
@@ -414,10 +501,19 @@ export class GameScene extends Phaser.Scene {
     this.pauseLayer = null;
     playMusic('kitchen');
     if (Math.ceil(this.s.timeLeft) <= 10) setMusicTempo(1.25);
-    if (this.counting && !this.introUp) this.startCountdown();
+    if (this.counting && !this.tut) this.startCountdown();
   }
 
   update(_t: number, deltaMs: number): void {
+    if (this.tut && !this.pauseLayer) {
+      practiceTick(this.s, deltaMs / 1000);
+      // the practice order is 2 scoops: a long hold stops there
+      const m = this.s.ices[0];
+      if (this.tut.id === 'icecream' && m?.holding && iceScoops(m.holdT) >= 2) { iceHoldEnd(m); sfx('ready'); }
+      this.syncAll();
+      this.syncTutorial();
+      return;
+    }
     if (this.frozen) return;
     this.handle(tick(this.s, deltaMs / 1000));
     this.syncAll();
@@ -523,11 +619,3 @@ export class GameScene extends Phaser.Scene {
     this.ovenV.sync();
   }
 }
-
-const INTROS: { level: number; key: 'howTo' | 'fries' | 'soda' | 'pizza' | 'icecream'; icon: string }[] = [
-  { level: 1, key: 'howTo', icon: 'patty_cooked' },
-  { level: MENU_UNLOCK.fries, key: 'fries', icon: 'fries' },
-  { level: MENU_UNLOCK.soda, key: 'soda', icon: 'soda_cup' },
-  { level: MENU_UNLOCK.pizza, key: 'pizza', icon: 'pizza_base' },
-  { level: MENU_UNLOCK.icecream, key: 'icecream', icon: 'cone_3' },
-];

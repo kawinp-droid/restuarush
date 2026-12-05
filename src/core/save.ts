@@ -1,5 +1,6 @@
 import { LEVEL_CAP } from './config';
 import type { Stars } from './types';
+import { isTutorialId, seenFromProgress, type TutorialId } from './tutorial';
 import { UPGRADE_IDS, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
 
 export interface EndlessStats { rounds: number; totalEarned: number; bestRound: number }
@@ -17,6 +18,8 @@ export interface SaveData {
   /** Something the ranking shows changed and has not reached the server yet. */
   syncPending: boolean;
   lang: 'th' | 'en';
+  /** Tutorials already shown (see core/tutorial). */
+  tutorials: TutorialId[];
 }
 
 export const SAVE_KEY = 'restuarush.save';
@@ -24,7 +27,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th',
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [],
   };
 }
 
@@ -65,6 +68,8 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
     }
   }
   if (typeof raw.syncPending === 'boolean') out.syncPending = raw.syncPending;
+  // saves from before tutorials: skip what the player has already got past
+  out.tutorials = Array.isArray(raw.tutorials) ? [...new Set(raw.tutorials.filter(isTutorialId))] : seenFromProgress(out);
   return out;
 }
 
