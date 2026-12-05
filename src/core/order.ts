@@ -32,3 +32,23 @@ export function tryServe(order: Order, item: OrderItem): boolean {
 export function isComplete(order: Order): boolean {
   return order.served.every(Boolean);
 }
+
+/**
+ * How an order is laid out in the bubble: one slot per item, except that the same drink or the same
+ * ice cream or the same fries stack in one slot (a big order still fits the 2 x 2 grid).
+ */
+/** Items that stack in the bubble when ordered more than once. */
+export const STACKS: OrderItem['kind'][] = ['soda', 'fries', 'icecream'];
+/** The bubble's 2 x 2 grid. */
+export const MAX_SLOTS = 4;
+
+export function orderSlots(items: OrderItem[]): number[][] {
+  const slots: number[][] = [];
+  items.forEach((it, i) => {
+    const stacks = STACKS.includes(it.kind);
+    const slot = stacks ? slots.find((s) => itemsMatch(items[s[0]], it)) : undefined;
+    if (slot) slot.push(i);
+    else slots.push([i]);
+  });
+  return slots;
+}

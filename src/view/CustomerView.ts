@@ -3,7 +3,7 @@ import type { Customer } from '../core/customers';
 import { BUBBLE_TOP, COUNTER_Y, CUSTOMER_HIT_W, CUSTOMER_Y } from './layout';
 import { fit, RASTER } from './art';
 import { itemIcon } from './items';
-import type { OrderItem } from '../core/types';
+import { orderSlots } from '../core/order';
 import { bar, COLORS, text } from './ui';
 
 const BUBBLE_X = 64;
@@ -15,32 +15,11 @@ interface BubbleLayout { bw: number; bh: number; at(i: number): { cx: number; cy
 
 const VIP_RED = 0xe0283a;
 
-/** Big orders (drinks and ice cream) are cards held fanned out, like a hand of cards. */
-const CARD = { w: 60, h: 106 };
-const FAN_STEP = 40;
-const FAN_DEG = 7;
+/** How far each stacked copy of a drink or ice cream peeks out. */
+const STACK_DX = 10;
+const STACK_DY = 8;
 
-function fanLayout(n: number): BubbleLayout {
-  const mid = (n - 1) / 2;
-  return {
-    bw: CARD.w + (n - 1) * FAN_STEP + 24,
-    bh: CARD.h + 30,
-    // the outer cards dip a little, as in a hand
-    at: (i) => ({ cx: 12 + CARD.w / 2 + i * FAN_STEP, cy: 14 + CARD.h / 2 + Math.abs(i - mid) * 5 }),
-  };
-}
-
-function card(scene: Phaser.Scene, it: OrderItem): Phaser.GameObjects.Container {
-  const g = scene.add.graphics();
-  g.fillStyle(COLORS.ink, 1).fillRoundedRect(-CARD.w / 2 - 3, -CARD.h / 2 - 3, CARD.w + 6, CARD.h + 6, 12);
-  g.fillStyle(0xfff8ef, 1).fillRoundedRect(-CARD.w / 2, -CARD.h / 2, CARD.w, CARD.h, 10);
-  const icon = itemIcon(scene, it, CARD.h * 0.86);
-  const b = icon.getBounds();
-  icon.setScale(Math.min(1, (CARD.w - 6) / b.width, (CARD.h - 8) / b.height));
-  return scene.add.container(0, 0, [g, icon]);
-}
-
-/** One or two columns of order icons. */
+/** One or two columns of order slots. */
 function bubbleLayout(n: number): BubbleLayout {
   const cols = n > 1 ? 2 : 1;
   const rows = Math.ceil(n / cols);
@@ -59,6 +38,8 @@ export class CustomerView {
   private body: Phaser.GameObjects.Image;
   private icons: Phaser.GameObjects.Container[] = [];
   private checks: Phaser.GameObjects.Text[] = [];
+  private counts: Phaser.GameObjects.Text[] = [];
+  private slots: number[][] = [];
   private barG: Phaser.GameObjects.Graphics;
   private bubbleBottom = 0;
   private bubbleW = 0;
@@ -85,8 +66,8 @@ export class CustomerView {
 
     // Order bubble to the right of the customer, tail pointing at them.
     const items = customer.order.items;
-    const fan = customer.type === 'bigOrder';
-    const L = fan ? fanLayout(items.length) : bubbleLayout(items.length);
+    this.slots = orderSlots(items);
+    const L = bubbleLayout(this.slots.length);
     const { bw, bh } = L;
     // VIP (the impatient customer): a thick red frame says "serve me first"
     const vip = customer.type === 'impatient';
@@ -108,19 +89,24 @@ export class CustomerView {
       const tag = scene.add.graphics().fillStyle(VIP_RED, 1).fillRoundedRect(bw / 2 - 28, bh - 14, 56, 22, 9);
       bubbleParts.push(tag, text(scene, bw / 2, bh - 3, 'VIP', 18, '#ffffff', true).setOrigin(0.5));
     }
-    items.forEach((it, i) => {
-      const { cx, cy } = L.at(i);
-      const icon = fan ? card(scene, it) : itemIcon(scene, it, ICON);
-      icon.setPosition(cx, cy);
-      if (fan) icon.setAngle((i - (items.length - 1) / 2) * FAN_DEG);
-      const check = fan
-        ? text(scene, 0, CARD.h * 0.22, '✓', 34, '#3bc45a', true).setOrigin(0.5).setVisible(false)
-        : text(scene, cx + ICON * 0.3, cy + ICON * 0.22, '✓', 34, '#3bc45a', true).setVisible(false);
-      if (fan) (icon as Phaser.GameObjects.Container).add(check);
-      this.icons.push(icon);
+    this.icons = items.map(() => null as unknown as Phaser.GameObjects.Container);
+    this.slots.forEach((slot, si) => {
+      const { cx, cy } = L.at(si);
+      const n = slot.length;
+      // the same drink or ice cream stacks: copies peek out up and to the left, the front one on top
+      const size = n > 1 ? ICON - 8 : ICON;
+      for (let k = n - 1; k >= 0; k--) {
+        const icon = itemIcon(scene, items[slot[k]], size);
+        icon.setPosition(cx - k * STACK_DX + ((n - 1) * STACK_DX) / 2, cy - k * STACK_DY + ((n - 1) * STACK_DY) / 2);
+        this.icons[slot[k]] = icon;
+        bubbleParts.push(icon);
+      }
+      const count = text(scene, cx + ICON * 0.36, cy + ICON * 0.32, '', 26, '#ffffff', true).setOrigin(0.5).setStroke('#2a1430', 6);
+      count.setVisible(n > 1);
+      this.counts.push(count);
+      const check = text(scene, cx + ICON * 0.3, cy + ICON * 0.22, '✓', 34, '#3bc45a', true).setVisible(false);
       this.checks.push(check);
-      bubbleParts.push(icon);
-      if (!fan) bubbleParts.push(check);
+      bubbleParts.push(count, check);
     });
     const bubbleC = scene.add.container(BUBBLE_X, BUBBLE_TOP, bubbleParts);
 
@@ -140,9 +126,13 @@ export class CustomerView {
 
   sync(): void {
     const c = this.customer;
-    c.order.served.forEach((s, i) => {
-      this.icons[i].setAlpha(s ? 0.35 : 1);
-      this.checks[i].setVisible(s);
+    c.order.served.forEach((s, i) => this.icons[i].setAlpha(s ? 0.35 : 1));
+    this.slots.forEach((slot, si) => {
+      const left = slot.filter((i) => !c.order.served[i]).length;
+      // a stack shrinks as it is served; once all are served the front copy stays, faded, with a tick
+      if (slot.length > 1) slot.forEach((i, k) => this.icons[i].setVisible(left === 0 ? k === 0 : !c.order.served[i]));
+      this.checks[si].setVisible(left === 0);
+      this.counts[si].setText(`×${left}`).setVisible(left > 1);
     });
     const frac = c.patienceLeft / c.patienceMax;
     const color = frac > 0.5 ? COLORS.lettuce : frac > 0.25 ? COLORS.mustard : COLORS.tomato;

@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { createCustomer, generateOrderItems } from '../../src/core/customers';
+import { orderSlots } from '../../src/core/order';
+import type { OrderItem } from '../../src/core/types';
 import { getLevelSpec } from '../../src/core/levels';
 import { createRng } from '../../src/core/rng';
 
@@ -70,22 +72,34 @@ test('patience grows with order size', () => {
   expect(seen).toBeGreaterThan(0);
 });
 
-test('no order has more than 4 items, even a big order late in the game', () => {
+test('every order fits the 2 x 2 bubble: at most 4 slots', () => {
   const rng = createRng(31);
-  for (const level of [25, 40, 80]) {
+  for (const level of [10, 16, 25, 40, 80]) {
     const spec = getLevelSpec(level);
     for (let i = 0; i < 300; i++) {
-      expect(generateOrderItems(spec, rng, 'bigOrder')).toHaveLength(4);
-      expect(createCustomer(i, spec, rng, 1).order.items.length).toBeLessThanOrEqual(4);
+      const big = generateOrderItems(spec, rng, 'bigOrder');
+      expect(big).toHaveLength(spec.maxItemsPerOrder + 1);
+      expect(orderSlots(big).length).toBeLessThanOrEqual(4);
+      expect(orderSlots(createCustomer(i, spec, rng, 1).order.items).length).toBeLessThanOrEqual(4);
     }
   }
 });
 
-test('big orders are only drinks and ice cream', () => {
+test('the same drink, fries or ice cream stacks in one slot; everything else gets its own', () => {
+  const items: OrderItem[] = [
+    { kind: 'soda' }, { kind: 'icecream', scoops: 2 }, { kind: 'soda' }, { kind: 'icecream', scoops: 3 },
+    { kind: 'icecream', scoops: 2 }, { kind: 'fries' }, { kind: 'fries' }, { kind: 'pizza', topping: null }, { kind: 'pizza', topping: null },
+  ];
+  expect(orderSlots(items)).toEqual([[0, 2], [1, 4], [3], [5, 6], [7], [8]]);
+});
+
+test('big orders are only drinks, fries and ice cream', () => {
   const rng = createRng(41);
+  const kinds = new Set<string>();
   for (let i = 0; i < 300; i++) {
-    for (const it of generateOrderItems(getLevelSpec(30), rng, 'bigOrder')) expect(['soda', 'icecream']).toContain(it.kind);
-    // before ice cream unlocks (level 16) a big order is all drinks
-    for (const it of generateOrderItems(getLevelSpec(12), rng, 'bigOrder')) expect(it.kind).toBe('soda');
+    for (const it of generateOrderItems(getLevelSpec(30), rng, 'bigOrder')) kinds.add(it.kind);
+    // before ice cream unlocks (level 16) a big order is drinks and fries
+    for (const it of generateOrderItems(getLevelSpec(12), rng, 'bigOrder')) expect(['soda', 'fries']).toContain(it.kind);
   }
+  expect(kinds).toEqual(new Set(['soda', 'fries', 'icecream']));
 });

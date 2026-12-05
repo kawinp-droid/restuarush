@@ -1,6 +1,6 @@
 import { BIG_ORDER_PATIENCE, IMPATIENT_PATIENCE, IMPATIENT_TIP, PATIENCE_PER_EXTRA_ITEM } from './config';
 import type { LevelSpec } from './levels';
-import { createOrder, type Order } from './order';
+import { createOrder, MAX_SLOTS, orderSlots, STACKS, type Order } from './order';
 import { pick, randInt, type Rng } from './rng';
 import type { CustomerType, MenuId, OrderItem, PizzaTopping, Topping } from './types';
 
@@ -32,16 +32,17 @@ function makeItem(kind: MenuId, spec: LevelSpec, rng: Rng): OrderItem {
   }
 }
 
-/** The order bubble has room for a 2 x 2 grid. */
-export const MAX_ORDER_ITEMS = 4;
-
 export function generateOrderItems(spec: LevelSpec, rng: Rng, type: CustomerType): OrderItem[] {
-  const count = Math.min(MAX_ORDER_ITEMS, type === 'bigOrder' ? spec.maxItemsPerOrder + 1 : randInt(rng, 1, spec.maxItemsPerOrder));
-  // a big order is a round of drinks and ice cream (drawn fanned out like a hand of cards)
-  const light = spec.menu.filter((k) => k === 'soda' || k === 'icecream');
+  const count = type === 'bigOrder' ? spec.maxItemsPerOrder + 1 : randInt(rng, 1, spec.maxItemsPerOrder);
+  // a big order is drinks, fries and ice cream: the same ones stack in one slot of the bubble
+  const light = spec.menu.filter((k) => STACKS.includes(k));
   const menu = type === 'bigOrder' && light.length > 0 ? light : spec.menu;
   const items: OrderItem[] = [];
-  for (let i = 0; i < count; i++) items.push(makeItem(pick(rng, menu), spec, rng));
+  for (let i = 0; i < count; i++) {
+    const it = makeItem(pick(rng, menu), spec, rng);
+    // never a fifth slot: order one more of something already in the bubble instead
+    items.push(orderSlots([...items, it]).length > MAX_SLOTS ? { ...pick(rng, items) } : it);
+  }
   return items;
 }
 
