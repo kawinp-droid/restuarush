@@ -44,8 +44,8 @@ test('patience uses type multiplier and upgrade multiplier', () => {
   expect(c.order.served.every((s) => !s)).toBe(true);
 });
 
-test('level 30: 2000 customers include all types; big orders have max+1 items', () => {
-  const spec = getLevelSpec(30);
+test('level 20: 2000 customers include all types; big orders have max+1 items', () => {
+  const spec = getLevelSpec(20);
   const rng = createRng(11);
   const types = new Set<string>();
   for (let i = 0; i < 2000; i++) {
@@ -68,4 +68,15 @@ test('patience grows with order size', () => {
     if (n === 3) seen++;
   }
   expect(seen).toBeGreaterThan(0);
+});
+
+test('no order has more than 4 items, even a big order late in the game', () => {
+  const rng = createRng(31);
+  for (const level of [25, 40, 80]) {
+    const spec = getLevelSpec(level);
+    for (let i = 0; i < 300; i++) {
+      expect(generateOrderItems(spec, rng, 'bigOrder')).toHaveLength(4);
+      expect(createCustomer(i, spec, rng, 1).order.items.length).toBeLessThanOrEqual(4);
+    }
+  }
 });

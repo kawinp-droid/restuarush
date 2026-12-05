@@ -32,8 +32,11 @@ function makeItem(kind: MenuId, spec: LevelSpec, rng: Rng): OrderItem {
   }
 }
 
+/** The order bubble has room for a 2 x 2 grid. */
+export const MAX_ORDER_ITEMS = 4;
+
 export function generateOrderItems(spec: LevelSpec, rng: Rng, type: CustomerType): OrderItem[] {
-  const count = type === 'bigOrder' ? spec.maxItemsPerOrder + 1 : randInt(rng, 1, spec.maxItemsPerOrder);
+  const count = Math.min(MAX_ORDER_ITEMS, type === 'bigOrder' ? spec.maxItemsPerOrder + 1 : randInt(rng, 1, spec.maxItemsPerOrder));
   const items: OrderItem[] = [];
   for (let i = 0; i < count; i++) items.push(makeItem(pick(rng, spec.menu), spec, rng));
   return items;
