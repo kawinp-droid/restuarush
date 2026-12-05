@@ -13,7 +13,8 @@ export class IceCreamView {
     onHoldStart: () => void; onHoldEnd: () => void; onConeTap: (i: number) => void;
     onConeDrop: (i: number, t: DropTarget) => boolean; targets: () => DropTarget[];
   }) {
-    const machine = fit(scene.add.image(ICE.x, ICE.y, 'icecream_machine'), 124, 136).setDepth(30);
+    // the second cone upgrade swaps in a two-nozzle machine
+    const machine = fit(scene.add.image(ICE.x, ICE.y, ices.length > 1 ? 'icecream_machine_double' : 'icecream_machine'), 124, 136).setDepth(30);
     machine.setInteractive({ useHandCursor: true });
     // Only the finger that started the hold can end it (a second thumb tapping elsewhere must not).
     const finger = createPointerOwner();

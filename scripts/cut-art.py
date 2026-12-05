@@ -29,6 +29,9 @@ SHEETS = {
     'be6dc940': ['customer_3_happy', 'customer_3_ok', 'customer_3_angry'],
     '724135c6': ['customer_4_happy', 'customer_4_ok', 'customer_4_angry'],
     '176a2e02': ['customer_5_happy', 'customer_5_ok', 'customer_5_angry'],
+    # upgraded equipment (docs/art-request-01)
+    'ee8ca624': ['oven_double'],
+    '35f6b949': ['icecream_machine_double'],
 }
 # Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
 # The body box (what the game sizes to) is the first key's own size.
@@ -39,7 +42,7 @@ GROUPS = [
 ] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)]
 
 MAX_SIDE = {'customer': 420, 'default': 360, 'machine': 420}
-MACHINES = {'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box'}
+MACHINES = {'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box', 'oven_double', 'icecream_machine_double'}
 
 BACKGROUNDS = {
     # key: (file prefix, crop box in source px, output width)

@@ -5,7 +5,7 @@ import type { KitchenStats, PizzaTopping } from '../core/types';
 import { makeDraggable, type DropTarget } from './drag';
 import { pizzaImage } from './items';
 import { fit } from './art';
-import { DOUGH_X, MUSHROOM_X, ovenAt, ovenSize, PEPPERONI_X, PIZZA_PREP, ROW_D_Y } from './layout';
+import { DOUGH_X, MUSHROOM_X, OVEN_DOUBLE, ovenAt, ovenSize, PEPPERONI_X, PIZZA_PREP, ROW_D_Y } from './layout';
 import { bar, COLORS, tile } from './ui';
 
 export interface OvenHandlers {
@@ -44,9 +44,11 @@ export class OvenView {
     this.spots = ovenAt(ovens.length);
     this.size = ovenSize(ovens.length);
     this.g = scene.add.graphics().setDepth(32);
+    // the second oven upgrade turns the oven into one two-deck oven
+    if (ovens.length > 1) fit(scene.add.image(OVEN_DOUBLE.x, OVEN_DOUBLE.y, 'oven_double'), OVEN_DOUBLE.w, OVEN_DOUBLE.h).setDepth(30);
     ovens.forEach((oven, i) => {
       const p = this.spots[i];
-      fit(scene.add.image(p.x, p.y, 'oven'), this.size.w, this.size.h).setDepth(30);
+      if (ovens.length === 1) fit(scene.add.image(p.x, p.y, 'oven'), this.size.w, this.size.h).setDepth(30);
       const out = scene.add.container(p.x, p.y + 6).setSize(this.size.pizza + 16, this.size.pizza + 16).setDepth(41);
       out.setInteractive({ useHandCursor: true });
       makeDraggable(scene, out, {

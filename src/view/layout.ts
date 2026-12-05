@@ -26,10 +26,12 @@ type Pt = { x: number; y: number };
 export const coneAt = (n: number): Pt[] => (n > 1 ? [{ x: 48, y: PRODUCT_Y }, { x: 106, y: PRODUCT_Y }] : [{ x: 76, y: PRODUCT_Y }]);
 export const cupAt = (n: number): Pt[] => (n > 1 ? [{ x: 322, y: PRODUCT_Y }, { x: 384, y: PRODUCT_Y }] : [{ x: 352, y: PRODUCT_Y }]);
 export const plateAt = (n: number): Pt[] => (n > 1 ? [{ x: 494, y: 500 }, { x: 648, y: 500 }] : [{ x: 560, y: 500 }]);
-export const ovenAt = (n: number): Pt[] => (n > 1 ? [{ x: 924, y: 404 }, { x: 924, y: 530 }] : [{ x: 924, y: 456 }]);
+/** Two ovens are one two-deck oven picture; each pizza sits on its deck's floor. */
+export const OVEN_DOUBLE = { x: 924, y: 467, w: 140, h: 199 };
+export const ovenAt = (n: number): Pt[] => (n > 1 ? [{ x: 924, y: 459 }, { x: 924, y: 525 }] : [{ x: 924, y: 456 }]);
 /** Plate art box and burger width for one or two plates. */
 export const plateSize = (n: number) => (n > 1 ? { w: 150, h: 64, burger: 104 } : { w: 220, h: 88, burger: 130 });
-export const ovenSize = (n: number) => (n > 1 ? { w: 116, h: 112, pizza: 62 } : { w: 130, h: 126, pizza: 78 });
+export const ovenSize = (n: number) => (n > 1 ? { w: 140, h: 66, pizza: 54 } : { w: 130, h: 126, pizza: 78 });
 
 // Pizza board, grill 3x2 on the right
 export const PIZZA_PREP = { x: 792, y: 470, r: 66 };
