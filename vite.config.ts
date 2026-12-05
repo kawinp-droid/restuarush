@@ -16,7 +16,7 @@ export default defineConfig({
       manifest: {
         name: 'Restuarush',
         short_name: 'Restuarush',
-        description: 'ร้านเบอร์เกอร์แข่งกับเวลา',
+        description: 'เกมทำอาหารแข่งกับเวลา',
         lang: 'th',
         start_url: BASE,
         scope: BASE,

@@ -28,10 +28,9 @@ export class MenuScene extends Phaser.Scene {
     const burger = burgerStack(this, 230, { bun: true, patty: true, toppings: ['lettuce', 'tomato', 'onion'] });
     burger.setPosition(330, 520);
     this.tweens.add({ targets: burger, y: 500, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    const title = text(this, 850, 130, 'Restuarush', 92, TXT.pink, true).setStroke(INK, 14);
+    const title = text(this, 850, 165, 'Restuarush', 92, TXT.pink, true).setStroke(INK, 14);
     title.setShadow(0, 8, '#000000', 0, true, true);
     this.tweens.add({ targets: title, scale: 1.04, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    text(this, 850, 208, 'ร้านเบอร์เกอร์แข่งกับเวลา', 34, TXT.soft);
 
     button(this, 850, 306, 'Challenge', () => this.scene.start('LevelMap'), { w: 420, h: 96, size: 46 });
     button(this, 850, 420, 'เปิดร้าน', () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 96, size: 46, fill: COLORS.lettuce });

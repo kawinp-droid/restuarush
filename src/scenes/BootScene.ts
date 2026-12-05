@@ -47,8 +47,7 @@ export class BootScene extends Phaser.Scene {
     stage('ready');
     this.children.removeAll(true);
     nightBg(this, 360);
-    text(this, 640, 250, 'Restuarush', 96, TXT.pink, true).setStroke(INK, 14);
-    text(this, 640, 345, 'ร้านเบอร์เกอร์แข่งกับเวลา', 40, TXT.soft);
+    text(this, 640, 290, 'Restuarush', 96, TXT.pink, true).setStroke(INK, 14);
     const tap = text(this, 640, 520, 'แตะเพื่อเริ่ม', 48, '#ffffff', true);
     text(this, 640, 690, `v ${__BUILD__}`, 20, TXT.soft).setAlpha(0.6);
     this.tweens.add({ targets: tap, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });

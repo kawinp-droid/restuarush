@@ -29,7 +29,7 @@ export function askShopName(current: string | null): Promise<string> {
     input.type = 'text';
     input.maxLength = SHOP_NAME_MAX * 3; // Thai vowel/tone marks are extra code units; cleanShopName caps visible characters
     input.value = current ?? '';
-    input.placeholder = 'เช่น ร้านเบอร์เกอร์ของเรา';
+    input.placeholder = 'เช่น ร้านอร่อยของเรา';
     input.autocomplete = 'off';
     input.enterKeyHint = 'done';
     input.style.cssText = [

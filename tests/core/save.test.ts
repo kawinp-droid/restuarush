@@ -104,10 +104,10 @@ test('cleanShopName trims, collapses spaces and caps at 16 characters', () => {
   expect(cleanShopName('a\nb\tc')).toBe('a b c');
 });
 
-test('randomShopName gives a burger shop with four digits', () => {
-  expect(randomShopName(() => 0.5)).toMatch(/^ร้านเบอร์เกอร์ #\d{4}$/);
-  expect(randomShopName(() => 0)).toMatch(/^ร้านเบอร์เกอร์ #\d{4}$/);
-  expect(randomShopName(() => 0.9999)).toMatch(/^ร้านเบอร์เกอร์ #\d{4}$/);
+test('randomShopName gives a generic shop name with four digits', () => {
+  expect(randomShopName(() => 0.5)).toMatch(/^ร้านอร่อย #\d{4}$/);
+  expect(randomShopName(() => 0)).toMatch(/^ร้านอร่อย #\d{4}$/);
+  expect(randomShopName(() => 0.9999)).toMatch(/^ร้านอร่อย #\d{4}$/);
 });
 
 test('a stored shop name is cleaned on load', () => {

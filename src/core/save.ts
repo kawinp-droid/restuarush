@@ -128,8 +128,8 @@ export function graphemes(s: string): string[] {
   return out;
 }
 
-/** Fallback name when the player skips naming: ร้านเบอร์เกอร์ #1234. */
+/** Fallback name when the player skips naming: ร้านอร่อย #1234. */
 export function randomShopName(rand: () => number): string {
   const n = 1000 + Math.floor(Math.min(0.9999, Math.max(0, rand())) * 9000);
-  return `ร้านเบอร์เกอร์ #${n}`;
+  return `ร้านอร่อย #${n}`;
 }
