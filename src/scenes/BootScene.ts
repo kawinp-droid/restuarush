@@ -32,7 +32,9 @@ export class BootScene extends Phaser.Scene {
     this.input.once('pointerup', () => {
       unlockAudio();
       sfx('tap');
-      this.scene.start('Menu');
+      const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get('level') : null;
+      if (dev) this.scene.start('Game', { level: Number(dev) });
+      else this.scene.start('Menu');
     });
   }
 }

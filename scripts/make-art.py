@@ -69,14 +69,14 @@ for i, c in enumerate(COLORS, 1):
     svg(f'customer_{i}', ear + f'<path d="M14 136 Q8 30 60 20 Q112 30 106 136 Z" fill="{c}"/>' + hat
         + '<ellipse cx="60" cy="112" rx="26" ry="14" fill="#ffffff" opacity="0.35" stroke="none"/>', 120, 140)
 
-svg('face_happy', '<circle cx="40" cy="40" r="6" fill="#3b2414"/><circle cx="80" cy="40" r="6" fill="#3b2414"/>'
-    '<path d="M44 58 Q60 74 76 58" fill="none" stroke-width="5"/>'
-    '<g fill="#ff9aa2" stroke="none" opacity="0.7"><ellipse cx="28" cy="56" rx="7" ry="4"/><ellipse cx="92" cy="56" rx="7" ry="4"/></g>', 120, 90)
-svg('face_ok', '<circle cx="40" cy="40" r="6" fill="#3b2414"/><circle cx="80" cy="40" r="6" fill="#3b2414"/>'
-    '<path d="M46 64 H74" fill="none" stroke-width="5"/>', 120, 90)
-svg('face_angry', '<path d="M30 30 L48 38" stroke-width="5"/><path d="M90 30 L72 38" stroke-width="5"/>'
-    '<circle cx="42" cy="46" r="6" fill="#3b2414"/><circle cx="78" cy="46" r="6" fill="#3b2414"/>'
-    '<path d="M44 72 Q60 58 76 72" fill="none" stroke-width="5"/>', 120, 90)
+svg('face_happy', '<circle cx="40" cy="40" r="10" fill="#3b2414"/><circle cx="80" cy="40" r="10" fill="#3b2414"/>'
+    '<path d="M44 58 Q60 74 76 58" fill="none" stroke-width="8"/>'
+    '<g fill="#ff9aa2" stroke="none" opacity="0.7"><ellipse cx="28" cy="56" rx="10" ry="6"/><ellipse cx="92" cy="56" rx="10" ry="6"/></g>', 120, 90)
+svg('face_ok', '<circle cx="40" cy="40" r="10" fill="#3b2414"/><circle cx="80" cy="40" r="10" fill="#3b2414"/>'
+    '<path d="M46 64 H74" fill="none" stroke-width="8"/>', 120, 90)
+svg('face_angry', '<path d="M28 26 L48 36" stroke-width="8"/><path d="M92 26 L72 36" stroke-width="8"/>'
+    '<circle cx="42" cy="46" r="10" fill="#3b2414"/><circle cx="78" cy="46" r="10" fill="#3b2414"/>'
+    '<path d="M44 72 Q60 58 76 72" fill="none" stroke-width="8"/>', 120, 90)
 svg('sweat', '<path d="M20 8 Q34 30 20 38 Q6 30 20 8 Z" fill="#74c0fc"/>', 40, 44)
 
 # ---------- phase 2 ----------
