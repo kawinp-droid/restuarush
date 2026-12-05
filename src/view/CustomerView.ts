@@ -4,8 +4,9 @@ import { BUBBLE_TOP, COUNTER_Y, CUSTOMER_HIT_W, CUSTOMER_Y } from './layout';
 import { itemIcon } from './items';
 import { bar, COLORS, text } from './ui';
 
-const ICON = 62;
-const BUBBLE_W = 160;
+const ICON = 54;
+const BUBBLE_W = 140;
+const BUBBLE_X = 72;
 
 export class CustomerView {
   readonly root: Phaser.GameObjects.Container;
@@ -15,60 +16,63 @@ export class CustomerView {
   private checks: Phaser.GameObjects.Text[] = [];
   private barG: Phaser.GameObjects.Graphics;
   private bubbleBottom = 0;
+  private bubbleW = 0;
   private faceKey = 'face_happy';
 
   constructor(private scene: Phaser.Scene, readonly x: number, readonly customer: Customer) {
     const big = customer.type === 'bigOrder';
-    const bodyW = big ? 150 : 128;
+    const bodyW = big ? 146 : 128;
     this.body = scene.add.image(0, 0, `customer_${(customer.id % 5) + 1}`);
     this.body.setDisplaySize(bodyW, bodyW * (140 / 120));
     // Face overlay shares the body's 120x140 frame.
     this.face = scene.add.image(0, 0, 'face_happy').setDisplaySize(this.body.displayWidth, this.body.displayHeight);
     const parts: Phaser.GameObjects.GameObject[] = [this.body, this.face];
     if (customer.type === 'impatient') {
-      parts.push(scene.add.image(bodyW * 0.38, -this.body.displayHeight * 0.32, 'sweat').setDisplaySize(26, 29));
+      parts.push(scene.add.image(bodyW * 0.38, -this.body.displayHeight * 0.3, 'sweat').setDisplaySize(26, 29));
     }
-    const bodyC = scene.add.container(0, CUSTOMER_Y - BUBBLE_TOP + 20, parts);
+    const bodyC = scene.add.container(0, CUSTOMER_Y, parts);
 
-    // Order bubble
+    // Order bubble to the right of the customer, tail pointing at them.
     const items = customer.order.items;
     const cols = items.length > 1 ? 2 : 1;
     const rows = Math.ceil(items.length / cols);
-    const bw = cols === 1 ? 100 : BUBBLE_W;
+    const bw = cols === 1 ? 92 : BUBBLE_W;
     const bh = rows * (ICON + 8) + 16;
     this.bubbleBottom = bh;
+    this.bubbleW = bw;
     const bub = scene.add.graphics();
-    bub.fillStyle(0x000000, 0.3).fillRoundedRect(-bw / 2 + 3, 6, bw, bh, 18);
-    bub.fillStyle(COLORS.ink, 1).fillRoundedRect(-bw / 2 - 3, -3, bw + 6, bh + 6, 20);
-    bub.fillTriangle(-15, bh, 15, bh, 0, bh + 20);
-    bub.fillStyle(0xffffff, 1).fillRoundedRect(-bw / 2, 0, bw, bh, 18);
-    bub.fillTriangle(-11, bh - 2, 11, bh - 2, 0, bh + 15);
-    bub.fillStyle(0xe8e2ff, 1).fillRoundedRect(-bw / 2, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
+    const ty = Math.min(bh - 24, 44);
+    bub.fillStyle(0x000000, 0.3).fillRoundedRect(3, 6, bw, bh, 18);
+    bub.fillStyle(COLORS.ink, 1).fillRoundedRect(-3, -3, bw + 6, bh + 6, 20);
+    bub.fillTriangle(0, ty - 15, 0, ty + 15, -20, ty + 4);
+    bub.fillStyle(0xffffff, 1).fillRoundedRect(0, 0, bw, bh, 18);
+    bub.fillTriangle(2, ty - 11, 2, ty + 11, -15, ty + 4);
+    bub.fillStyle(0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
     const bubbleParts: Phaser.GameObjects.GameObject[] = [bub];
     items.forEach((it, i) => {
-      const cx = cols === 1 ? 0 : (i % 2 === 0 ? -1 : 1) * (ICON / 2 + 6);
+      const cx = bw / 2 + (cols === 1 ? 0 : (i % 2 === 0 ? -1 : 1) * (ICON / 2 + 6));
       const cy = 8 + (ICON + 8) * Math.floor(i / cols) + ICON / 2 + 4;
       const icon = itemIcon(scene, it, ICON);
       icon.setPosition(cx, cy);
-      const check = text(scene, cx + 18, cy + 14, '✓', 34, '#3bc45a', true).setVisible(false);
+      const check = text(scene, cx + 16, cy + 12, '✓', 30, '#3bc45a', true).setVisible(false);
       this.icons.push(icon);
       this.checks.push(check);
       bubbleParts.push(icon, check);
     });
-    const bubbleC = scene.add.container(0, 0, bubbleParts);
+    const bubbleC = scene.add.container(BUBBLE_X, BUBBLE_TOP, bubbleParts);
 
     this.barG = scene.add.graphics();
-    this.root = scene.add.container(x, BUBBLE_TOP, [bodyC, bubbleC, this.barG]);
+    this.root = scene.add.container(x, 0, [bodyC, bubbleC, this.barG]);
     this.root.setDepth(10);
-    // Body sits behind the counter: mask by depth ordering in the scene (counter drawn at depth 20).
+    // Body sits behind the counter (counter drawn at depth 20).
     this.root.setAlpha(0);
-    this.root.y += 30;
-    scene.tweens.add({ targets: this.root, alpha: 1, y: BUBBLE_TOP, duration: 260, ease: 'Back.Out' });
+    this.root.y = 30;
+    scene.tweens.add({ targets: this.root, alpha: 1, y: 0, duration: 260, ease: 'Back.Out' });
     this.sync();
   }
 
   bounds(): Phaser.Geom.Rectangle {
-    return new Phaser.Geom.Rectangle(this.x - CUSTOMER_HIT_W / 2, BUBBLE_TOP, CUSTOMER_HIT_W, COUNTER_Y - BUBBLE_TOP);
+    return new Phaser.Geom.Rectangle(this.x - 70, BUBBLE_TOP, CUSTOMER_HIT_W, COUNTER_Y - BUBBLE_TOP);
   }
 
   sync(): void {
@@ -80,7 +84,7 @@ export class CustomerView {
     const frac = c.patienceLeft / c.patienceMax;
     const color = frac > 0.5 ? COLORS.lettuce : frac > 0.25 ? COLORS.mustard : COLORS.tomato;
     this.barG.clear();
-    bar(this.barG, 0, this.bubbleBottom + 30, 120, 12, frac, color);
+    bar(this.barG, BUBBLE_X + this.bubbleW / 2, BUBBLE_TOP + this.bubbleBottom + 14, Math.max(84, this.bubbleW - 20), 10, frac, color);
     const key = frac > 0.5 ? 'face_happy' : frac > 0.25 ? 'face_ok' : 'face_angry';
     if (key !== this.faceKey) {
       this.faceKey = key;

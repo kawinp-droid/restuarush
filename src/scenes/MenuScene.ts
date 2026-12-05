@@ -13,21 +13,21 @@ export class MenuScene extends Phaser.Scene {
   create(): void {
     const save = getSave();
     setMuted(save.muted);
-    nightBg(this, 450);
+    nightBg(this, 360);
 
     coinBadge(this, save.coins);
 
-    const burger = burgerStack(this, 260, { bun: true, patty: true, toppings: ['lettuce', 'tomato', 'onion'] });
-    burger.setPosition(W / 2, 470);
-    this.tweens.add({ targets: burger, y: 450, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    const title = text(this, W / 2, 570, 'Restuarush', 100, TXT.pink, true).setStroke(INK, 14);
+    const burger = burgerStack(this, 230, { bun: true, patty: true, toppings: ['lettuce', 'tomato', 'onion'] });
+    burger.setPosition(330, 520);
+    this.tweens.add({ targets: burger, y: 500, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    const title = text(this, 850, 180, 'Restuarush', 100, TXT.pink, true).setStroke(INK, 14);
     title.setShadow(0, 8, '#000000', 0, true, true);
     this.tweens.add({ targets: title, scale: 1.04, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    text(this, W / 2, 660, 'ร้านเบอร์เกอร์แข่งกับเวลา', 38, TXT.soft);
+    text(this, 850, 268, 'ร้านเบอร์เกอร์แข่งกับเวลา', 38, TXT.soft);
 
-    button(this, W / 2, 800, 'เล่น', () => this.scene.start('LevelMap'), { w: 380, h: 120, size: 56 });
-    button(this, W / 2, 950, 'อัพเกรด', () => this.scene.start('Shop', { from: 'Menu' }), { w: 380, fill: COLORS.mustard });
-    const sound = button(this, W / 2, 1080, save.muted ? 'เสียง: ปิด' : 'เสียง: เปิด', () => {
+    button(this, 850, 392, 'เล่น', () => this.scene.start('LevelMap'), { w: 380, h: 120, size: 56 });
+    button(this, 850, 516, 'อัพเกรด', () => this.scene.start('Shop', { from: 'Menu' }), { w: 380, fill: COLORS.mustard });
+    const sound = button(this, 850, 622, save.muted ? 'เสียง: ปิด' : 'เสียง: เปิด', () => {
       const s = updateSave((d) => ({ ...d, muted: !d.muted }));
       setMuted(s.muted);
       (sound.getData('label') as Phaser.GameObjects.Text).setText(s.muted ? 'เสียง: ปิด' : 'เสียง: เปิด');

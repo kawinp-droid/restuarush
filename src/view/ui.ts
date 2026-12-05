@@ -96,7 +96,7 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
 }
 
 /** Square tappable kitchen tile with an icon. */
-export function tile(scene: Phaser.Scene, x: number, y: number, key: string, onTap: () => void, size = 104, iconScale = 0.72, fill = 0xf4f1ff): Phaser.GameObjects.Container {
+export function tile(scene: Phaser.Scene, x: number, y: number, key: string, onTap: () => void, size = 96, iconScale = 0.72, fill = 0xf4f1ff): Phaser.GameObjects.Container {
   const g = scene.add.graphics();
   g.fillStyle(COLORS.ink, 1).fillRoundedRect(-size / 2 - 3, -size / 2 - 3, size + 6, size + 12, 20);
   g.fillStyle(shade(fill, 0.72), 1).fillRoundedRect(-size / 2, -size / 2 + 6, size, size, 18);

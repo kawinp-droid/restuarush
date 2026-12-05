@@ -19,7 +19,7 @@ import { GrillView } from '../view/GrillView';
 import { IceCreamView } from '../view/IceCreamView';
 import { OvenView } from '../view/OvenView';
 import { SodaView } from '../view/SodaView';
-import { COUNTER_Y, customerXs, H, HUD_H, KITCHEN_Y, OVEN, TRASH, W } from '../view/layout';
+import { COUNTER_Y, customerXs, FRYER, H, HUD_H, ICE, KITCHEN_Y, OVEN, ROW_D_Y, SODA, TRASH, W } from '../view/layout';
 import { burst, button, COLORS, panel, shade, text, tile, TXT } from '../view/ui';
 
 export interface GameData { level: number }
@@ -106,7 +106,7 @@ export class GameScene extends Phaser.Scene {
         return this.dropServe(t, item, () => { this.s.plate = createPlate(); });
       },
     });
-    this.trash = tile(this, TRASH.x, TRASH.y, 'trash', () => undefined, 104, 0.7, 0xdfe7ea).setDepth(30);
+    this.trash = tile(this, TRASH.x, TRASH.y, 'trash', () => undefined, 96, 0.7, 0xdfe7ea).setDepth(30);
 
     const has = (m: MenuId) => this.s.spec.menu.includes(m);
     this.sodaV = new SodaView(this, this.s.soda, stats, {
@@ -172,12 +172,12 @@ export class GameScene extends Phaser.Scene {
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
     bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
-    const card = panel(this, W / 2, 640, 600, 520);
-    const title = text(this, W / 2, 450, intro.title, 50, '#ff7eb6', true);
-    const img = this.add.image(W / 2, 570, intro.icon);
+    const card = panel(this, W / 2, 370, 640, 520);
+    const title = text(this, W / 2, 170, intro.title, 50, '#ff7eb6', true);
+    const img = this.add.image(W / 2, 285, intro.icon);
     img.setScale(150 / Math.max(img.width, img.height));
-    const body = text(this, W / 2, 710, intro.body, 30, TXT.soft).setAlign('center').setWordWrapWidth(520);
-    const go = button(this, W / 2, 830, 'เริ่มเลย!', () => {
+    const body = text(this, W / 2, 425, intro.body, 30, TXT.soft).setAlign('center').setWordWrapWidth(520);
+    const go = button(this, W / 2, 550, 'เริ่มเลย!', () => {
       layer.destroy();
       this.paused = false;
     }, { w: 300, h: 90, fill: COLORS.lettuce });
@@ -197,36 +197,36 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(COLORS.ink, 1).fillRect(0, HUD_H - 2, W, 6);
     g.fillStyle(COLORS.tomato, 1).fillRect(0, HUD_H - 2, W, 3);
     // timer capsule
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(W / 2 - 92, 10, 184, 58, 29);
-    g.fillStyle(COLORS.panel, 1).fillRoundedRect(W / 2 - 88, 13, 176, 52, 26);
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(W / 2 - 92, 6, 184, 52, 26);
+    g.fillStyle(COLORS.panel, 1).fillRoundedRect(W / 2 - 89, 9, 178, 46, 23);
     // coin capsule
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(W - 190, 18, 172, 54, 27);
-    g.fillStyle(COLORS.panel, 1).fillRoundedRect(W - 187, 21, 166, 48, 24);
-    const pauseBtn = this.add.container(46, HUD_H / 2).setDepth(51).setSize(84, 84);
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(W - 196, 6, 178, 52, 26);
+    g.fillStyle(COLORS.panel, 1).fillRoundedRect(W - 193, 9, 172, 46, 23);
+    const pauseBtn = this.add.container(44, HUD_H / 2 - 2).setDepth(51).setSize(84, 84);
     const pg = this.add.graphics();
-    pg.fillStyle(COLORS.ink, 1).fillRoundedRect(-32, -32, 64, 68, 18);
-    pg.fillStyle(shade(COLORS.indigo, 0.6), 1).fillRoundedRect(-29, -26, 58, 58, 15);
-    pg.fillStyle(COLORS.indigo, 1).fillRoundedRect(-29, -29, 58, 56, 15);
-    pg.fillStyle(0xffffff, 1).fillRoundedRect(-11, -14, 8, 26, 3).fillRoundedRect(3, -14, 8, 26, 3);
+    pg.fillStyle(COLORS.ink, 1).fillRoundedRect(-27, -27, 54, 58, 16);
+    pg.fillStyle(shade(COLORS.indigo, 0.6), 1).fillRoundedRect(-24, -21, 48, 48, 13);
+    pg.fillStyle(COLORS.indigo, 1).fillRoundedRect(-24, -24, 48, 46, 13);
+    pg.fillStyle(0xffffff, 1).fillRoundedRect(-9, -12, 7, 22, 3).fillRoundedRect(2, -12, 7, 22, 3);
     pauseBtn.add(pg);
     pauseBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => this.pause('หยุดชั่วคราว'));
-    text(this, 150, HUD_H / 2 - 2, `ด่าน ${this.level}`, 34, TXT.main, true).setDepth(51);
-    this.timeText = text(this, W / 2, 36, '', 40, '#ffffff', true).setDepth(51);
-    text(this, W / 2, 78, `เป้า ${this.s.spec.targetCoins}`, 20, TXT.soft).setDepth(51);
-    this.add.image(W - 160, HUD_H / 2, 'coin').setDisplaySize(46, 46).setDepth(51);
-    this.coinText = text(this, W - 90, HUD_H / 2, '0', 34, TXT.gold, true).setDepth(51);
-    this.comboText = text(this, W / 2, HUD_H + 34, '', 32, TXT.gold, true).setDepth(51);
+    text(this, 96, HUD_H / 2 - 2, `ด่าน ${this.level}`, 32, TXT.main, true).setOrigin(0, 0.5).setDepth(51);
+    this.timeText = text(this, W / 2, 31, '', 36, '#ffffff', true).setDepth(51);
+    text(this, W / 2 + 110, 32, `เป้า ${this.s.spec.targetCoins}`, 26, TXT.soft).setOrigin(0, 0.5).setDepth(51);
+    this.add.image(W - 168, 32, 'coin').setDisplaySize(42, 42).setDepth(51);
+    this.coinText = text(this, W - 98, 32, '0', 32, TXT.gold, true).setDepth(51);
+    this.comboText = text(this, W - 340, 32, '', 32, TXT.gold, true).setDepth(51);
   }
 
   /** Stations whose menu item is not unlocked yet are dimmed and do nothing. */
   private lockStations(): void {
     const has = (m: MenuId) => this.s.spec.menu.includes(m);
-    if (!has('fries')) this.lockedOverlay(370, 652, 140, 224, MENU_UNLOCK.fries);
-    if (!has('soda')) this.lockedOverlay(515, 652, 136, 224, MENU_UNLOCK.soda);
-    if (!has('icecream')) this.lockedOverlay(648, 652, 126, 224, MENU_UNLOCK.icecream);
+    if (!has('fries')) this.lockedOverlay(FRYER.x, 472, 132, 264, MENU_UNLOCK.fries);
+    if (!has('soda')) this.lockedOverlay(SODA.x, 472, 132, 264, MENU_UNLOCK.soda);
+    if (!has('icecream')) this.lockedOverlay(ICE.x, 472, 132, 264, MENU_UNLOCK.icecream);
     if (!has('pizza')) {
-      this.lockedOverlay(540, 892, 344, 168, MENU_UNLOCK.pizza);
-      this.lockedOverlay(540, 1195, 352, 124, MENU_UNLOCK.pizza, false);
+      this.lockedOverlay(880, 466, 336, 172, MENU_UNLOCK.pizza);
+      this.lockedOverlay(920, ROW_D_Y, 330, 112, MENU_UNLOCK.pizza, false);
     }
   }
 
@@ -275,7 +275,7 @@ export class GameScene extends Phaser.Scene {
     }
     consume();
     sfx('serve');
-    burst(this, this.xs[slot], 330, 8);
+    burst(this, this.xs[slot], 200, 8);
     this.handle(r.events);
     return true;
   }
@@ -305,10 +305,10 @@ export class GameScene extends Phaser.Scene {
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
     bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
-    const t = text(this, W / 2, 470, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
-    const resume = button(this, W / 2, 640, 'เล่นต่อ', () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
-    const quit = button(this, W / 2, 790, 'ออกจากด่าน', () => this.scene.start('LevelMap'), { w: 380, fill: 0xffffff });
-    const note = text(this, W / 2, 880, 'ออกกลางด่าน รอบนี้จะไม่ถูกบันทึก', 26, '#ffffff');
+    const t = text(this, W / 2, 190, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
+    const resume = button(this, W / 2, 330, 'เล่นต่อ', () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
+    const quit = button(this, W / 2, 470, 'ออกจากด่าน', () => this.scene.start('LevelMap'), { w: 380, fill: 0xffffff });
+    const note = text(this, W / 2, 560, 'ออกกลางด่าน รอบนี้จะไม่ถูกบันทึก', 26, '#ffffff');
     this.pauseLayer = this.add.container(0, 0, [bg, t, resume, quit, note]).setDepth(200);
   }
 
@@ -341,8 +341,8 @@ export class GameScene extends Phaser.Scene {
           const v = this.customers[e.slot];
           v?.leaveHappy();
           this.customers[e.slot] = null;
-          burst(this, this.xs[e.slot], 300, 22);
-          this.coinFly(this.xs[e.slot], 260, e.coins);
+          burst(this, this.xs[e.slot], 190, 22);
+          this.coinFly(this.xs[e.slot], 160, e.coins);
           break;
         }
         case 'end':
@@ -356,7 +356,7 @@ export class GameScene extends Phaser.Scene {
     sfx('coin');
     const t = text(this, x, y, `+${coins}`, 44, '#ffd23f', true).setStroke('#2a1430', 8).setDepth(70);
     this.tweens.add({ targets: t, y: y - 60, duration: 500, ease: 'Cubic.Out' });
-    this.tweens.add({ targets: t, x: W - 80, y: HUD_H / 2, scale: 0.5, alpha: 0.2, delay: 550, duration: 400, onComplete: () => t.destroy() });
+    this.tweens.add({ targets: t, x: W - 98, y: 32, scale: 0.5, alpha: 0.2, delay: 550, duration: 400, onComplete: () => t.destroy() });
     this.time.delayedCall(900, () => this.pop(this.coinText, 1.3));
   }
 

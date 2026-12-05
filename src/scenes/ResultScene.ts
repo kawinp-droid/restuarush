@@ -21,16 +21,16 @@ export class ResultScene extends Phaser.Scene {
     const target = getLevelSpec(level).targetCoins;
     const passed = stars > 0;
 
-    nightBg(this, 490);
-    panel(this, W / 2, 650, 620, 960);
-    text(this, W / 2, 260, `ด่าน ${level}`, 40, '#c9bdf0', true);
-    text(this, W / 2, 340, passed ? 'ผ่านแล้ว!' : 'ยังไม่ผ่าน', 80, passed ? '#5ee07a' : '#ff7eb6', true);
+    nightBg(this, 360);
+    panel(this, W / 2, 372, 1040, 620);
+    text(this, W / 2, 112, `ด่าน ${level}`, 34, '#c9bdf0', true);
+    text(this, W / 2, 178, passed ? 'ผ่านแล้ว!' : 'ยังไม่ผ่าน', 72, passed ? '#5ee07a' : '#ff7eb6', true);
 
     for (let i = 0; i < 3; i++) {
-      const img = this.add.image(W / 2 + (i - 1) * 150, 490, 'star_off').setDisplaySize(130, 130);
+      const img = this.add.image(W / 2 + (i - 1) * 140, 298, 'star_off').setDisplaySize(120, 120);
       if (i < stars) {
         this.time.delayedCall(350 + i * 300, () => {
-          img.setTexture('star_on').setDisplaySize(130, 130);
+          img.setTexture('star_on').setDisplaySize(120, 120);
           const sx = img.scaleX;
           img.setScale(0);
           this.tweens.add({ targets: img, scale: sx, duration: 300, ease: 'Back.Out' });
@@ -40,20 +40,19 @@ export class ResultScene extends Phaser.Scene {
       }
     }
 
-    this.add.image(W / 2 - 120, 630, 'coin').setDisplaySize(64, 64);
-    text(this, W / 2 + 30, 630, `ได้ ${coins} เหรียญ`, 44, '#ffffff', true);
-    text(this, W / 2, 700, `เป้า ${target}  ·  มีทั้งหมด ${save.coins}`, 30, '#c9bdf0');
-    if (!passed) text(this, W / 2, 750, 'เหรียญที่ได้ยังเก็บไว้ใช้อัพเกรดได้นะ', 26, '#c9bdf0');
+    this.add.image(W / 2 - 130, 412, 'coin').setDisplaySize(56, 56);
+    text(this, W / 2 + 20, 412, `ได้ ${coins} เหรียญ`, 40, '#ffffff', true);
+    text(this, W / 2, 470, `เป้า ${target}  ·  มีทั้งหมด ${save.coins}`, 28, '#c9bdf0');
+    if (!passed) text(this, W / 2, 512, 'เหรียญที่ได้ยังเก็บไว้ใช้อัพเกรดได้นะ', 24, '#c9bdf0');
 
-    let y = 830;
     const canNext = passed && (LEVEL_CAP === null || level < LEVEL_CAP);
-    if (canNext) {
-      button(this, W / 2, y, 'ด่านต่อไป', () => this.scene.start('Game', { level: level + 1 }), { w: 420, fill: COLORS.lettuce });
-      y += 120;
-    }
-    button(this, W / 2, y, 'เล่นอีกครั้ง', () => this.scene.start('Game', { level }), { w: 420, fill: canNext ? 0xffffff : COLORS.tomato });
-    y += 120;
-    button(this, W / 2 - 110, y, 'อัพเกรด', () => this.scene.start('Shop', { from: 'Result', level }), { w: 200, h: 84, size: 32, fill: COLORS.mustard });
-    button(this, W / 2 + 110, y, 'หน้าแรก', () => this.scene.start('Menu'), { w: 200, h: 84, size: 32, fill: 0xffffff });
+    const row: [string, () => void, number][] = [];
+    if (canNext) row.push(['ด่านต่อไป', () => this.scene.start('Game', { level: level + 1 }), COLORS.lettuce]);
+    row.push(['เล่นอีกครั้ง', () => this.scene.start('Game', { level }), canNext ? 0xffffff : COLORS.tomato]);
+    row.push(['อัพเกรด', () => this.scene.start('Shop', { from: 'Result', level }), COLORS.mustard]);
+    row.push(['หน้าแรก', () => this.scene.start('Menu'), 0xffffff]);
+    const bw = 220, gap = 20;
+    const x0 = W / 2 - ((row.length - 1) * (bw + gap)) / 2;
+    row.forEach(([label, fn, fill], i) => button(this, x0 + i * (bw + gap), 596, label, fn, { w: bw, h: 84, size: 32, fill }));
   }
 }

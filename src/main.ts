@@ -13,8 +13,8 @@ import { ShopScene } from './scenes/ShopScene';
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: 720,
-  height: 1280,
+  width: 1280,
+  height: 720,
   backgroundColor: '#1a1430',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
@@ -27,6 +27,14 @@ if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game =
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   suspendAudio();
+  const g = game.scene.getScene('Game') as GameScene | null;
+  if (g && g.scene.isActive()) g.pause('พักก่อน');
+});
+
+// Holding the phone upright covers the game with a "rotate" prompt (index.html): freeze the round meanwhile.
+const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
+portrait.addEventListener('change', () => {
+  if (!portrait.matches) return;
   const g = game.scene.getScene('Game') as GameScene | null;
   if (g && g.scene.isActive()) g.pause('พักก่อน');
 });

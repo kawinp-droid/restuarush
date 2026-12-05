@@ -12,8 +12,8 @@ export class BootScene extends Phaser.Scene {
     const bar = this.add.graphics();
     this.load.on('progress', (p: number) => {
       bar.clear();
-      bar.fillStyle(COLORS.ink, 1).fillRoundedRect(160, 700, 400, 32, 16);
-      bar.fillStyle(COLORS.tomato, 1).fillRoundedRect(166, 706, 388 * p, 20, 10);
+      bar.fillStyle(COLORS.ink, 1).fillRoundedRect(440, 400, 400, 32, 16);
+      bar.fillStyle(COLORS.tomato, 1).fillRoundedRect(446, 406, 388 * p, 20, 10);
     });
     for (const key of ASSET_KEYS) this.load.svg(key, `assets/${key}.svg`);
   }
@@ -25,10 +25,10 @@ export class BootScene extends Phaser.Scene {
       // fall back to system font
     }
     this.children.removeAll(true);
-    nightBg(this, 520);
-    text(this, 360, 500, 'Restuarush', 96, TXT.pink, true).setStroke(INK, 14);
-    text(this, 360, 600, 'ร้านเบอร์เกอร์แข่งกับเวลา', 40, TXT.soft);
-    const tap = text(this, 360, 900, 'แตะเพื่อเริ่ม', 48, '#ffffff', true);
+    nightBg(this, 360);
+    text(this, 640, 250, 'Restuarush', 96, TXT.pink, true).setStroke(INK, 14);
+    text(this, 640, 345, 'ร้านเบอร์เกอร์แข่งกับเวลา', 40, TXT.soft);
+    const tap = text(this, 640, 520, 'แตะเพื่อเริ่ม', 48, '#ffffff', true);
     this.tweens.add({ targets: tap, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
     this.input.once('pointerup', () => {
       unlockAudio();

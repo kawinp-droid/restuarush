@@ -6,9 +6,9 @@ import { H, W } from '../view/layout';
 import { button, COLORS, nightBg, shade, text } from '../view/ui';
 import { coinBadge } from './MenuScene';
 
-const COLS = 4;
-const CELL = 150;
-const TOP = 180;
+const COLS = 7;
+const CELL = 160;
+const TOP = 80;
 
 export class LevelMapScene extends Phaser.Scene {
   private dragDist = 0;
@@ -21,7 +21,7 @@ export class LevelMapScene extends Phaser.Scene {
     const save = getSave();
     const unlocked = highestUnlockedLevel(save);
     const shown = LEVEL_CAP !== null && unlocked >= LEVEL_CAP ? unlocked : unlocked + 1;
-    nightBg(this, 640);
+    nightBg(this, 400);
     const list = this.add.container(0, 0);
     for (let l = 1; l <= shown; l++) {
       const x = W / 2 + ((l - 1) % COLS - (COLS - 1) / 2) * CELL;
@@ -31,11 +31,11 @@ export class LevelMapScene extends Phaser.Scene {
 
     // Header drawn on top of the scrolling list.
     const head = this.add.graphics().setDepth(50);
-    head.fillStyle(COLORS.nightDeep, 0.95).fillRect(0, 0, W, 120);
-    head.fillStyle(COLORS.ink, 1).fillRect(0, 118, W, 6);
-    head.fillStyle(COLORS.tomato, 1).fillRect(0, 118, W, 3);
-    text(this, 180, 60, 'เลือกด่าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(51);
-    button(this, 90, 60, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(51);
+    head.fillStyle(COLORS.nightDeep, 0.95).fillRect(0, 0, W, 100);
+    head.fillStyle(COLORS.ink, 1).fillRect(0, 98, W, 6);
+    head.fillStyle(COLORS.tomato, 1).fillRect(0, 98, W, 3);
+    text(this, 180, 52, 'เลือกด่าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(51);
+    button(this, 90, 50, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(51);
     coinBadge(this, save.coins).setDepth(101);
 
     // Vertical drag-to-scroll when the list is taller than the screen.

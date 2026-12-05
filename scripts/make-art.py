@@ -246,28 +246,34 @@ for n in (1, 2, 3):
         '<path d="M30 76 H70 L50 126 Z" fill="none"/><path d="M38 84 L58 104 M62 84 L44 112" stroke-width="2"/>', 100, 130)
 
 # ---------- backgrounds (rendered at lower scale; they are big) ----------
-lights = ''.join(f'<circle cx="{x}" cy="{106 + (12 if (x // 60) % 2 else 0)}" r="7" fill="{c}"/>'
-                 f'<circle cx="{x}" cy="{106 + (12 if (x // 60) % 2 else 0)}" r="16" fill="{c}" opacity=".25" stroke="none"/>'
-                 for x, c in zip(range(30, 720, 60), ['#ffd23f', '#ff7eb6', '#7fd6ff'] * 4))
-svg('bg_wall', '<rect x="-2" y="-2" width="724" height="474" fill="#2b2350" stroke="none"/>'
-    '<rect x="-2" y="300" width="724" height="172" fill="#3a2a5e" stroke="none"/>'
-    '<path d="M-2 300 H722" stroke="#5a4488" stroke-width="6"/>'
-    + ''.join(f'<path d="M{x} 306 V470" stroke="#2f2252" stroke-width="3"/>' for x in range(60, 720, 120))
-    + '<g stroke="#4a3a7e" stroke-width="4" fill="#1d1838">'
-      '<rect x="40" y="110" width="150" height="150" rx="10"/><rect x="530" y="110" width="150" height="150" rx="10"/></g>'
-    + '<g fill="#ffe9a8" stroke="none" opacity=".9"><circle cx="150" cy="150" r="14"/><circle cx="572" cy="148" r="3"/><circle cx="620" cy="200" r="2.5"/><circle cx="90" cy="220" r="2.5"/><circle cx="650" cy="132" r="2"/></g>'
-    + '<path d="M115 110 V260 M40 185 H190 M605 110 V260 M530 185 H680" stroke="#4a3a7e" stroke-width="4"/>'
-    + '<path d="M-2 96 Q180 126 360 100 T722 96" fill="none" stroke="#1a1430" stroke-width="2"/>' + lights,
-    720, 470, scale=1.5, sw=2)
-svg('counter', '<rect x="-2" y="0" width="724" height="14" fill="#ffe2c4"/>'
-    '<rect x="-2" y="10" width="724" height="4" fill="#e8b88a" stroke="none"/>'
-    '<rect x="-2" y="14" width="724" height="28" fill="#a24a5a"/>'
-    '<rect x="-2" y="30" width="724" height="12" fill="#7a3046" stroke="none"/>'
-    '<path d="M-2 3 H722" stroke="#fffaf0" stroke-width="2" stroke-opacity=".8"/>', 720, 40, scale=1.5, sw=2)
-tiles = ''.join(f'<rect x="{x}" y="{y}" width="60" height="60" fill="{"#4a4470" if ((x + y) // 60) % 2 == 0 else "#3e3a62"}" stroke="none"/>'
-                for y in range(0, 780, 60) for x in range(0, 720, 60))
-svg('bg_kitchen', tiles + '<rect x="0" y="0" width="720" height="780" fill="none" stroke="#2a2448" stroke-width="2"/>'
-    '<rect x="0" y="0" width="720" height="14" fill="#2a2448" stroke="none" opacity=".6"/>', 720, 780, scale=1.5, sw=2)
+WW, WH = 1280, 296          # wall behind the customers
+lights = ''.join(f'<circle cx="{x}" cy="{18 + (10 if (x // 64) % 2 else 0) + 64}" r="6" fill="{c}"/>'
+                 f'<circle cx="{x}" cy="{18 + (10 if (x // 64) % 2 else 0) + 64}" r="14" fill="{c}" opacity=".25" stroke="none"/>'
+                 for x, c in zip(range(32, WW, 64), ['#ffd23f', '#ff7eb6', '#7fd6ff'] * 7))
+windows = ''.join(f'<rect x="{x}" y="104" width="190" height="120" rx="10"/>'
+                  f'<path d="M{x + 95} 104 V224 M{x} 164 H{x + 190}" fill="none"/>' for x in (60, 545, 1030))
+stars = ''.join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in
+                ((90, 130, 2.5), (200, 150, 2), (600, 124, 2.4), (690, 190, 2), (1070, 140, 2.2), (1180, 120, 2), (150, 200, 1.8)))
+svg('bg_wall', f'<rect x="-2" y="-2" width="{WW + 4}" height="{WH + 4}" fill="#2b2350" stroke="none"/>'
+    f'<rect x="-2" y="226" width="{WW + 4}" height="72" fill="#3a2a5e" stroke="none"/>'
+    f'<path d="M-2 226 H{WW + 2}" stroke="#5a4488" stroke-width="5"/>'
+    + ''.join(f'<path d="M{x} 230 V296" stroke="#2f2252" stroke-width="3"/>' for x in range(80, WW, 160))
+    + f'<g stroke="#4a3a7e" stroke-width="4" fill="#1d1838">{windows}</g>'
+    + f'<g fill="#ffe9a8" stroke="none" opacity=".9">{stars}<circle cx="1180" cy="150" r="13"/></g>'
+    + f'<path d="M-2 74 Q320 100 640 78 T{WW + 2} 74" fill="none" stroke="#1a1430" stroke-width="2"/>' + lights,
+    WW, WH, scale=1.5, sw=2)
+svg('counter', f'<rect x="-2" y="0" width="{WW + 4}" height="12" fill="#ffe2c4"/>'
+    f'<rect x="-2" y="9" width="{WW + 4}" height="3" fill="#e8b88a" stroke="none"/>'
+    f'<rect x="-2" y="12" width="{WW + 4}" height="20" fill="#a24a5a"/>'
+    f'<rect x="-2" y="24" width="{WW + 4}" height="8" fill="#7a3046" stroke="none"/>'
+    f'<path d="M-2 3 H{WW + 2}" stroke="#fffaf0" stroke-width="2" stroke-opacity=".8"/>', WW, 32, scale=1.5, sw=2)
+KH = 394
+tiles = ''.join(f'<rect x="{x}" y="{y}" width="64" height="64" fill="{"#4a4470" if ((x + y) // 64) % 2 == 0 else "#3e3a62"}" stroke="none"/>'
+                for y in range(0, KH + 64, 64) for x in range(0, WW, 64))
+svg('bg_kitchen', tiles
+    + f'<rect x="0" y="{KH - 106}" width="{WW}" height="106" fill="#2a2448" stroke="none" opacity=".55"/>'
+    + f'<path d="M0 {KH - 106} H{WW}" stroke="#6a5aa8" stroke-width="3"/>'
+    + f'<rect x="0" y="0" width="{WW}" height="12" fill="#2a2448" stroke="none" opacity=".6"/>', WW, KH, scale=1.5, sw=2)
 rays = ''.join(f'<path d="M400 400 L{400 + 600 * __import__("math").cos(a)} {400 + 600 * __import__("math").sin(a)} '
                f'L{400 + 600 * __import__("math").cos(a + 0.2)} {400 + 600 * __import__("math").sin(a + 0.2)} Z" fill="#ffffff" opacity=".07" stroke="none"/>'
                for a in [i * 0.4 for i in range(16)])

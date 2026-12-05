@@ -12,10 +12,16 @@
     <style>
       html, body { margin: 0; height: 100%; background: #120e24; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overflow: hidden; }
       #game { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); }
+      #rotate { display: none; position: fixed; inset: 0; z-index: 20; background: #1a1430; color: #fff; font: 700 22px Kanit, sans-serif;
+        flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+      #rotate .phone { width: 64px; height: 110px; border: 5px solid #ff7eb6; border-radius: 14px; animation: turn 1.6s ease-in-out infinite; }
+      @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+      @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <div id="rotate"><div class="phone"></div><div>หมุนโทรศัพท์เป็นแนวนอน<br><span style="font-weight:400;font-size:17px;color:#c9bdf0">เกมนี้เล่นแนวนอนนะ</span></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
