@@ -39,6 +39,10 @@ window.addEventListener('resize', remeasure);
 window.addEventListener('orientationchange', remeasure);
 window.visualViewport?.addEventListener('resize', remeasure);
 window.visualViewport?.addEventListener('scroll', remeasure);
+// the page itself changing size (an installed app finishing its launch) re-fits the game too
+new ResizeObserver(remeasure).observe(document.documentElement);
+window.addEventListener('pageshow', remeasure);
+for (const ms of [300, 1000, 2500]) setTimeout(remeasure, ms);
 if (new URLSearchParams(location.search).has('debug')) showViewportDebug(box);
 
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;

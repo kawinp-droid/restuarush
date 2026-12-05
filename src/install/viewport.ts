@@ -29,8 +29,14 @@ export function fitGameBox(box: HTMLElement): void {
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
   const a = visibleArea();
   const i = safeInsets();
-  const w = Math.max(1, a.w - i.left - i.right);
-  const h = Math.max(1, a.h - i.top - i.bottom);
+  const w = a.w - i.left - i.right;
+  const h = a.h - i.top - i.bottom;
+  // An installed Android app can report a 0-size window while it is still launching: keep the
+  // CSS layout (fill the safe area) until a real size arrives instead of shrinking the game to nothing.
+  if (w < 100 || h < 100) {
+    Object.assign(box.style, { top: '', left: '', width: '', height: '', right: '', bottom: '' });
+    return;
+  }
   Object.assign(box.style, { top: `${a.y + i.top}px`, left: `${a.x + i.left}px`, width: `${w}px`, height: `${h}px`, right: 'auto', bottom: 'auto' });
 }
 
