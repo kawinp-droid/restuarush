@@ -7,6 +7,6 @@ const out = (name) => new URL(`../public/icons/${name}`, import.meta.url).pathna
 const svg = await (await import('node:fs/promises')).readFile(src);
 
 for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
-  await sharp(svg, { density: 300 }).resize(size, size).flatten({ background: '#e94f37' }).png().toFile(out(name));
+  await sharp(svg, { density: 300 }).resize(size, size).flatten({ background: '#1a1430' }).png().toFile(out(name));
   console.log('wrote', name);
 }
