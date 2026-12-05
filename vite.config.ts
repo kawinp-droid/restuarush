@@ -6,6 +6,8 @@ const BASE = '/restuarush/';
 export default defineConfig({
   base: BASE,
   build: { chunkSizeWarningLimit: 2000 },
+  // shown on the start screen so a phone can tell which version it is running
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(5, 16).replace('T', ' ')) },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
