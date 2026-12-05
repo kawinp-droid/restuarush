@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { setMuted } from '../audio';
 import { askShopName } from '../install/nameDialog';
+import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
 import { burgerStack } from '../view/items';
 import { W } from '../view/layout';
@@ -28,9 +29,10 @@ export class MenuScene extends Phaser.Scene {
     this.tweens.add({ targets: title, scale: 1.04, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     text(this, 850, 208, 'ร้านเบอร์เกอร์แข่งกับเวลา', 34, TXT.soft);
 
-    button(this, 850, 312, 'Challenge', () => this.scene.start('LevelMap'), { w: 400, h: 100, size: 48 });
-    button(this, 850, 428, 'เปิดร้าน', () => this.scene.start('Game', { mode: 'endless' }), { w: 400, h: 100, size: 48, fill: COLORS.lettuce });
-    button(this, 850, 540, 'อัพเกรด', () => this.scene.start('Shop', { from: 'Menu' }), { w: 400, h: 84, size: 36, fill: COLORS.mustard });
+    button(this, 850, 306, 'Challenge', () => this.scene.start('LevelMap'), { w: 420, h: 96, size: 46 });
+    button(this, 850, 420, 'เปิดร้าน', () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 96, size: 46, fill: COLORS.lettuce });
+    button(this, 745, 532, 'อัพเกรด', () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 84, size: 34, fill: COLORS.mustard });
+    button(this, 955, 532, 'Ranking', () => this.scene.start('Ranking'), { w: 205, h: 84, size: 34, fill: COLORS.sky });
     const sound = button(this, 850, 640, save.muted ? 'เสียง: ปิด' : 'เสียง: เปิด', () => {
       const s = updateSave((d) => ({ ...d, muted: !d.muted }));
       setMuted(s.muted);
@@ -42,6 +44,7 @@ export class MenuScene extends Phaser.Scene {
     void askShopName(getSave().shopName).then((name) => {
       const s = updateSave((d) => (d.shopName === name ? d : { ...d, shopName: name, syncPending: true }));
       if (label.active) label.setText(s.shopName ?? '');
+      void syncShop();
     });
   }
 }

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets';
 import { RASTER, rasterKeys } from '../view/art';
 import { sfx, unlockAudio } from '../audio';
+import { syncShop } from '../net/ranking';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
 
 export class BootScene extends Phaser.Scene {
@@ -39,6 +40,7 @@ export class BootScene extends Phaser.Scene {
     this.input.once('pointerup', () => {
       unlockAudio();
       sfx('tap');
+      void syncShop(); // anything that failed to upload last time
       const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get('level') : null;
       if (dev) this.scene.start('Game', dev === 'endless' ? { mode: 'endless' } : { mode: 'challenge', level: Number(dev) });
       else this.scene.start('Menu');

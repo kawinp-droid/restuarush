@@ -9,6 +9,7 @@ import {
 } from '../core/stations';
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
 import { kitchenStats } from '../core/upgrades';
+import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
 import { highestUnlockedLevel, recordEndless, recordRound } from '../core/save';
 import { endlessSpec } from '../core/endless';
@@ -442,6 +443,7 @@ export class GameScene extends Phaser.Scene {
     // Save right away: the app may be closed or evicted while the banner shows.
     const endless = this.mode === 'endless';
     updateSave((sv) => ({ ...(endless ? recordEndless(sv, coins) : recordRound(sv, this.level, coins, stars)), syncPending: true }));
+    void syncShop();
     this.syncAll();
     sfx(endless || stars > 0 ? 'win' : 'lose');
     const g = this.add.graphics().setDepth(90);

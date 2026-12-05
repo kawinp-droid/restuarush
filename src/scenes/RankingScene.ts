@@ -1,0 +1,161 @@
+import Phaser from 'phaser';
+import { askShopName } from '../install/nameDialog';
+import { fetchMyRank, fetchTop, myShopId, rankingEnabled, syncShop, type RankRow } from '../net/ranking';
+import { shopRow, type Board } from '../net/rankingRows';
+import { getSave, updateSave } from '../saveStore';
+import { H, W } from '../view/layout';
+import { button, COLORS, setButtonEnabled, text, TXT } from '../view/ui';
+
+const LIST_TOP = 196;
+const LIST_BOTTOM = 620;
+const ROW_H = 60;
+const LIST_W = 900;
+const LIST_X = (W - LIST_W) / 2;
+const MEDAL = [0xffd23f, 0xd8ccff, 0xe3a06a];
+
+export class RankingScene extends Phaser.Scene {
+  private board: Board = 'challenge';
+  private list: Phaser.GameObjects.Container | null = null;
+  private pinned: Phaser.GameObjects.Container | null = null;
+  private tabs: Partial<Record<Board, Phaser.GameObjects.Container>> = {};
+  private scrollY = 0;
+  private maxScroll = 0;
+  /** Bumped on every load so a slow answer for the other tab is dropped. */
+  private loadId = 0;
+  private listening = false;
+
+  constructor() {
+    super('Ranking');
+  }
+
+  init(): void {
+    this.scrollY = 0;
+    this.listening = false;
+  }
+
+  create(): void {
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
+    const g = this.add.graphics().setDepth(10);
+    g.fillStyle(COLORS.nightDeep, 1).fillRect(0, 0, W, 100);
+    g.fillStyle(COLORS.ink, 1).fillRect(0, 98, W, 6);
+    g.fillStyle(COLORS.tomato, 1).fillRect(0, 98, W, 3);
+    text(this, 180, 52, 'Ranking', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
+    button(this, 90, 50, 'กลับ', () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
+    button(this, W - 150, 50, 'แก้ชื่อร้าน', () => this.rename(), { w: 230, h: 70, size: 30, fill: COLORS.mustard }).setDepth(11);
+
+    this.tabs.challenge = button(this, W / 2 - 160, 150, 'Challenge', () => this.show('challenge'), { w: 300, h: 64, size: 32 });
+    this.tabs.endless = button(this, W / 2 + 160, 150, 'เปิดร้าน', () => this.show('endless'), { w: 300, h: 64, size: 32, fill: COLORS.lettuce });
+
+    // list area: a panel, then rows clipped to it
+    const frame = this.add.graphics();
+    frame.fillStyle(COLORS.ink, 1).fillRoundedRect(LIST_X - 4, LIST_TOP - 4, LIST_W + 8, LIST_BOTTOM - LIST_TOP + 8, 24);
+    frame.fillStyle(COLORS.panel, 1).fillRoundedRect(LIST_X, LIST_TOP, LIST_W, LIST_BOTTOM - LIST_TOP, 20);
+    const maskShape = this.make.graphics({}, false).fillRect(LIST_X, LIST_TOP, LIST_W, LIST_BOTTOM - LIST_TOP);
+    this.list = this.add.container(0, LIST_TOP);
+    this.list.setMask(maskShape.createGeometryMask());
+    this.pinned = this.add.container(0, 0);
+
+    this.listenScroll();
+    this.show(this.board);
+  }
+
+  private show(board: Board): void {
+    this.board = board;
+    this.scrollY = 0;
+    this.maxScroll = 0;
+    for (const b of ['challenge', 'endless'] as const) {
+      const t = this.tabs[b];
+      if (t) setButtonEnabled(t, true, b === board ? (b === 'challenge' ? COLORS.tomato : COLORS.lettuce) : COLORS.grey);
+    }
+    this.list!.removeAll(true);
+    this.list!.y = LIST_TOP;
+    this.pinned!.removeAll(true);
+    if (!rankingEnabled()) {
+      this.message('ยังไม่เปิดใช้ Ranking', 'เดี๋ยวเปิดให้เร็วๆ นี้ ตั้งชื่อร้านรอไว้ก่อนได้เลย');
+      return;
+    }
+    this.message('กำลังโหลด...', '');
+    void this.fetchBoard(board, ++this.loadId);
+  }
+
+  private async fetchBoard(board: Board, id: number): Promise<void> {
+    await syncShop();
+    const [rows, me, rank] = await Promise.all([fetchTop(board), myShopId(), fetchMyRank(board)]);
+    if (id !== this.loadId || !this.scene.isActive()) return;
+    this.list!.removeAll(true);
+    if (!rows) {
+      this.message('ต่อเน็ตเพื่อดูอันดับ', 'ลองใหม่อีกครั้งเมื่อออนไลน์');
+      return;
+    }
+    if (rows.length === 0) this.message('ยังไม่มีใครติดอันดับ', board === 'challenge' ? 'เก็บดาวในโหมด Challenge แล้วกลับมาดู' : 'เปิดร้านหาเงินแล้วกลับมาดู');
+    rows.forEach((r, i) => this.row(this.list!, i * ROW_H, i + 1, r, r.id === me));
+    this.maxScroll = Math.max(0, rows.length * ROW_H - (LIST_BOTTOM - LIST_TOP));
+    if (!rows.some((r) => r.id === me)) this.pinMine(rank);
+  }
+
+  /** Own place under the list when it is not in the top rows. */
+  private pinMine(rank: number | null): void {
+    const save = getSave();
+    const mine = shopRow(save);
+    if (!mine) return;
+    const value = this.board === 'challenge' ? mine.stars : mine.endless_total;
+    const r: RankRow = { id: 'me', name: mine.name, value, best_level: mine.best_level };
+    this.row(this.pinned!, LIST_BOTTOM + 14, value > 0 ? rank : null, r, true);
+  }
+
+  private row(into: Phaser.GameObjects.Container, y: number, rank: number | null, r: RankRow, mine: boolean): void {
+    const g = this.add.graphics();
+    const x = LIST_X + 8;
+    const w = LIST_W - 16;
+    g.fillStyle(mine ? COLORS.tomato : (rank ?? 0) % 2 ? 0x463a80 : 0x3f3476, 1).fillRoundedRect(x, y + 4, w, ROW_H - 8, 16);
+    if (mine) g.lineStyle(3, 0xffffff, 0.9).strokeRoundedRect(x, y + 4, w, ROW_H - 8, 16);
+    const cy = y + ROW_H / 2;
+    if (rank !== null && rank <= 3) g.fillStyle(MEDAL[rank - 1], 1).fillCircle(x + 44, cy, 22);
+    const rankText = text(this, x + 44, cy, rank === null ? '-' : String(rank), rank !== null && rank > 99 ? 22 : 28, rank !== null && rank <= 3 ? '#2a1430' : TXT.main, true);
+    const name = text(this, x + 96, cy, r.name, 28, TXT.main, mine).setOrigin(0, 0.5);
+    const value = this.board === 'challenge' ? `★ ${r.value}` : r.value.toLocaleString('en-US');
+    const val = text(this, x + w - 24, cy, value, 30, this.board === 'challenge' ? TXT.gold : TXT.good, true).setOrigin(1, 0.5);
+    const items: Phaser.GameObjects.GameObject[] = [g, rankText, name, val];
+    if (this.board === 'endless') items.push(this.add.image(x + w - 40 - val.width, cy, 'coin').setDisplaySize(30, 30));
+    into.add(items);
+  }
+
+  private message(title: string, sub: string): void {
+    const cy = (LIST_BOTTOM - LIST_TOP) / 2;
+    this.list!.add(text(this, W / 2, cy - 22, title, 36, TXT.main, true));
+    if (sub) this.list!.add(text(this, W / 2, cy + 26, sub, 24, TXT.soft));
+  }
+
+  private rename(): void {
+    void askShopName(getSave().shopName).then((name) => {
+      updateSave((d) => (d.shopName === name ? d : { ...d, shopName: name, syncPending: true }));
+      if (this.scene.isActive()) this.show(this.board);
+    });
+  }
+
+  /** Drag or mouse wheel scrolls the list; registered once per scene start. */
+  private listenScroll(): void {
+    if (this.listening) return;
+    this.listening = true;
+    const apply = (): void => { if (this.list) this.list.y = LIST_TOP - this.scrollY; };
+    let startY = 0;
+    let startScroll = 0;
+    let down = false;
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      down = p.y > LIST_TOP && p.y < LIST_BOTTOM;
+      startY = p.y;
+      startScroll = this.scrollY;
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!down || this.maxScroll === 0) return;
+      this.scrollY = Phaser.Math.Clamp(startScroll - (p.y - startY), 0, this.maxScroll);
+      apply();
+    });
+    this.input.on('pointerup', () => { down = false; });
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      this.scrollY = Phaser.Math.Clamp(this.scrollY + dy, 0, this.maxScroll);
+      apply();
+    });
+  }
+}
