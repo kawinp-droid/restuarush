@@ -23,8 +23,10 @@ export const PATIENCE_START = 40;
 export const PATIENCE_STEP = 1.2;
 export const PATIENCE_MIN = 12;
 export const SPAWN_START = 9;
-export const SPAWN_STEP = 0.35;
-export const SPAWN_MIN = 2.5;
+export const SPAWN_STEP = 0.25;
+export const SPAWN_MIN = 3.5;
+/** Spawn interval multiplier per extra average item in an order (bigger orders arrive less often). */
+export const SPAWN_PER_EXTRA_ITEM = 0.5;
 export const TARGET_RATIO = 0.55;
 export const SPECIAL_CHANCE_START = 0.15;
 export const SPECIAL_CHANCE_STEP = 0.01;
@@ -50,3 +52,5 @@ export const EPS = 1e-9;
 // ---- Upgrades ----
 export const UPGRADE_COST_GROWTH = 1.6;
 export const ICE_SCOOP_SEC = 0.6;
+/** Each item beyond the first adds this fraction of base patience. */
+export const PATIENCE_PER_EXTRA_ITEM = 0.4;

@@ -27,7 +27,8 @@ test('order size and topping steps', () => {
 
 test('floors on patience and spawn interval', () => {
   expect(getLevelSpec(100).patienceSec).toBe(12);
-  expect(getLevelSpec(100).spawnIntervalSec).toBe(2.5);
+  // floor 3.5s, x1.75 because level-25+ orders average 2.5 items
+  expect(getLevelSpec(100).spawnIntervalSec).toBe(6.13);
 });
 
 test('special chance starts at level 10 and caps at 0.35', () => {

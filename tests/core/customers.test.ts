@@ -55,3 +55,17 @@ test('level 30: 2000 customers include all types; big orders have max+1 items', 
   }
   expect(types.size).toBe(3);
 });
+
+test('patience grows with order size', () => {
+  const spec = getLevelSpec(13);
+  const rng = createRng(21);
+  let seen = 0;
+  for (let i = 0; i < 300; i++) {
+    const c = createCustomer(i, spec, rng, 1);
+    if (c.type !== 'normal') continue;
+    const n = c.order.items.length;
+    expect(c.patienceMax).toBeCloseTo(spec.patienceSec * (1 + 0.4 * (n - 1)));
+    if (n === 3) seen++;
+  }
+  expect(seen).toBeGreaterThan(0);
+});

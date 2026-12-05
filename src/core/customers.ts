@@ -1,4 +1,4 @@
-import { BIG_ORDER_PATIENCE, IMPATIENT_PATIENCE, IMPATIENT_TIP } from './config';
+import { BIG_ORDER_PATIENCE, IMPATIENT_PATIENCE, IMPATIENT_TIP, PATIENCE_PER_EXTRA_ITEM } from './config';
 import type { LevelSpec } from './levels';
 import { createOrder, type Order } from './order';
 import { pick, randInt, type Rng } from './rng';
@@ -43,11 +43,13 @@ export function createCustomer(id: number, spec: LevelSpec, rng: Rng, patienceMu
   let type: CustomerType = 'normal';
   if (spec.specialChance > 0 && rng() < spec.specialChance) type = rng() < 0.5 ? 'impatient' : 'bigOrder';
   const typeMult = type === 'impatient' ? IMPATIENT_PATIENCE : type === 'bigOrder' ? BIG_ORDER_PATIENCE : 1;
-  const patienceMax = spec.patienceSec * typeMult * patienceMult;
+  const items = generateOrderItems(spec, rng, type);
+  const sizeMult = 1 + PATIENCE_PER_EXTRA_ITEM * (items.length - 1);
+  const patienceMax = spec.patienceSec * typeMult * patienceMult * sizeMult;
   return {
     id,
     type,
-    order: createOrder(generateOrderItems(spec, rng, type)),
+    order: createOrder(items),
     patienceMax,
     patienceLeft: patienceMax,
     tipMult: type === 'impatient' ? IMPATIENT_TIP : 1,

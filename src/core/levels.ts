@@ -1,6 +1,6 @@
 import {
   MENU_ORDER, MENU_UNLOCK, PATIENCE_MIN, PATIENCE_START, PATIENCE_STEP, PRICES, ROUND_SECONDS,
-  SPAWN_MIN, SPAWN_START, SPAWN_STEP, SPECIAL_CHANCE_MAX, SPECIAL_CHANCE_START, SPECIAL_CHANCE_STEP,
+  SPAWN_MIN, SPAWN_PER_EXTRA_ITEM, SPAWN_START, SPAWN_STEP, SPECIAL_CHANCE_MAX, SPECIAL_CHANCE_START, SPECIAL_CHANCE_STEP,
   SPECIAL_FROM_LEVEL, TARGET_RATIO,
 } from './config';
 import type { MenuId } from './types';
@@ -61,8 +61,9 @@ export function getLevelSpec(level: number): LevelSpec {
 
 function computeSpec(level: number): LevelSpec {
   const patienceSec = round2(Math.max(PATIENCE_MIN, PATIENCE_START - PATIENCE_STEP * (level - 1)));
-  const spawnIntervalSec = round2(Math.max(SPAWN_MIN, SPAWN_START - SPAWN_STEP * (level - 1)));
   const maxItemsPerOrder = maxItemsFor(level);
+  const avgItems = (1 + maxItemsPerOrder) / 2;
+  const spawnIntervalSec = round2(Math.max(SPAWN_MIN, SPAWN_START - SPAWN_STEP * (level - 1)) * (1 + SPAWN_PER_EXTRA_ITEM * (avgItems - 1)));
   const maxToppings = maxToppingsFor(level);
   const menu = MENU_ORDER.filter((id) => MENU_UNLOCK[id] <= level);
   const specialChance = level < SPECIAL_FROM_LEVEL
