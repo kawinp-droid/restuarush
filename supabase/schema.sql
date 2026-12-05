@@ -27,6 +27,10 @@ create trigger shops_touch before insert or update on public.shops
 create index if not exists shops_challenge_idx on public.shops (stars desc, best_level desc, updated_at);
 create index if not exists shops_endless_idx   on public.shops (endless_total desc, updated_at);
 
+-- newer Supabase projects do not expose new tables to the API until granted; RLS below still limits rows
+grant select on public.shops to anon, authenticated;
+grant insert, update on public.shops to authenticated;
+
 alter table public.shops enable row level security;
 
 drop policy if exists "shops are public" on public.shops;
