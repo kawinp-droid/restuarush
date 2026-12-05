@@ -1,8 +1,12 @@
 import Phaser from 'phaser';
-import { plateAdd, plateToItem, createPlate } from '../core/assembly';
+import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddTopping } from '../core/assembly';
+import { MENU_UNLOCK } from '../core/config';
 import { createRound, serve, tick, type RoundEvent, type RoundState } from '../core/round';
-import { fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash } from '../core/stations';
-import type { OrderItem, Topping } from '../core/types';
+import {
+  fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash, iceHoldEnd, iceHoldStart, iceTake,
+  ovenInsert, ovenTake, ovenTrash, sodaStart, sodaTake,
+} from '../core/stations';
+import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
 import { kitchenStats } from '../core/upgrades';
 import { getSave } from '../saveStore';
 import { sfx, unlockAudio } from '../audio';
@@ -11,7 +15,10 @@ import { CustomerView } from '../view/CustomerView';
 import { shake, type DropTarget } from '../view/drag';
 import { FryerView } from '../view/FryerView';
 import { GrillView } from '../view/GrillView';
-import { COUNTER_Y, customerXs, H, HUD_H, KITCHEN_Y, TRASH, W } from '../view/layout';
+import { IceCreamView } from '../view/IceCreamView';
+import { OvenView } from '../view/OvenView';
+import { SodaView } from '../view/SodaView';
+import { COUNTER_Y, customerXs, H, HUD_H, KITCHEN_Y, OVEN, TRASH, W } from '../view/layout';
 import { button, COLORS, text, tile } from '../view/ui';
 
 export interface GameData { level: number }
@@ -24,6 +31,9 @@ export class GameScene extends Phaser.Scene {
   private grillV!: GrillView;
   private fryerV!: FryerView;
   private asmV!: AssemblyView;
+  private sodaV!: SodaView;
+  private iceV!: IceCreamView;
+  private ovenV!: OvenView;
   private trash!: Phaser.GameObjects.Container;
   private timeText!: Phaser.GameObjects.Text;
   private coinText!: Phaser.GameObjects.Text;
@@ -92,8 +102,84 @@ export class GameScene extends Phaser.Scene {
       },
     });
     this.trash = tile(this, TRASH.x, TRASH.y, 'trash', () => undefined, 104, 0.7, 0xdfe7ea).setDepth(30);
+
+    const has = (m: MenuId) => this.s.spec.menu.includes(m);
+    this.sodaV = new SodaView(this, this.s.soda, stats, {
+      targets,
+      onTap: () => { if (has('soda') && sodaStart(this.s.soda)) sfx('tap'); },
+      onCupDrop: (t) => this.dropServe(t, { kind: 'soda' }, () => sodaTake(this.s.soda)),
+    });
+    this.iceV = new IceCreamView(this, this.s.icecream, {
+      targets,
+      onHoldStart: () => { if (has('icecream') && iceHoldStart(this.s.icecream)) sfx('tap'); },
+      onHoldEnd: () => {
+        if (!this.s.icecream.holding) return;
+        iceHoldEnd(this.s.icecream);
+        sfx('ready');
+      },
+      onConeDrop: (t) => {
+        const cone = this.s.icecream.cone;
+        if (cone === 0) return false;
+        return this.dropServe(t, { kind: 'icecream', scoops: cone }, () => iceTake(this.s.icecream));
+      },
+    });
+    this.ovenV = new OvenView(this, () => this.s.pizzaPrep, this.s.oven, stats, {
+      targets,
+      onTapDough: () => {
+        if (!has('pizza')) return;
+        if (prepAddBase(this.s.pizzaPrep)) sfx('tap');
+        else { sfx('reject'); shake(this, this.ovenV.tiles.dough); }
+      },
+      onTapTopping: (tp: PizzaTopping) => {
+        if (!has('pizza')) return;
+        if (prepAddTopping(this.s.pizzaPrep, tp)) sfx('tap');
+        else { sfx('reject'); shake(this, this.ovenV.tiles[tp]); }
+      },
+      onPrepDrop: (t) => {
+        if (t.id === 'trash') { this.s.pizzaPrep = createPizzaPrep(); sfx('trash'); return true; }
+        if (t.id === 'oven' && ovenInsert(this.s.oven, this.s.pizzaPrep)) { sfx('sizzle'); return true; }
+        if (t.id.startsWith('c')) this.rejectAt(t);
+        else sfx('reject');
+        return false;
+      },
+      onPizzaDrop: (t) => {
+        if (t.id === 'trash') {
+          if (!ovenTrash(this.s.oven)) return false;
+          sfx('trash');
+          return true;
+        }
+        if (this.s.oven.phase !== 'done') { this.rejectAt(t); return false; }
+        return this.dropServe(t, { kind: 'pizza', topping: this.s.oven.topping }, () => ovenTake(this.s.oven));
+      },
+    });
+
     this.lockStations();
     this.syncAll();
+    this.maybeIntro();
+  }
+
+  /** Before the first try of a level that introduces a menu item, explain it. */
+  private maybeIntro(): void {
+    if ((getSave().stars[this.level] ?? 0) > 0) return;
+    const intro = INTROS.find((i) => i.level === this.level);
+    if (!intro) return;
+    this.paused = true;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
+    bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
+    const card = this.add.graphics();
+    card.fillStyle(COLORS.ink, 1).fillRoundedRect(60, 386, 600, 520, 32);
+    card.fillStyle(0xffffff, 1).fillRoundedRect(60, 380, 600, 520, 32);
+    card.lineStyle(5, COLORS.ink, 1).strokeRoundedRect(60, 380, 600, 520, 32);
+    const title = text(this, W / 2, 450, intro.title, 50, '#e94f37', true);
+    const img = this.add.image(W / 2, 570, intro.icon);
+    img.setScale(150 / Math.max(img.width, img.height));
+    const body = text(this, W / 2, 710, intro.body, 30, '#3b2414').setAlign('center').setWordWrapWidth(520);
+    const go = button(this, W / 2, 830, 'เริ่มเลย!', () => {
+      layer.destroy();
+      this.paused = false;
+    }, { w: 300, h: 90, fill: COLORS.lettuce });
+    const layer = this.add.container(0, 0, [bg, card, title, img, body, go]).setDepth(200);
   }
 
   private drawBackground(): void {
@@ -136,16 +222,27 @@ export class GameScene extends Phaser.Scene {
 
   /** Stations whose menu item is not unlocked yet are dimmed and do nothing. */
   private lockStations(): void {
-    if (!this.s.spec.menu.includes('fries')) this.lockedOverlay(370, 640, 'ทอด', 4);
+    const has = (m: MenuId) => this.s.spec.menu.includes(m);
+    if (!has('fries')) this.lockedOverlay(370, 652, 140, 224, MENU_UNLOCK.fries);
+    if (!has('soda')) this.lockedOverlay(515, 652, 136, 224, MENU_UNLOCK.soda);
+    if (!has('icecream')) this.lockedOverlay(648, 652, 126, 224, MENU_UNLOCK.icecream);
+    if (!has('pizza')) {
+      this.lockedOverlay(540, 892, 344, 168, MENU_UNLOCK.pizza);
+      this.lockedOverlay(540, 1195, 352, 124, MENU_UNLOCK.pizza, false);
+    }
   }
 
-  protected lockedOverlay(x: number, y: number, _label: string, level: number): void {
+  private lockedOverlay(x: number, y: number, w: number, h: number, level: number, label = true): void {
     const g = this.add.graphics().setDepth(60);
-    g.fillStyle(0x3b2414, 0.55).fillRoundedRect(x - 70, y - 90, 140, 200, 18);
-    this.add.image(x, y - 20, 'lock').setDisplaySize(56, 56).setDepth(61);
-    text(this, x, y + 40, `ปลดล็อก\nด่าน ${level}`, 24, '#ffffff', true).setDepth(61).setAlign('center');
-    const z = this.add.zone(x, y, 140, 200).setInteractive().setDepth(62);
-    z.on('pointerup', () => undefined);
+    g.fillStyle(0x3b2414, 0.6).fillRoundedRect(x - w / 2, y - h / 2, w, h, 18);
+    if (label) {
+      this.add.image(x, y - 26, 'lock').setDisplaySize(52, 52).setDepth(61);
+      text(this, x, y + 34, `ปลดล็อก\nด่าน ${level}`, 24, '#ffffff', true).setDepth(61).setAlign('center');
+    } else {
+      this.add.image(x, y, 'lock').setDisplaySize(44, 44).setDepth(61);
+    }
+    // Swallows taps so locked stations do nothing.
+    this.add.zone(x, y, w, h).setInteractive().setDepth(62);
   }
 
   private dropTargets(): DropTarget[] {
@@ -154,13 +251,13 @@ export class GameScene extends Phaser.Scene {
       bounds: () => (c && this.s.slots[i] ? c.bounds() : null),
     }));
     t.push({ id: 'trash', bounds: () => this.trash.getBounds() });
+    t.push({ id: 'oven', bounds: () => new Phaser.Geom.Rectangle(OVEN.x - 80, OVEN.y - 60, 160, 120) });
     return t;
   }
 
   private rejectAt(t: DropTarget): void {
     sfx('reject');
-    const i = Number(t.id.slice(1));
-    this.customers[i]?.reject();
+    if (t.id.startsWith('c')) this.customers[Number(t.id.slice(1))]?.reject();
   }
 
   /** Serve `item` to the customer target; run `consume` if it was taken. */
@@ -170,6 +267,7 @@ export class GameScene extends Phaser.Scene {
       sfx('trash');
       return true;
     }
+    if (!t.id.startsWith('c')) return false;
     const slot = Number(t.id.slice(1));
     const r = serve(this.s, slot, item);
     if (r.result === 'rejected') {
@@ -286,5 +384,21 @@ export class GameScene extends Phaser.Scene {
     this.grillV.sync();
     this.fryerV.sync();
     this.asmV.sync();
+    this.sodaV.sync();
+    this.iceV.sync();
+    this.ovenV.sync();
   }
 }
+
+const INTROS: { level: number; title: string; icon: string; body: string }[] = [
+  { level: 1, title: 'วิธีเล่น', icon: 'patty_cooked',
+    body: 'แตะกล่องเนื้อเพื่อวางบนเตา พอสุกแล้วแตะพลิก สุกอีกด้านก็แตะย้ายลงจาน ใส่ขนมปังกับผักให้ตรงออเดอร์ แล้วลากจานไปให้ลูกค้า' },
+  { level: MENU_UNLOCK.fries, title: 'เมนูใหม่: เฟรนช์ฟราย!', icon: 'fries',
+    body: 'แตะหม้อทอด รอจนสุก แล้วลากเฟรนช์ฟรายไปเสิร์ฟ ทอดหนึ่งครั้งได้หลายที่' },
+  { level: MENU_UNLOCK.soda, title: 'เมนูใหม่: น้ำอัดลม!', icon: 'soda_cup',
+    body: 'แตะตู้น้ำ รอจนเต็มแก้ว แล้วลากไปเสิร์ฟ ด่านนี้ลูกค้าเริ่มสั่งทีละหลายอย่างแล้วนะ' },
+  { level: MENU_UNLOCK.pizza, title: 'เมนูใหม่: พิซซ่า!', icon: 'pizza_base',
+    body: 'แตะแป้ง ใส่หน้าถ้าลูกค้าสั่ง ลากเข้าเตาอบ พออบเสร็จก็ลากไปเสิร์ฟ อย่าปล่อยไว้นานจนไหม้' },
+  { level: MENU_UNLOCK.icecream, title: 'เมนูใหม่: ไอศกรีม!', icon: 'cone_3',
+    body: 'กดค้างที่เครื่องไอศกรีม ยิ่งกดนานยิ่งได้หลายลูก (สูงสุด 3) ปล่อยมือแล้วลากไปเสิร์ฟ' },
+];

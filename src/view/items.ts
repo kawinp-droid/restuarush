@@ -39,8 +39,11 @@ export function pizzaImage(scene: Phaser.Scene, size: number, topping: PizzaTopp
 export function itemIcon(scene: Phaser.Scene, item: OrderItem, size: number): Phaser.GameObjects.Container {
   switch (item.kind) {
     case 'burger': {
-      const st = burgerStack(scene, size, { bun: true, patty: true, toppings: item.toppings });
-      st.y = size * 0.42;
+      // Stack height in units of width/100: bun bottom 18 + patty 24 + 16 per topping + bun top 40.
+      const units = 82 + 16 * item.toppings.length;
+      const w = Math.min(size, (size * 100) / units);
+      const st = burgerStack(scene, w, { bun: true, patty: true, toppings: item.toppings });
+      st.y = (w * units) / 200;
       return scene.add.container(0, 0, [st]);
     }
     case 'fries':
