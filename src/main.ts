@@ -2,6 +2,7 @@ import '@fontsource/kanit/400.css';
 import '@fontsource/kanit/700.css';
 import Phaser from 'phaser';
 import { suspendAudio, unlockAudio } from './audio';
+import { goFullscreen } from './install/fullscreen';
 import { showIosInstallHint } from './install/iosHint';
 import { fitGameBox, showViewportDebug } from './install/viewport';
 import { BootScene } from './scenes/BootScene';
@@ -64,6 +65,9 @@ portrait.addEventListener('change', () => {
 });
 
 // iOS needs a fresh user gesture to restart audio after the app was backgrounded.
-document.addEventListener('pointerup', () => unlockAudio());
+document.addEventListener('pointerup', () => {
+  unlockAudio();
+  goFullscreen();
+});
 
 showIosInstallHint(import.meta.env.DEV && new URLSearchParams(location.search).has('ioshint'));

@@ -18,8 +18,8 @@ export default defineConfig({
         lang: 'th',
         start_url: BASE,
         scope: BASE,
-        // Android hides the status and navigation bars; iOS treats this as standalone
-        display: 'fullscreen',
+        // 'fullscreen' here left the installed Android app black; the game asks for full screen on tap instead
+        display: 'standalone',
         orientation: 'landscape',
         background_color: '#120e24',
         theme_color: '#1a1430',

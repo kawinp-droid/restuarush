@@ -64,8 +64,8 @@
         setTimeout(function () {
           var c = document.querySelector('#game canvas');
           var b = c && c.getBoundingClientRect();
-          if (!window.__restuarushReady || !b || b.width < 50 || b.height < 50) report('เกมไม่ขึ้นภายใน 6 วินาที');
-        }, 6000);
+          if (!window.__restuarushReady || !b || b.width < 50 || b.height < 50) report('เกมไม่ขึ้นภายใน 15 วินาที');
+        }, 15000);
       })();
     </script>
     <script type="module" src="/src/main.ts"></script>
