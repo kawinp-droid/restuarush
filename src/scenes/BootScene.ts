@@ -8,12 +8,20 @@ import { sfx, unlockAudio } from '../audio';
 import { syncShop } from '../net/ranking';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
 
+/** Startup progress for the self-diagnosis box in index.html. */
+function stage(name: string): void {
+  const w = window as unknown as { __restuarushStage?: string; __restuarushReady?: boolean };
+  w.__restuarushStage = name;
+  if (name === 'ready') w.__restuarushReady = true;
+}
+
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
   }
 
   preload(): void {
+    stage('loading');
     centerView(this);
     const bar = this.add.graphics();
     this.load.on('progress', (p: number) => {
@@ -36,6 +44,7 @@ export class BootScene extends Phaser.Scene {
     } catch {
       // fall back to system font
     }
+    stage('ready');
     this.children.removeAll(true);
     nightBg(this, 360);
     text(this, 640, 250, 'Restuarush', 96, TXT.pink, true).setStroke(INK, 14);

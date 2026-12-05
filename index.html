@@ -22,6 +22,52 @@
   <body>
     <div id="game"></div>
     <div id="rotate"><div class="phone"></div><div>หมุนโทรศัพท์เป็นแนวนอน<br><span style="font-weight:400;font-size:17px;color:#c9bdf0">เกมนี้เล่นแนวนอนนะ</span></div></div>
+    <script>
+      // Self-diagnosis: if the game errors or is not on screen after a few seconds, show what the
+      // phone reports so a screenshot explains the problem. Plain script so it runs even if the game
+      // code fails to load.
+      (function () {
+        var errors = [];
+        var shown = null;
+        function rect(el) {
+          if (!el) return '-';
+          var b = el.getBoundingClientRect();
+          return Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height);
+        }
+        function report(reason) {
+          var vv = window.visualViewport;
+          var modes = ['fullscreen', 'standalone', 'minimal-ui', 'browser'].filter(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; });
+          var text = [
+            'Restuarush: ' + reason + '  (stage: ' + (window.__restuarushStage || 'not started') + ')',
+            'mode: ' + (modes[0] || '?') + '  ua: ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90),
+            'screen ' + screen.width + 'x' + screen.height + '  inner ' + innerWidth + 'x' + innerHeight + '  dpr ' + devicePixelRatio,
+            'visual ' + (vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) : '-') + '  html ' + document.documentElement.clientWidth + 'x' + document.documentElement.clientHeight,
+            'box ' + rect(document.getElementById('game')) + '  canvas ' + rect(document.querySelector('#game canvas')),
+          ].concat(errors.slice(-4)).join('\n');
+          if (!shown) {
+            shown = document.createElement('pre');
+            shown.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:60;margin:0;padding:8px 10px;white-space:pre-wrap;word-break:break-all;'
+              + 'background:rgba(0,0,0,0.88);color:#7fffa0;font:12px/1.35 monospace;border:2px solid #ff7eb6;border-radius:8px';
+            shown.addEventListener('click', function () { shown.remove(); });
+            document.body.appendChild(shown);
+          }
+          shown.textContent = text + '\n(แตะเพื่อปิด)';
+        }
+        window.addEventListener('error', function (e) {
+          errors.push('error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'unknown') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+          report('เกิด error');
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          errors.push('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason));
+          report('เกิด error');
+        });
+        setTimeout(function () {
+          var c = document.querySelector('#game canvas');
+          var b = c && c.getBoundingClientRect();
+          if (!window.__restuarushReady || !b || b.width < 50 || b.height < 50) report('เกมไม่ขึ้นภายใน 6 วินาที');
+        }, 6000);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
