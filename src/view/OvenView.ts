@@ -5,49 +5,66 @@ import type { KitchenStats, PizzaTopping } from '../core/types';
 import { makeDraggable, type DropTarget } from './drag';
 import { pizzaImage } from './items';
 import { fit } from './art';
-import { DOUGH_X, MUSHROOM_X, OVEN, PEPPERONI_X, PIZZA_PREP, ROW_D_Y } from './layout';
+import { DOUGH_X, MUSHROOM_X, ovenAt, ovenSize, PEPPERONI_X, PIZZA_PREP, ROW_D_Y } from './layout';
 import { bar, COLORS, tile } from './ui';
 
 export interface OvenHandlers {
   onTapDough: () => void;
   onTapTopping: (t: PizzaTopping) => void;
-  /** Prep dropped somewhere (oven or trash). */
+  /** Prep dropped somewhere (an oven or trash). */
   onPrepDrop: (t: DropTarget) => boolean;
-  /** Pizza from the oven dropped on a customer or trash. */
-  onPizzaDrop: (t: DropTarget) => boolean;
+  /** Pizza from oven `i` dropped on a customer or trash. */
+  onPizzaDrop: (i: number, t: DropTarget) => boolean;
   targets: () => DropTarget[];
 }
 
+/** Pizza board, topping tiles and one or two ovens. */
 export class OvenView {
   readonly prepC: Phaser.GameObjects.Container;
   private prepKey = '';
   private prepImg: Phaser.GameObjects.Container | null = null;
-  private outC: Phaser.GameObjects.Container;
-  private outKey = '';
+  private outs: Phaser.GameObjects.Container[] = [];
+  private outKeys: string[] = [];
   private g: Phaser.GameObjects.Graphics;
+  private spots = ovenAt(1);
+  private size = ovenSize(1);
   readonly tiles: Record<string, Phaser.GameObjects.Container> = {};
 
-  constructor(private scene: Phaser.Scene, private getPrep: () => PizzaPrep, private oven: Oven, private stats: KitchenStats, h: OvenHandlers) {
+  constructor(private scene: Phaser.Scene, private getPrep: () => PizzaPrep, private ovens: Oven[], private stats: KitchenStats, h: OvenHandlers) {
+    const { x, y, r } = PIZZA_PREP;
     const board = scene.add.graphics().setDepth(29);
-    board.fillStyle(COLORS.ink, 1).fillCircle(PIZZA_PREP.x, PIZZA_PREP.y + 4, 75);
-    board.fillStyle(0x8a5a3a, 1).fillCircle(PIZZA_PREP.x, PIZZA_PREP.y + 4, 72);
-    board.fillStyle(COLORS.wood, 1).fillCircle(PIZZA_PREP.x, PIZZA_PREP.y, 72);
-    board.lineStyle(3, 0xe0b080, 1).strokeCircle(PIZZA_PREP.x, PIZZA_PREP.y, 60);
-    this.prepC = scene.add.container(PIZZA_PREP.x, PIZZA_PREP.y).setSize(130, 130).setDepth(40);
+    board.fillStyle(COLORS.ink, 1).fillCircle(x, y + 4, r + 3);
+    board.fillStyle(0x8a5a3a, 1).fillCircle(x, y + 4, r);
+    board.fillStyle(COLORS.wood, 1).fillCircle(x, y, r);
+    board.lineStyle(3, 0xe0b080, 1).strokeCircle(x, y, r - 12);
+    this.prepC = scene.add.container(x, y).setSize(r * 2 - 10, r * 2 - 10).setDepth(40);
     this.prepC.setInteractive({ useHandCursor: true });
     makeDraggable(scene, this.prepC, { canDrag: () => getPrep().hasBase, targets: h.targets, onDrop: h.onPrepDrop });
 
-    fit(scene.add.image(OVEN.x, OVEN.y, 'oven'), 160, 140).setDepth(30);
+    this.spots = ovenAt(ovens.length);
+    this.size = ovenSize(ovens.length);
     this.g = scene.add.graphics().setDepth(32);
-    this.outC = scene.add.container(OVEN.x, OVEN.y + 6).setSize(100, 100).setDepth(41);
-    this.outC.setInteractive({ useHandCursor: true });
-    makeDraggable(scene, this.outC, {
-      canDrag: () => oven.phase === 'done' || oven.phase === 'burnt', targets: h.targets, onDrop: h.onPizzaDrop,
+    ovens.forEach((oven, i) => {
+      const p = this.spots[i];
+      fit(scene.add.image(p.x, p.y, 'oven'), this.size.w, this.size.h).setDepth(30);
+      const out = scene.add.container(p.x, p.y + 6).setSize(this.size.pizza + 16, this.size.pizza + 16).setDepth(41);
+      out.setInteractive({ useHandCursor: true });
+      makeDraggable(scene, out, {
+        canDrag: () => oven.phase === 'done' || oven.phase === 'burnt', targets: h.targets, onDrop: (t) => h.onPizzaDrop(i, t),
+      });
+      this.outs.push(out);
+      this.outKeys.push('');
     });
 
     this.tiles.dough = tile(scene, DOUGH_X, ROW_D_Y, 'dough', h.onTapDough).setDepth(30);
     this.tiles.pepperoni = tile(scene, PEPPERONI_X, ROW_D_Y, 'pepperoni', () => h.onTapTopping('pepperoni')).setDepth(30);
     this.tiles.mushroom = tile(scene, MUSHROOM_X, ROW_D_Y, 'mushroom', () => h.onTapTopping('mushroom')).setDepth(30);
+  }
+
+  /** Drop zone of oven `i` in world coordinates. */
+  ovenBounds(i: number): Phaser.Geom.Rectangle {
+    const p = this.spots[i];
+    return new Phaser.Geom.Rectangle(p.x - this.size.w / 2, p.y - this.size.h / 2, this.size.w, this.size.h);
   }
 
   sync(): void {
@@ -56,27 +73,32 @@ export class OvenView {
     if (key !== this.prepKey) {
       this.prepKey = key;
       this.prepImg?.destroy();
-      this.prepImg = p.hasBase ? pizzaImage(this.scene, 120, p.topping) : null;
+      this.prepImg = p.hasBase ? pizzaImage(this.scene, PIZZA_PREP.r * 1.7, p.topping) : null;
       if (this.prepImg) this.prepC.add(this.prepImg);
     }
-    const o = this.oven;
-    const outKey = `${o.phase}|${o.topping}`;
-    if (outKey !== this.outKey) {
-      this.outKey = outKey;
-      this.outC.removeAll(true);
-      if (o.phase === 'baking' || o.phase === 'done') {
-        const img = pizzaImage(this.scene, 84, o.topping);
-        if (o.phase === 'baking') img.setAlpha(0.6);
-        this.outC.add(img);
-      } else if (o.phase === 'burnt') {
-        this.outC.add(fit(this.scene.add.image(0, 0, 'pizza_burnt'), 84, 84));
-      }
-    }
     this.g.clear();
-    if (o.phase === 'baking') bar(this.g, OVEN.x, OVEN.y + 74, 110, 10, o.t / this.stats.ovenBakeSec, COLORS.mustard);
-    if (o.phase === 'done') {
-      const left = this.stats.ovenBurnSec - o.t;
-      bar(this.g, OVEN.x, OVEN.y + 74, 110, 10, left / this.stats.ovenBurnSec, left < 1.5 ? COLORS.tomato : COLORS.lettuce);
-    }
+    const barW = this.size.w - 24;
+    const barDy = this.size.h / 2 + 8;
+    this.ovens.forEach((o, i) => {
+      const outKey = `${o.phase}|${o.topping}`;
+      const out = this.outs[i];
+      if (outKey !== this.outKeys[i]) {
+        this.outKeys[i] = outKey;
+        out.removeAll(true);
+        if (o.phase === 'baking' || o.phase === 'done') {
+          const img = pizzaImage(this.scene, this.size.pizza, o.topping);
+          if (o.phase === 'baking') img.setAlpha(0.6);
+          out.add(img);
+        } else if (o.phase === 'burnt') {
+          out.add(fit(this.scene.add.image(0, 0, 'pizza_burnt'), this.size.pizza, this.size.pizza));
+        }
+      }
+      const { x, y } = this.spots[i];
+      if (o.phase === 'baking') bar(this.g, x, y + barDy, barW, 10, o.t / this.stats.ovenBakeSec, COLORS.mustard);
+      if (o.phase === 'done') {
+        const left = this.stats.ovenBurnSec - o.t;
+        bar(this.g, x, y + barDy, barW, 10, left / this.stats.ovenBurnSec, left < 1.5 ? COLORS.tomato : COLORS.lettuce);
+      }
+    });
   }
 }

@@ -30,21 +30,32 @@ export interface RoundState {
   ended: boolean;
   grill: Grill;
   fryer: Fryer;
-  plate: Plate;
-  soda: Soda;
+  plates: Plate[];
+  /** Plate that ingredient taps and grill patties go to. */
+  activePlate: number;
+  sodas: Soda[];
   pizzaPrep: PizzaPrep;
-  oven: Oven;
-  icecream: IceCream;
+  ovens: Oven[];
+  ices: IceCream[];
+  /** Length of this round in seconds. */
+  roundSec: number;
+  /** Challenge rounds earn stars; open-shop rounds do not. */
+  scored: boolean;
 }
+
+export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean }
+
+const many = <T>(n: number, make: () => T): T[] => Array.from({ length: Math.max(1, n) }, make);
 
 export const FIRST_SPAWN_SEC = 1;
 
-export function createRound(level: number, stats: KitchenStats, seed: number): RoundState {
+export function createRound(level: number, stats: KitchenStats, seed: number, opts: RoundOptions = {}): RoundState {
+  const seconds = opts.seconds ?? ROUND_SECONDS;
   return {
-    spec: getLevelSpec(level),
+    spec: opts.spec ?? getLevelSpec(level),
     stats,
     rng: createRng(seed),
-    timeLeft: ROUND_SECONDS,
+    timeLeft: seconds,
     nextSpawnIn: FIRST_SPAWN_SEC,
     nextCustomerId: 1,
     slots: Array.from({ length: stats.customerSlots }, () => null),
@@ -53,12 +64,27 @@ export function createRound(level: number, stats: KitchenStats, seed: number): R
     ended: false,
     grill: createGrill(stats.grillSlots),
     fryer: createFryer(),
-    plate: createPlate(),
-    soda: createSoda(),
+    plates: many(stats.plates, createPlate),
+    activePlate: 0,
+    sodas: many(stats.sodaCups, createSoda),
     pizzaPrep: createPizzaPrep(),
-    oven: createOven(),
-    icecream: createIceCream(),
+    ovens: many(stats.ovens, createOven),
+    ices: many(stats.iceMachines, createIceCream),
+    roundSec: seconds,
+    scored: opts.scored ?? true,
   };
+}
+
+/** Plate a grilled patty should go to: the selected one, else another without a patty, else -1. */
+export function plateForPatty(s: RoundState): number {
+  if (!s.plates[s.activePlate].patty) return s.activePlate;
+  return s.plates.findIndex((p) => !p.patty);
+}
+
+export function selectPlate(s: RoundState, i: number): boolean {
+  if (!Number.isInteger(i) || i < 0 || i >= s.plates.length) return false;
+  s.activePlate = i;
+  return true;
 }
 
 function trySpawn(s: RoundState, events: RoundEvent[]): void {
@@ -78,9 +104,9 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   s.timeLeft = Math.max(0, s.timeLeft - dt);
   grillTick(s.grill, dt, s.stats);
   fryerTick(s.fryer, dt, s.stats);
-  sodaTick(s.soda, dt, s.stats);
-  ovenTick(s.oven, dt, s.stats);
-  iceTick(s.icecream, dt);
+  for (const x of s.sodas) sodaTick(x, dt, s.stats);
+  for (const o of s.ovens) ovenTick(o, dt, s.stats);
+  for (const m of s.ices) iceTick(m, dt);
   s.slots.forEach((c, slot) => {
     if (!c) return;
     c.patienceLeft = Math.max(0, c.patienceLeft - dt);
@@ -94,7 +120,7 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   trySpawn(s, events);
   if (s.timeLeft <= EPS) {
     s.ended = true;
-    events.push({ type: 'end', coins: s.coins, stars: starsFor(s.coins, s.spec.targetCoins) });
+    events.push({ type: 'end', coins: s.coins, stars: s.scored ? starsFor(s.coins, s.spec.targetCoins) : 0 });
   }
   return events;
 }

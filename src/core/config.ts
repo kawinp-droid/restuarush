@@ -47,6 +47,8 @@ export const SODA_FILL_SEC = 3;
 export const OVEN_BAKE_SEC = 6;
 export const OVEN_BURN_SEC = 6;
 export const CUSTOMER_SLOTS = 3;
+export const OPEN_SEC = 30;
+export const OPEN_SEC_STEP = 10;
 export const EPS = 1e-9;
 
 // ---- Upgrades ----

@@ -21,7 +21,7 @@ test('upgrade effects', () => {
 });
 
 test('levels above max are clamped', () => {
-  expect(kitchenStats({ grillSlots: 9 }).grillSlots).toBe(4);
+  expect(kitchenStats({ grillSlots: 9 }).grillSlots).toBe(6);
 });
 
 test('cost grows x1.6 rounded to 5, null when maxed', () => {
@@ -39,4 +39,38 @@ test('station upgrades hidden until the menu unlocks', () => {
 
 test('every upgrade has a Thai name', () => {
   for (const u of UPGRADES) expect(u.nameTh.length).toBeGreaterThan(0);
+});
+
+test('grill grows to 6 slots over 4 levels', () => {
+  expect(kitchenStats({ grillSlots: 4 }).grillSlots).toBe(6);
+  expect(def('grillSlots').maxLevel).toBe(4);
+  expect(upgradeCost(def('grillSlots'), 2)).toBe(Math.round((150 * 1.6 ** 2) / 5) * 5);
+});
+
+test('second stations double the station count', () => {
+  const s = kitchenStats({ plate2: 1, soda2: 1, oven2: 1, ice2: 1 });
+  expect([s.plates, s.sodaCups, s.ovens, s.iceMachines]).toEqual([2, 2, 2, 2]);
+  const b = kitchenStats({});
+  expect([b.plates, b.sodaCups, b.ovens, b.iceMachines]).toEqual([1, 1, 1, 1]);
+});
+
+test('open hours add 10 s per level up to 60 s', () => {
+  expect(kitchenStats({}).openSec).toBe(30);
+  expect(kitchenStats({ openHours: 3 }).openSec).toBe(60);
+  expect(def('openHours').maxLevel).toBe(3);
+});
+
+test('second stations show once their menu unlocks', () => {
+  expect(isUpgradeVisible(def('oven2'), 10)).toBe(false);
+  expect(isUpgradeVisible(def('oven2'), 11)).toBe(true);
+  expect(isUpgradeVisible(def('ice2'), 15)).toBe(false);
+  expect(isUpgradeVisible(def('ice2'), 16)).toBe(true);
+  expect(isUpgradeVisible(def('soda2'), 7)).toBe(true);
+  expect(isUpgradeVisible(def('plate2'), 1)).toBe(true);
+  expect(isUpgradeVisible(def('openHours'), 1)).toBe(true);
+});
+
+test('new upgrade base costs', () => {
+  const cost = (id: string) => upgradeCost(def(id), 0);
+  expect([cost('plate2'), cost('soda2'), cost('oven2'), cost('ice2'), cost('openHours')]).toEqual([250, 200, 300, 300, 150]);
 });

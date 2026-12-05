@@ -45,28 +45,28 @@ function act(s: RoundState): number {
   if (i >= 0) { grillFlip(s.grill, i); return ACTION_SEC; }
   i = g.findIndex((x) => x.phase === 'burnt');
   if (i >= 0) { grillTrash(s.grill, i); return ACTION_SEC; }
-  if (s.oven.phase === 'burnt') { ovenTrash(s.oven); return ACTION_SEC; }
-  if (s.oven.phase === 'done') {
-    const item = { kind: 'pizza' as const, topping: s.oven.topping };
-    if (tryServeAny(s, item, () => ovenTake(s.oven))) return ACTION_SEC;
-    ovenTrash(s.oven); return ACTION_SEC;
+  if (s.ovens[0].phase === 'burnt') { ovenTrash(s.ovens[0]); return ACTION_SEC; }
+  if (s.ovens[0].phase === 'done') {
+    const item = { kind: 'pizza' as const, topping: s.ovens[0].topping };
+    if (tryServeAny(s, item, () => ovenTake(s.ovens[0]))) return ACTION_SEC;
+    ovenTrash(s.ovens[0]); return ACTION_SEC;
   }
   // 2. serve whatever is ready
-  const burger = plateToItem(s.plate);
-  if (burger && tryServeAny(s, burger, () => { s.plate = createPlate(); })) return ACTION_SEC;
+  const burger = plateToItem(s.plates[0]);
+  if (burger && tryServeAny(s, burger, () => { s.plates[0] = createPlate(); })) return ACTION_SEC;
   if (s.fryer.phase === 'ready' && tryServeAny(s, { kind: 'fries' }, () => fryerTakePortion(s.fryer))) return ACTION_SEC;
-  if (s.soda.phase === 'full' && tryServeAny(s, { kind: 'soda' }, () => sodaTake(s.soda))) return ACTION_SEC;
-  if (s.icecream.cone > 0) {
-    const item = { kind: 'icecream' as const, scoops: s.icecream.cone as 1 | 2 | 3 };
-    if (tryServeAny(s, item, () => iceTake(s.icecream))) return ACTION_SEC;
-    iceTake(s.icecream); return ACTION_SEC;
+  if (s.sodas[0].phase === 'full' && tryServeAny(s, { kind: 'soda' }, () => sodaTake(s.sodas[0]))) return ACTION_SEC;
+  if (s.ices[0].cone > 0) {
+    const item = { kind: 'icecream' as const, scoops: s.ices[0].cone as 1 | 2 | 3 };
+    if (tryServeAny(s, item, () => iceTake(s.ices[0]))) return ACTION_SEC;
+    iceTake(s.ices[0]); return ACTION_SEC;
   }
   // 3. prepare
   const burgers = need.filter((x) => x.item.kind === 'burger');
   const target = burgers[0]?.item;
   if (target && target.kind === 'burger') {
-    const p = s.plate;
-    if (p.toppings.some((t) => !target.toppings.includes(t))) { s.plate = createPlate(); return ACTION_SEC; }
+    const p = s.plates[0];
+    if (p.toppings.some((t) => !target.toppings.includes(t))) { s.plates[0] = createPlate(); return ACTION_SEC; }
     i = g.findIndex((x) => x.phase === 'done');
     if (i >= 0 && !p.patty) { grillTake(s.grill, i); plateAdd(p, 'patty'); return ACTION_SEC; }
     const cooking = g.filter((x) => x.phase !== 'empty').length + (p.patty ? 1 : 0);
@@ -77,16 +77,16 @@ function act(s: RoundState): number {
   }
   const wants = (k: OrderItem['kind']) => need.filter((x) => x.item.kind === k);
   if (wants('fries').length && s.fryer.phase === 'empty' && fryerStart(s.fryer, s.stats)) return ACTION_SEC;
-  if (wants('soda').length && sodaStart(s.soda)) return ACTION_SEC;
+  if (wants('soda').length && sodaStart(s.sodas[0])) return ACTION_SEC;
   const pz = wants('pizza')[0]?.item;
-  if (pz && pz.kind === 'pizza' && s.oven.phase === 'empty') {
+  if (pz && pz.kind === 'pizza' && s.ovens[0].phase === 'empty') {
     if (!s.pizzaPrep.hasBase) { prepAddBase(s.pizzaPrep); return ACTION_SEC; }
     if (pz.topping && !s.pizzaPrep.topping) { prepAddTopping(s.pizzaPrep, pz.topping); return ACTION_SEC; }
-    ovenInsert(s.oven, s.pizzaPrep); s.pizzaPrep = createPizzaPrep(); return ACTION_SEC;
+    ovenInsert(s.ovens[0], s.pizzaPrep); s.pizzaPrep = createPizzaPrep(); return ACTION_SEC;
   }
   const ic = wants('icecream')[0]?.item;
-  if (ic && ic.kind === 'icecream' && s.icecream.cone === 0) {
-    s.icecream.cone = ic.scoops; // hold time is the action cost
+  if (ic && ic.kind === 'icecream' && s.ices[0].cone === 0) {
+    s.ices[0].cone = ic.scoops; // hold time is the action cost
     return 0.6 * ic.scoops + 0.2;
   }
   return 0;

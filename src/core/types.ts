@@ -24,6 +24,12 @@ export interface KitchenStats {
   patienceMult: number;
   tipMult: number;
   customerSlots: number;
+  plates: number;
+  sodaCups: number;
+  ovens: number;
+  iceMachines: number;
+  /** Length of an open-shop (endless) round. */
+  openSec: number;
 }
 
 export type Stars = 0 | 1 | 2 | 3;

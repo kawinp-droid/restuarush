@@ -10,8 +10,9 @@ const TEX: Record<Exclude<GrillPhase, 'empty'>, string> = {
   side1: 'patty_side1', needFlip: 'patty_side1', side2: 'patty_cooked', done: 'patty_cooked', burnt: 'patty_burnt',
 };
 
-const PATTY_W = 94;
-const PATTY_H = 56;
+const PATTY_W = 82;
+const PATTY_H = 50;
+const BAR_DY = 38;
 
 export interface GrillHandlers {
   onTapSlot: (i: number) => void;
@@ -27,6 +28,12 @@ export class GrillView {
 
   constructor(private scene: Phaser.Scene, private grill: Grill, private stats: KitchenStats, h: GrillHandlers) {
     this.g = scene.add.graphics().setDepth(32);
+    // Slots not bought yet: dim and locked, so the grill reads as "room to grow" rather than a gap.
+    for (let i = grill.slots.length; i < GRILL.max; i++) {
+      const { x, y } = GrillView.pos(i);
+      fit(scene.add.image(x, y, 'grill_slot'), GRILL.cell, GRILL.cell).setDepth(30).setAlpha(0.3);
+      fit(scene.add.image(x, y, 'lock'), 30, 30).setDepth(31).setAlpha(0.7);
+    }
     grill.slots.forEach((_, i) => {
       const { x, y } = GrillView.pos(i);
       const t = fit(scene.add.image(x, y, 'grill_slot'), GRILL.cell, GRILL.cell).setDepth(30);
@@ -48,7 +55,7 @@ export class GrillView {
   }
 
   static pos(i: number): { x: number; y: number } {
-    return { x: GRILL.x0 + (i % 2) * GRILL.step, y: GRILL.y0 + Math.floor(i / 2) * GRILL.step };
+    return { x: GRILL.x0 + (i % GRILL.cols) * GRILL.step, y: GRILL.y0 + Math.floor(i / GRILL.cols) * GRILL.step };
   }
 
   sync(): void {
@@ -65,12 +72,12 @@ export class GrillView {
       const d = grillPhaseDuration(s.phase, this.stats);
       const left = d === null ? Infinity : d - s.t;
       if (s.phase === 'side1' || s.phase === 'side2') {
-        bar(this.g, x, y + 44, 80, 8, s.t / (d ?? 1), COLORS.mustard);
+        bar(this.g, x, y + BAR_DY, 72, 8, s.t / (d ?? 1), COLORS.mustard);
       }
       const waiting = s.phase === 'needFlip' || s.phase === 'done';
       if (waiting) {
         this.startPulse(i);
-        bar(this.g, x, y + 44, 80, 8, left / (d ?? 1), left < 1.5 ? COLORS.tomato : COLORS.lettuce);
+        bar(this.g, x, y + BAR_DY, 72, 8, left / (d ?? 1), left < 1.5 ? COLORS.tomato : COLORS.lettuce);
         if (left < 1.5 && p.depth < 1000) p.x = x + Math.sin(this.scene.time.now / 30) * 3;
       } else {
         this.stopPulse(i);

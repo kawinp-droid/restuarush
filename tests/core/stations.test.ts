@@ -108,7 +108,7 @@ describe('fryer', () => {
 });
 
 import {
-  createIceCream, createOven, createSoda, iceAddScoop, iceHoldEnd, iceHoldStart, iceTake, iceTick,
+  createIceCream, createOven, createSoda, iceAddScoop, iceMachinePress, sodaPress, iceHoldEnd, iceHoldStart, iceTake, iceTick,
   ovenInsert, ovenTake, ovenTick, ovenTrash, sodaStart, sodaTake, sodaTick,
 } from '../../src/core/stations';
 import { createPizzaPrep, prepAddBase, prepAddTopping } from '../../src/core/assembly';
@@ -215,5 +215,29 @@ describe('ice cream', () => {
     const m = createIceCream();
     iceHoldEnd(m);
     expect(m.cone).toBe(0);
+  });
+});
+
+describe('pressing a machine with two units', () => {
+  test('ice: starts the first empty unit, else adds a scoop to a waiting cone', () => {
+    const ices = [createIceCream(), createIceCream()];
+    expect(iceMachinePress(ices)).toBe(0);
+    expect(ices[0].holding).toBe(true);
+    expect(iceMachinePress(ices)).toBe(-1); // one finger at a time
+    iceHoldEnd(ices[0]);
+    expect(iceMachinePress(ices)).toBe(1);
+    iceHoldEnd(ices[1]);
+    expect(iceMachinePress(ices)).toBe(0);
+    expect(ices[0].cone).toBe(2);
+    ices[0].cone = 3;
+    expect(iceMachinePress(ices)).toBe(1);
+    ices[1].cone = 3;
+    expect(iceMachinePress(ices)).toBe(-1);
+  });
+  test('soda: fills the first empty cup', () => {
+    const sodas = [createSoda(), createSoda()];
+    expect(sodaPress(sodas)).toBe(0);
+    expect(sodaPress(sodas)).toBe(1);
+    expect(sodaPress(sodas)).toBe(-1);
   });
 });

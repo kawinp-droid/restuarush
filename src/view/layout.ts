@@ -16,17 +16,24 @@ export const CUSTOMER_HIT_W = 300; // body + bubble, measured from body center -
 
 // Back row: ice cream, fryer, soda (machines) with their product below
 export const ICE = { x: 76, y: 400 };
-export const CONE = { x: 76, y: 540 };
 export const FRYER = { x: 214, y: 404 };
 export const FRIES_READY = { x: 214, y: 540 };
 export const SODA = { x: 352, y: 400 };
-export const SODA_CUP = { x: 352, y: 540 };
+const PRODUCT_Y = 540;
 
-// Burger plate, pizza board + oven, grill 2x2 on the right
-export const PLATE = { x: 560, y: 500 };
-export const PIZZA_PREP = { x: 790, y: 470 };
-export const OVEN = { x: 962, y: 456 };
-export const GRILL = { x0: 1104, y0: 398, step: 116, cell: 108 };
+type Pt = { x: number; y: number };
+/** Where each unit of a station sits: one unit centred, two side by side (or stacked for ovens). */
+export const coneAt = (n: number): Pt[] => (n > 1 ? [{ x: 48, y: PRODUCT_Y }, { x: 106, y: PRODUCT_Y }] : [{ x: 76, y: PRODUCT_Y }]);
+export const cupAt = (n: number): Pt[] => (n > 1 ? [{ x: 322, y: PRODUCT_Y }, { x: 384, y: PRODUCT_Y }] : [{ x: 352, y: PRODUCT_Y }]);
+export const plateAt = (n: number): Pt[] => (n > 1 ? [{ x: 494, y: 500 }, { x: 648, y: 500 }] : [{ x: 560, y: 500 }]);
+export const ovenAt = (n: number): Pt[] => (n > 1 ? [{ x: 924, y: 404 }, { x: 924, y: 530 }] : [{ x: 924, y: 456 }]);
+/** Plate art box and burger width for one or two plates. */
+export const plateSize = (n: number) => (n > 1 ? { w: 150, h: 64, burger: 104 } : { w: 220, h: 88, burger: 130 });
+export const ovenSize = (n: number) => (n > 1 ? { w: 116, h: 112, pizza: 62 } : { w: 130, h: 126, pizza: 78 });
+
+// Pizza board, grill 3x2 on the right
+export const PIZZA_PREP = { x: 792, y: 470, r: 66 };
+export const GRILL = { x0: 1036, y0: 404, step: 96, cell: 90, cols: 3, max: 6 };
 
 // Front row: ingredient tiles
 export const ROW_C_Y = 656;

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { getLevelSpec } from '../../src/core/levels';
-import { createRound, serve, tick, type RoundEvent, type RoundState } from '../../src/core/round';
+import { createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../../src/core/round';
 import { comboMultiplier } from '../../src/core/economy';
 import type { OrderItem } from '../../src/core/types';
 import { baseStats } from './helpers';
@@ -139,12 +139,57 @@ test('level spec is attached', () => {
 
 test('round has phase 2 stations', () => {
   const s = createRound(16, baseStats, 1);
-  expect(s.soda.phase).toBe('empty');
-  expect(s.oven.phase).toBe('empty');
-  expect(s.icecream.cone).toBe(0);
+  expect(s.sodas[0].phase).toBe('empty');
+  expect(s.ovens[0].phase).toBe('empty');
+  expect(s.ices[0].cone).toBe(0);
   expect(s.pizzaPrep.hasBase).toBe(false);
-  s.soda.phase = 'filling';
-  s.soda.t = 0;
+  s.sodas[0].phase = 'filling';
+  s.sodas[0].t = 0;
   advance(s, 3.05);
-  expect(s.soda.phase).toBe('full');
+  expect(s.sodas[0].phase).toBe('full');
+});
+
+test('doubled stations each get their own state and all tick', () => {
+  const s = createRound(16, { ...baseStats, plates: 2, sodaCups: 2, ovens: 2, iceMachines: 2 }, 1);
+  expect([s.plates.length, s.sodas.length, s.ovens.length, s.ices.length]).toEqual([2, 2, 2, 2]);
+  expect(s.activePlate).toBe(0);
+  s.sodas[1].phase = 'filling';
+  advance(s, 3.05);
+  expect(s.sodas[1].phase).toBe('full');
+  expect(s.sodas[0].phase).toBe('empty');
+});
+
+test('selectPlate only accepts existing plates', () => {
+  const s = createRound(1, { ...baseStats, plates: 2 }, 1);
+  expect(selectPlate(s, 1)).toBe(true);
+  expect(s.activePlate).toBe(1);
+  expect(selectPlate(s, 2)).toBe(false);
+  expect(selectPlate(s, -1)).toBe(false);
+  expect(s.activePlate).toBe(1);
+});
+
+test('custom length, unscored round ends with 0 stars', () => {
+  const s = createRound(1, baseStats, 1, { seconds: 30, scored: false });
+  expect(s.roundSec).toBe(30);
+  s.coins = 99999;
+  const ends = advance(s, 31).filter((e) => e.type === 'end');
+  expect(ends).toHaveLength(1);
+  expect(ends[0]).toMatchObject({ stars: 0 });
+});
+
+test('a custom spec replaces the level spec', () => {
+  const spec = { ...getLevelSpec(5), targetCoins: 0 };
+  expect(createRound(1, baseStats, 1, { spec }).spec).toEqual(spec);
+});
+
+test('a grilled patty goes to the selected plate, else the other free one', () => {
+  const s = createRound(1, { ...baseStats, plates: 2 }, 1);
+  expect(plateForPatty(s)).toBe(0);
+  s.plates[0].patty = true;
+  expect(plateForPatty(s)).toBe(1);
+  s.plates[1].patty = true;
+  expect(plateForPatty(s)).toBe(-1);
+  s.plates[0].patty = false;
+  selectPlate(s, 1);
+  expect(plateForPatty(s)).toBe(0);
 });

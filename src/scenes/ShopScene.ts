@@ -10,12 +10,22 @@ import { coinBadge } from './MenuScene';
 const ICON: Record<UpgradeId, string> = {
   grillSpeed: 'grill_slot', grillSlots: 'grill_slot', grillBurn: 'patty_cooked', fryerSpeed: 'fryer', fryerPortions: 'fries',
   decor: 'customer_3_happy', sign: 'star_on', sodaSpeed: 'soda_machine', ovenSpeed: 'oven', counter: 'customer_1_happy',
+  plate2: 'plate', soda2: 'soda_cup', oven2: 'oven', ice2: 'cone_2', openHours: 'coin',
 };
+
+const LIST_TOP = 104;
+const ROW_H = 112;
 
 export interface ShopData { from: 'Menu' | 'Result'; level?: number }
 
 export class ShopScene extends Phaser.Scene {
   private from: ShopData = { from: 'Menu' };
+  private scrollY = 0;
+  /** True while a finger is scrolling the list, so its release does not buy anything. */
+  private dragging = false;
+  private maxScroll = 0;
+  private list: Phaser.GameObjects.Container | null = null;
+  private listening = false;
 
   constructor() {
     super('Shop');
@@ -23,54 +33,100 @@ export class ShopScene extends Phaser.Scene {
 
   init(data: ShopData): void {
     this.from = data?.from ? data : { from: 'Menu' };
+    this.scrollY = 0;
+    this.listening = false;
   }
 
   create(): void {
     this.children.removeAll(true);
     const save = getSave();
-    const g = this.add.graphics();
-    g.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
-    g.fillStyle(COLORS.nightDeep, 0.95).fillRect(0, 0, W, 100);
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(0, 0, W, H);
+    const list = this.add.container(0, 0);
+    const g = this.add.graphics().setDepth(10);
+    g.fillStyle(COLORS.nightDeep, 1).fillRect(0, 0, W, 100);
     g.fillStyle(COLORS.ink, 1).fillRect(0, 98, W, 6);
     g.fillStyle(COLORS.mustard, 1).fillRect(0, 98, W, 3);
-    text(this, 180, 52, 'อัพเกรดร้าน', 44, '#ffffff', true).setOrigin(0, 0.5);
-    button(this, 90, 50, 'กลับ', () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff });
+    // header swallows taps so rows scrolled underneath it cannot be pressed
+    this.add.zone(W / 2, 50, W, 100).setInteractive().setDepth(10);
+    text(this, 180, 52, 'อัพเกรดร้าน', 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
+    button(this, 90, 50, 'กลับ', () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
     coinBadge(this, save.coins);
 
     const top = highestUnlockedLevel(save);
     const visible = UPGRADES.filter((u) => isUpgradeVisible(u, top));
-    // Two columns of rows.
+    // Two columns of rows; the list scrolls when it is taller than the screen.
     const perCol = Math.ceil(visible.length / 2);
-    const rowH = Math.min(112, (H - 120) / Math.max(perCol, 1));
+    const rowH = ROW_H;
     const colW = (W - 60) / 2;
+    this.maxScroll = Math.max(0, LIST_TOP + 12 + perCol * rowH + 16 - H);
+    this.scrollY = Math.min(this.scrollY, this.maxScroll);
+    this.list = list;
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => { list.add(o); return o; };
     visible.forEach((u, i) => {
       const cx = 20 + (i >= perCol ? colW + 20 : 0);
-      const y = 112 + rowH * (i % perCol) + rowH / 2;
+      const y = LIST_TOP + 12 + rowH * (i % perCol) + rowH / 2;
       const lvl = save.upgrades[u.id] ?? 0;
       const cost = upgradeCost(u, lvl);
-      const rg = this.add.graphics();
+      const rg = add(this.add.graphics());
       rg.fillStyle(COLORS.ink, 1).fillRoundedRect(cx - 3, y - rowH / 2 + 3, colW + 6, rowH - 6, 22);
       rg.fillStyle(COLORS.panel, 1).fillRoundedRect(cx, y - rowH / 2 + 6, colW, rowH - 12, 20);
       rg.fillStyle(0x4a3d88, 1).fillRoundedRect(cx + 10, y - rowH / 2 + 14, 92, rowH - 28, 16);
-      const icon = this.add.image(cx + 56, y, ICON[u.id]);
+      const icon = add(this.add.image(cx + 56, y, ICON[u.id]));
       icon.setScale(64 / Math.max(icon.width, icon.height));
-      text(this, cx + 116, y - 16, u.nameTh, 30, '#ffffff', true).setOrigin(0, 0.5);
-      text(this, cx + 116, y + 20, `${u.descTh} · ระดับ ${lvl}/${u.maxLevel}`, 22, '#c9bdf0').setOrigin(0, 0.5);
+      add(text(this, cx + 116, y - 16, u.nameTh, 30, '#ffffff', true).setOrigin(0, 0.5));
+      add(text(this, cx + 116, y + 20, `${u.descTh} · ระดับ ${lvl}/${u.maxLevel}`, 22, '#c9bdf0').setOrigin(0, 0.5));
       if (cost === null) {
-        text(this, cx + colW - 100, y, 'เต็มแล้ว', 28, '#5ee07a', true);
+        add(text(this, cx + colW - 100, y, 'เต็มแล้ว', 28, '#5ee07a', true));
         return;
       }
-      const b = button(this, cx + colW - 100, y, `${cost}`, () => {
+      const b = add(button(this, cx + colW - 100, y, `${cost}`, () => {
+        if (this.dragging) return;
         const next = buyUpgrade(getSave(), u.id);
         if (!next) { sfx('reject'); return; }
         updateSave(() => next);
         sfx('coin');
         this.create();
-      }, { w: 160, h: Math.min(76, rowH - 26), size: 30, fill: COLORS.lettuce });
+      }, { w: 160, h: Math.min(76, rowH - 26), size: 30, fill: COLORS.lettuce }));
       const label = b.getData('label') as Phaser.GameObjects.Text;
       label.setX(14);
       b.add(this.add.image(-44, 0, 'coin').setDisplaySize(36, 36));
       setButtonEnabled(b, save.coins >= cost, COLORS.lettuce);
+    });
+
+    list.y = -this.scrollY;
+    this.listenScroll();
+  }
+
+  /** Drag (or mouse wheel) scrolls the list; registered once per scene start. */
+  private listenScroll(): void {
+    if (this.listening) return;
+    this.listening = true;
+    const apply = (): void => { if (this.list) this.list.y = -this.scrollY; };
+    let startY = 0;
+    let startScroll = 0;
+    let down = false;
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      down = true;
+      this.dragging = false;
+      startY = p.y;
+      startScroll = this.scrollY;
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!down || this.maxScroll === 0) return;
+      if (Math.abs(p.y - startY) > 12) this.dragging = true;
+      if (!this.dragging) return;
+      this.scrollY = Phaser.Math.Clamp(startScroll - (p.y - startY), 0, this.maxScroll);
+      apply();
+    });
+    this.input.on('pointerup', () => {
+      down = false;
+      // let the button's own pointerup see the flag first
+      this.time.delayedCall(0, () => { this.dragging = false; });
+    });
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      this.scrollY = Phaser.Math.Clamp(this.scrollY + dy, 0, this.maxScroll);
+      apply();
     });
   }
 

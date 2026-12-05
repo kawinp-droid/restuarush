@@ -2,10 +2,10 @@ import Phaser from 'phaser';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddTopping } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
-import { createRound, serve, tick, type RoundEvent, type RoundState } from '../core/round';
+import { createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
 import {
-  fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash, iceHoldEnd, iceAddScoop, iceHoldStart, iceTake,
-  ovenInsert, ovenTake, ovenTrash, sodaStart, sodaTake,
+  fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash, iceAddScoop, iceHoldEnd, iceMachinePress, iceTake,
+  ovenInsert, ovenTake, ovenTrash, sodaPress, sodaTake,
 } from '../core/stations';
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
 import { kitchenStats } from '../core/upgrades';
@@ -20,7 +20,7 @@ import { GrillView } from '../view/GrillView';
 import { IceCreamView } from '../view/IceCreamView';
 import { OvenView } from '../view/OvenView';
 import { SodaView } from '../view/SodaView';
-import { COUNTER_Y, customerXs, FRYER, H, HUD_H, ICE, KITCHEN_Y, OVEN, ROW_D_Y, SODA, TRASH, W } from '../view/layout';
+import { COUNTER_Y, customerXs, FRYER, H, HUD_H, ICE, KITCHEN_Y, ROW_D_Y, SODA, TRASH, W } from '../view/layout';
 import { burst, button, COLORS, panel, shade, text, tile, TXT } from '../view/ui';
 
 export interface GameData { level: number }
@@ -99,51 +99,54 @@ export class GameScene extends Phaser.Scene {
       },
       onFriesDrop: (t) => this.dropServe(t, { kind: 'fries' }, () => fryerTakePortion(this.s.fryer)),
     });
-    this.asmV = new AssemblyView(this, () => this.s.plate, {
+    this.asmV = new AssemblyView(this, () => this.s.plates, () => this.s.activePlate, {
       targets,
       onTapPattyBox: () => {
         if (grillPlace(this.s.grill) >= 0) sfx('sizzle');
         else { sfx('reject'); shake(this, this.asmV.tiles.pattyBox); }
       },
       onTapPart: (part: 'bun' | Topping) => {
-        if (plateAdd(this.s.plate, part)) sfx('tap');
+        if (plateAdd(this.s.plates[this.s.activePlate], part)) sfx('tap');
         else { sfx('reject'); shake(this, this.asmV.tiles[part]); }
       },
-      onPlateDrop: (t) => {
-        if (t.id === 'trash') { this.s.plate = createPlate(); sfx('trash'); return true; }
-        const item = plateToItem(this.s.plate);
+      onSelectPlate: (i) => { selectPlate(this.s, i); },
+      onPlateDrop: (i, t) => {
+        if (t.id === 'trash') { this.s.plates[i] = createPlate(); sfx('trash'); return true; }
+        const item = plateToItem(this.s.plates[i]);
         if (!item) { this.rejectAt(t); return false; }
-        return this.dropServe(t, item, () => { this.s.plate = createPlate(); });
+        return this.dropServe(t, item, () => { this.s.plates[i] = createPlate(); });
       },
     });
     this.trash = tile(this, TRASH.x, TRASH.y, 'trash', () => undefined, 96, 0.7, 0xdfe7ea).setDepth(30);
 
     const has = (m: MenuId) => this.s.spec.menu.includes(m);
-    this.sodaV = new SodaView(this, this.s.soda, stats, {
+    this.sodaV = new SodaView(this, this.s.sodas, stats, {
       targets,
-      onTap: () => { if (has('soda') && sodaStart(this.s.soda)) sfx('tap'); },
-      onCupDrop: (t) => this.dropServe(t, { kind: 'soda' }, () => sodaTake(this.s.soda)),
+      onTap: () => { if (has('soda') && sodaPress(this.s.sodas) >= 0) sfx('tap'); },
+      onCupDrop: (i, t) => this.dropServe(t, { kind: 'soda' }, () => sodaTake(this.s.sodas[i])),
     });
-    this.iceV = new IceCreamView(this, this.s.icecream, {
+    this.iceV = new IceCreamView(this, this.s.ices, {
       targets,
       onHoldStart: () => {
         if (!has('icecream')) return;
-        // empty machine: hold to fill; a cone already waiting: each tap adds a scoop
-        if (iceHoldStart(this.s.icecream)) sfx('tap');
-        else if (iceAddScoop(this.s.icecream)) sfx('ready');
+        // an empty unit starts a new cone (hold to fill); otherwise a waiting cone gets a scoop
+        const i = iceMachinePress(this.s.ices);
+        if (i >= 0) sfx(this.s.ices[i].holding ? 'tap' : 'ready');
       },
       onHoldEnd: () => {
-        if (!this.s.icecream.holding) return;
-        iceHoldEnd(this.s.icecream);
+        const m = this.s.ices.find((x) => x.holding);
+        if (!m) return;
+        iceHoldEnd(m);
         sfx('ready');
       },
-      onConeDrop: (t) => {
-        const cone = this.s.icecream.cone;
+      onConeTap: (i) => { if (has('icecream') && iceAddScoop(this.s.ices[i])) sfx('ready'); },
+      onConeDrop: (i, t) => {
+        const cone = this.s.ices[i].cone;
         if (cone === 0) return false;
-        return this.dropServe(t, { kind: 'icecream', scoops: cone }, () => iceTake(this.s.icecream));
+        return this.dropServe(t, { kind: 'icecream', scoops: cone }, () => iceTake(this.s.ices[i]));
       },
     });
-    this.ovenV = new OvenView(this, () => this.s.pizzaPrep, this.s.oven, stats, {
+    this.ovenV = new OvenView(this, () => this.s.pizzaPrep, this.s.ovens, stats, {
       targets,
       onTapDough: () => {
         if (!has('pizza')) return;
@@ -157,19 +160,20 @@ export class GameScene extends Phaser.Scene {
       },
       onPrepDrop: (t) => {
         if (t.id === 'trash') { this.s.pizzaPrep = createPizzaPrep(); sfx('trash'); return true; }
-        if (t.id === 'oven' && ovenInsert(this.s.oven, this.s.pizzaPrep)) { sfx('sizzle'); return true; }
+        if (t.id.startsWith('oven') && ovenInsert(this.s.ovens[Number(t.id.slice(4))], this.s.pizzaPrep)) { sfx('sizzle'); return true; }
         if (t.id.startsWith('c')) this.rejectAt(t);
         else sfx('reject');
         return false;
       },
-      onPizzaDrop: (t) => {
+      onPizzaDrop: (i, t) => {
+        const oven = this.s.ovens[i];
         if (t.id === 'trash') {
-          if (!ovenTrash(this.s.oven)) return false;
+          if (!ovenTrash(oven)) return false;
           sfx('trash');
           return true;
         }
-        if (this.s.oven.phase !== 'done') { this.rejectAt(t); return false; }
-        return this.dropServe(t, { kind: 'pizza', topping: this.s.oven.topping }, () => ovenTake(this.s.oven));
+        if (oven.phase !== 'done') { this.rejectAt(t); return false; }
+        return this.dropServe(t, { kind: 'pizza', topping: oven.topping }, () => ovenTake(oven));
       },
     });
 
@@ -280,7 +284,7 @@ export class GameScene extends Phaser.Scene {
     if (!has('soda')) this.lockedOverlay(SODA.x, 472, 132, 264, MENU_UNLOCK.soda);
     if (!has('icecream')) this.lockedOverlay(ICE.x, 472, 132, 264, MENU_UNLOCK.icecream);
     if (!has('pizza')) {
-      this.lockedOverlay(880, 466, 336, 172, MENU_UNLOCK.pizza);
+      this.lockedOverlay(855, 466, 290, 172, MENU_UNLOCK.pizza);
       this.lockedOverlay(920, ROW_D_Y, 330, 112, MENU_UNLOCK.pizza, false);
     }
   }
@@ -305,7 +309,7 @@ export class GameScene extends Phaser.Scene {
       bounds: () => (c && this.s.slots[i] ? c.bounds() : null),
     }));
     t.push({ id: 'trash', bounds: () => this.trash.getBounds() });
-    t.push({ id: 'oven', bounds: () => new Phaser.Geom.Rectangle(OVEN.x - 80, OVEN.y - 60, 160, 120) });
+    this.s.ovens.forEach((_, i) => t.push({ id: `oven${i}`, bounds: () => this.ovenV.ovenBounds(i) }));
     return t;
   }
 
@@ -342,13 +346,14 @@ export class GameScene extends Phaser.Scene {
       grillFlip(this.s.grill, i);
       sfx('flip');
     } else if (slot.phase === 'done') {
-      if (this.s.plate.patty) {
+      const pi = plateForPatty(this.s);
+      if (pi < 0) {
         sfx('reject');
-        shake(this, this.asmV.plateC);
+        shake(this, this.asmV.plates[this.s.activePlate]);
         return;
       }
       grillTake(this.s.grill, i);
-      plateAdd(this.s.plate, 'patty');
+      plateAdd(this.s.plates[pi], 'patty');
       sfx('tap');
     }
   }

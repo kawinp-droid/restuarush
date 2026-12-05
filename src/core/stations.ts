@@ -192,3 +192,20 @@ export function iceTake(m: IceCream): OrderItem | null {
 export function iceTick(m: IceCream, dt: number): void {
   if (m.holding) m.holdT += dt;
 }
+
+/** Press on the soda machine: start filling the first empty cup. Returns its index or -1. */
+export function sodaPress(sodas: Soda[]): number {
+  const i = sodas.findIndex((s) => s.phase === 'empty');
+  if (i >= 0) sodaStart(sodas[i]);
+  return i;
+}
+
+/** Press on the ice cream machine: start a new cone in the first empty unit, otherwise add a
+ *  scoop to the first cone that can take one. Returns the unit used or -1. */
+export function iceMachinePress(ices: IceCream[]): number {
+  if (ices.some((m) => m.holding)) return -1;
+  const empty = ices.findIndex((m) => m.cone === 0);
+  if (empty >= 0) return iceHoldStart(ices[empty]) ? empty : -1;
+  const i = ices.findIndex((m) => m.cone > 0 && m.cone < 3);
+  return i >= 0 && iceAddScoop(ices[i]) ? i : -1;
+}

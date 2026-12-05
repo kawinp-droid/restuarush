@@ -2,14 +2,16 @@ import Phaser from 'phaser';
 import { iceScoops, type IceCream } from '../core/stations';
 import { fit } from './art';
 import { makeDraggable, type DropTarget } from './drag';
-import { CONE, ICE } from './layout';
+import { coneAt, ICE } from './layout';
 import { createPointerOwner } from './pointerOwner';
 
+/** Ice cream machine with one cone spot per owned unit. Tapping a waiting cone adds a scoop. */
 export class IceCreamView {
-  private cone: Phaser.GameObjects.Image;
+  private cones: Phaser.GameObjects.Image[] = [];
 
-  constructor(scene: Phaser.Scene, private m: IceCream, h: {
-    onHoldStart: () => void; onHoldEnd: () => void; onConeDrop: (t: DropTarget) => boolean; targets: () => DropTarget[];
+  constructor(scene: Phaser.Scene, private ices: IceCream[], h: {
+    onHoldStart: () => void; onHoldEnd: () => void; onConeTap: (i: number) => void;
+    onConeDrop: (i: number, t: DropTarget) => boolean; targets: () => DropTarget[];
   }) {
     const machine = fit(scene.add.image(ICE.x, ICE.y, 'icecream_machine'), 124, 136).setDepth(30);
     machine.setInteractive({ useHandCursor: true });
@@ -19,23 +21,33 @@ export class IceCreamView {
     machine.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!finger.claim(p.id)) return;
       h.onHoldStart();
-      if (!m.holding) finger.release(p.id);
+      if (!ices.some((m) => m.holding)) finger.release(p.id);
     });
     machine.on('pointerout', end);
     scene.input.on('pointerup', end);
-    // cones share one canvas sized from the 1-scoop cone: more scoops rise above it
-    this.cone = fit(scene.add.image(CONE.x, CONE.y, 'cone_1'), 86, 100).setDepth(33);
-    this.cone.setInteractive({ useHandCursor: true });
-    makeDraggable(scene, this.cone, { canDrag: () => m.cone > 0, targets: h.targets, onDrop: h.onConeDrop });
+    const spots = coneAt(ices.length);
+    const w = ices.length > 1 ? 60 : 86;
+    ices.forEach((m, i) => {
+      // cones share one canvas sized from the 1-scoop cone: more scoops rise above it
+      const cone = fit(scene.add.image(spots[i].x, spots[i].y, 'cone_1'), w, 100).setDepth(33);
+      cone.setInteractive({ useHandCursor: true });
+      makeDraggable(scene, cone, {
+        canDrag: () => m.cone > 0, targets: h.targets, onDrop: (t) => h.onConeDrop(i, t), onTap: () => h.onConeTap(i),
+      });
+      this.cones.push(cone);
+    });
   }
 
   sync(): void {
-    const n = this.m.holding ? iceScoops(this.m.holdT) : this.m.cone;
-    this.cone.setVisible(n > 0);
-    if (n > 0) {
-      const key = `cone_${n}`;
-      if (this.cone.texture.key !== key) this.cone.setTexture(key);
-    }
-    this.cone.setAlpha(this.m.holding ? 0.7 : 1);
+    this.ices.forEach((m, i) => {
+      const cone = this.cones[i];
+      const n = m.holding ? iceScoops(m.holdT) : m.cone;
+      cone.setVisible(n > 0);
+      if (n > 0) {
+        const key = `cone_${n}`;
+        if (cone.texture.key !== key) cone.setTexture(key);
+      }
+      cone.setAlpha(m.holding ? 0.7 : 1);
+    });
   }
 }
