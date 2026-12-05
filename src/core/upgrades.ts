@@ -37,7 +37,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s, l) => { s.ovenBakeSec *= 0.85 ** l; } },
   { id: 'counter', maxLevel: 1, baseCost: 400, requires: 'soda',
     apply: (s, l) => { s.customerSlots += l; } },
-  { id: 'plate2', maxLevel: 1, baseCost: 250, requires: null,
+  { id: 'plate2', maxLevel: 3, baseCost: 250, requires: null,
     apply: (s, l) => { s.plates += l; } },
   { id: 'soda2', maxLevel: 1, baseCost: 200, requires: 'soda',
     apply: (s, l) => { s.sodaCups += l; } },

@@ -23,7 +23,7 @@ export interface AssemblyHandlers {
   grillTargets: () => DropTarget[];
 }
 
-/** Ingredient tiles and one or two plates. Plates stay put; only the burger on them is dragged. */
+/** Ingredient tiles and one to four plates. Plates stay put; only the burger on them is dragged. */
 export class AssemblyView {
   readonly plates: Phaser.GameObjects.Container[] = [];
   /** The burger on each plate: the part that is dragged to a customer. */
@@ -39,14 +39,14 @@ export class AssemblyView {
     const n = getPlates().length;
     this.spots = plateAt(n);
     this.size = plateSize(n);
-    const { w, h: ph } = this.size;
+    const { w, h: ph, up, down } = this.size;
     for (let i = 0; i < n; i++) {
       const ring = scene.add.graphics();
       const plateImg = fit(scene.add.image(0, 14, 'plate'), w, ph);
-      const c = scene.add.container(this.spots[i].x, this.spots[i].y, [ring, plateImg]).setSize(w, 120).setDepth(40);
+      const c = scene.add.container(this.spots[i].x, this.spots[i].y, [ring, plateImg]).setSize(w, Math.min(120, up + down)).setDepth(40);
       c.setInteractive();
       c.on('pointerdown', () => h.onSelectPlate(i));
-      const food = scene.add.container(this.spots[i].x, this.spots[i].y).setSize(w, 150).setDepth(41);
+      const food = scene.add.container(this.spots[i].x, this.spots[i].y).setSize(w, up + down).setDepth(41);
       food.setInteractive();
       makeDraggable(scene, food, {
         canDrag: () => !plateIsEmpty(getPlates()[i]), targets: h.targets, onDrop: (t) => h.onPlateDrop(i, t), onTap: () => h.onSelectPlate(i),
@@ -77,7 +77,7 @@ export class AssemblyView {
   /** Where ingredients can be dropped onto plate `i`. */
   plateBounds(i: number): Phaser.Geom.Rectangle {
     const p = this.spots[i];
-    return new Phaser.Geom.Rectangle(p.x - this.size.w / 2, p.y - 100, this.size.w, 150);
+    return new Phaser.Geom.Rectangle(p.x - this.size.w / 2, p.y - this.size.up, this.size.w, this.size.up + this.size.down);
   }
 
   sync(): void {

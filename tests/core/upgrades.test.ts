@@ -71,3 +71,9 @@ test('new upgrade base costs', () => {
   const cost = (id: string) => upgradeCost(def(id), 0);
   expect([cost('plate2'), cost('soda2'), cost('oven2'), cost('ice2'), cost('openHours')]).toEqual([250, 200, 300, 300, 150]);
 });
+
+test('plates grow to 4 over 3 levels: 250, 400, 640 coins', () => {
+  expect(def('plate2').maxLevel).toBe(3);
+  expect(kitchenStats({ plate2: 3 }).plates).toBe(4);
+  expect([0, 1, 2, 3].map((l) => upgradeCost(def('plate2'), l))).toEqual([250, 400, 640, null]);
+});
