@@ -41,8 +41,14 @@ export class GameScene extends Phaser.Scene {
   private coinText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
   private finished = false;
-  private paused = false;
+  private introUp = false;
+  private counting = false;
   private pauseLayer: Phaser.GameObjects.Container | null = null;
+  private cdTimer: Phaser.Time.TimerEvent | null = null;
+  private cdText!: Phaser.GameObjects.Text;
+  private lastNum!: Phaser.GameObjects.Text;
+  private timeBar!: Phaser.GameObjects.Graphics;
+  private roundSec = 1;
   private lastSec = -1;
   private lastCombo = 0;
 
@@ -53,8 +59,10 @@ export class GameScene extends Phaser.Scene {
   init(data: GameData): void {
     this.level = data.level ?? 1;
     this.finished = false;
-    this.paused = false;
+    this.introUp = false;
+    this.counting = false;
     this.pauseLayer = null;
+    this.cdTimer = null;
     this.customers = [];
     this.lastSec = -1;
     this.lastCombo = 0;
@@ -68,6 +76,7 @@ export class GameScene extends Phaser.Scene {
     this.input.dragDistanceThreshold = 8;
     const stats = this.stats();
     this.s = createRound(this.level, stats, (Date.now() ^ (this.level * 7919)) >>> 0);
+    this.roundSec = this.s.timeLeft;
     this.xs = customerXs(stats.customerSlots);
     this.customers = this.s.slots.map(() => null);
     this.drawBackground();
@@ -165,16 +174,53 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.lockStations();
+    this.cdText = text(this, W / 2, H / 2, '', 160, '#ffffff', true).setStroke('#2a1430', 16).setDepth(150).setVisible(false);
+    this.lastNum = text(this, W / 2, H / 2 + 40, '', 220, '#ffffff', true).setDepth(45).setAlpha(0).setStroke('#2a1430', 14);
     this.syncAll();
-    this.maybeIntro();
+    if (!this.maybeIntro()) this.startCountdown();
+  }
+
+  /** Round is frozen while an intro card, the 3-2-1 countdown or the pause menu is up. */
+  private get frozen(): boolean {
+    return this.finished || this.introUp || this.counting || this.pauseLayer !== null;
+  }
+
+  /** 3 - 2 - 1 - เปิดร้าน! before the clock starts. Pausing cancels it; resuming starts it again. */
+  private startCountdown(): void {
+    this.cdTimer?.remove(false);
+    this.counting = true;
+    const steps = ['3', '2', '1', 'เปิดร้าน!'];
+    let i = 0;
+    const show = (): void => {
+      const last = i === steps.length - 1;
+      this.tweens.killTweensOf(this.cdText);
+      this.cdText.setText(steps[i]).setFontSize(last ? 120 : 170).setVisible(true).setAlpha(1).setScale(0.4);
+      this.tweens.add({ targets: this.cdText, scale: 1, duration: 260, ease: 'Back.Out' });
+      sfx(last ? 'go' : 'tick');
+      i++;
+      this.cdTimer = this.time.delayedCall(last ? 650 : 800, () => {
+        if (!last) return show();
+        this.tweens.add({ targets: this.cdText, alpha: 0, duration: 150, onComplete: () => this.cdText.setVisible(false) });
+        this.cdTimer = null;
+        this.counting = false;
+      });
+    };
+    show();
+  }
+
+  private cancelCountdown(): void {
+    this.cdTimer?.remove(false);
+    this.cdTimer = null;
+    this.tweens.killTweensOf(this.cdText);
+    this.cdText.setVisible(false);
   }
 
   /** Before the first try of a level that introduces a menu item, explain it. */
-  private maybeIntro(): void {
-    if ((getSave().stars[this.level] ?? 0) > 0) return;
+  private maybeIntro(): boolean {
+    if ((getSave().stars[this.level] ?? 0) > 0) return false;
     const intro = INTROS.find((i) => i.level === this.level);
-    if (!intro) return;
-    this.paused = true;
+    if (!intro) return false;
+    this.introUp = true;
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
     bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
@@ -185,9 +231,11 @@ export class GameScene extends Phaser.Scene {
     const body = text(this, W / 2, 425, intro.body, 30, TXT.soft).setAlign('center').setWordWrapWidth(520);
     const go = button(this, W / 2, 550, 'เริ่มเลย!', () => {
       layer.destroy();
-      this.paused = false;
+      this.introUp = false;
+      if (!this.pauseLayer) this.startCountdown();
     }, { w: 300, h: 90, fill: COLORS.lettuce });
     const layer = this.add.container(0, 0, [bg, card, title, img, body, go]).setDepth(200);
+    return true;
   }
 
   private drawBackground(): void {
@@ -217,7 +265,8 @@ export class GameScene extends Phaser.Scene {
     pauseBtn.add(pg);
     pauseBtn.setInteractive({ useHandCursor: true }).on('pointerup', () => this.pause('หยุดชั่วคราว'));
     text(this, 96, HUD_H / 2 - 2, `ด่าน ${this.level}`, 32, TXT.main, true).setOrigin(0, 0.5).setDepth(51);
-    this.timeText = text(this, W / 2, 31, '', 36, '#ffffff', true).setDepth(51);
+    this.timeText = text(this, W / 2, 30, '', 44, '#ffffff', true).setDepth(51);
+    this.timeBar = this.add.graphics().setDepth(49);
     text(this, W / 2 + 110, 32, `เป้า ${this.s.spec.targetCoins}`, 26, TXT.soft).setOrigin(0, 0.5).setDepth(51);
     this.add.image(W - 168, 32, 'coin').setDisplaySize(42, 42).setDepth(51);
     this.coinText = text(this, W - 98, 32, '0', 32, TXT.gold, true).setDepth(51);
@@ -306,8 +355,8 @@ export class GameScene extends Phaser.Scene {
 
   /** Freezes the round and shows an overlay; used by the pause button and when the app is backgrounded. */
   pause(title: string): void {
-    if (this.finished || this.paused) return;
-    this.paused = true;
+    if (this.finished || this.pauseLayer) return;
+    if (this.counting) this.cancelCountdown();
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.55).fillRect(0, 0, W, H);
     bg.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
@@ -322,11 +371,11 @@ export class GameScene extends Phaser.Scene {
     unlockAudio();
     this.pauseLayer?.destroy();
     this.pauseLayer = null;
-    this.paused = false;
+    if (this.counting && !this.introUp) this.startCountdown();
   }
 
   update(_t: number, deltaMs: number): void {
-    if (this.finished || this.paused) return;
+    if (this.frozen) return;
     this.handle(tick(this.s, deltaMs / 1000));
     this.syncAll();
   }
@@ -393,11 +442,24 @@ export class GameScene extends Phaser.Scene {
   private syncAll(): void {
     const sec = Math.ceil(this.s.timeLeft);
     this.timeText.setText(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
-    this.timeText.setColor(sec <= 10 ? TXT.gold : '#ffffff');
+    this.timeText.setColor(sec <= 10 ? TXT.bad : '#ffffff');
     if (sec !== this.lastSec) {
-      if (sec <= 10 && sec > 0 && this.lastSec !== -1) this.pop(this.timeText, 1.25);
+      if (sec <= 10 && sec > 0 && this.lastSec !== -1) {
+        this.pop(this.timeText, 1.3);
+        sfx('tick');
+      }
+      if (sec <= 3 && sec > 0 && this.lastSec !== -1) {
+        this.tweens.killTweensOf(this.lastNum);
+        this.lastNum.setText(String(sec)).setAlpha(0.35).setScale(1.2);
+        this.tweens.add({ targets: this.lastNum, alpha: 0, scale: 0.9, duration: 900 });
+      }
       this.lastSec = sec;
     }
+    const frac = Math.max(0, this.s.timeLeft / this.roundSec);
+    const barColor = sec <= 10 ? COLORS.tomato : sec <= 20 ? COLORS.mustard : COLORS.lettuce;
+    this.timeBar.clear();
+    this.timeBar.fillStyle(COLORS.nightDeep, 0.85).fillRect(0, HUD_H + 1, W, 8);
+    this.timeBar.fillStyle(barColor, 1).fillRect(0, HUD_H + 1, W * frac, 8);
     this.coinText.setText(String(this.s.coins));
     this.comboText.setText(this.s.combo >= 2 ? `คอมโบ x${this.s.combo}` : '');
     if (this.s.combo !== this.lastCombo) {
