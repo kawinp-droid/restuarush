@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fit } from '../view/art';
 import { LEVEL_CAP } from '../core/config';
 import { highestUnlockedLevel } from '../core/save';
 import { getSave } from '../saveStore';
@@ -68,7 +69,7 @@ export class LevelMapScene extends Phaser.Scene {
         parts.push(this.add.image((i - 1) * 34, 36, i < stars ? 'star_on' : 'star_off').setDisplaySize(32, 32));
       }
     } else {
-      parts.push(this.add.image(0, -4, 'lock').setDisplaySize(56, 56));
+      parts.push(fit(this.add.image(0, -4, 'lock'), 56, 56));
     }
     const c = this.add.container(x, y, parts).setSize(s, s + 6);
     if (open) {

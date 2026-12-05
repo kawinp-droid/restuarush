@@ -9,7 +9,7 @@ import { coinBadge } from './MenuScene';
 
 const ICON: Record<UpgradeId, string> = {
   grillSpeed: 'grill_slot', grillSlots: 'grill_slot', grillBurn: 'patty_cooked', fryerSpeed: 'fryer', fryerPortions: 'fries',
-  decor: 'customer_3', sign: 'star_on', sodaSpeed: 'soda_machine', ovenSpeed: 'oven', counter: 'customer_1',
+  decor: 'customer_3_happy', sign: 'star_on', sodaSpeed: 'soda_machine', ovenSpeed: 'oven', counter: 'customer_1_happy',
 };
 
 export interface ShopData { from: 'Menu' | 'Result'; level?: number }

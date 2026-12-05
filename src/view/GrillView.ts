@@ -2,12 +2,16 @@ import Phaser from 'phaser';
 import { grillPhaseDuration, type Grill, type GrillPhase } from '../core/stations';
 import type { KitchenStats } from '../core/types';
 import { makeDraggable, type DropTarget } from './drag';
+import { fit } from './art';
 import { GRILL } from './layout';
 import { bar, COLORS } from './ui';
 
 const TEX: Record<Exclude<GrillPhase, 'empty'>, string> = {
   side1: 'patty_side1', needFlip: 'patty_side1', side2: 'patty_cooked', done: 'patty_cooked', burnt: 'patty_burnt',
 };
+
+const PATTY_W = 94;
+const PATTY_H = 56;
 
 export interface GrillHandlers {
   onTapSlot: (i: number) => void;
@@ -25,11 +29,12 @@ export class GrillView {
     this.g = scene.add.graphics().setDepth(32);
     grill.slots.forEach((_, i) => {
       const { x, y } = GrillView.pos(i);
-      const t = scene.add.image(x, y, 'grill_slot').setDisplaySize(GRILL.cell, GRILL.cell).setDepth(30);
+      const t = fit(scene.add.image(x, y, 'grill_slot'), GRILL.cell, GRILL.cell).setDepth(30);
       t.setInteractive({ useHandCursor: true });
       t.on('pointerup', () => h.onTapSlot(i));
       this.tiles.push(t);
-      const p = scene.add.image(x, y, 'patty_raw').setDisplaySize(96, 48).setDepth(31).setVisible(false);
+      // all patty phases share one canvas, so setTexture never changes the size
+      const p = fit(scene.add.image(x, y, 'patty_raw'), PATTY_W, PATTY_H).setDepth(31).setVisible(false);
       p.setInteractive({ useHandCursor: true });
       makeDraggable(scene, p, {
         canDrag: () => grill.slots[i].phase === 'burnt',
@@ -89,7 +94,7 @@ export class GrillView {
     if (!tw) return;
     tw.stop();
     this.pulses[i] = null;
-    this.patties[i].setDisplaySize(96, 48);
+    fit(this.patties[i], PATTY_W, PATTY_H);
   }
 
   patty(i: number): Phaser.GameObjects.Image {

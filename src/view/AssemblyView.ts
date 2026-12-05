@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { plateIsEmpty, type Plate } from '../core/assembly';
 import type { Topping } from '../core/types';
 import { makeDraggable, type DropTarget } from './drag';
+import { fit } from './art';
 import { burgerStack } from './items';
 import { BUN_X, LETTUCE_X, ONION_X, PATTY_BOX_X, PLATE, ROW_C_Y, TOMATO_X } from './layout';
 import { tile } from './ui';
@@ -20,7 +21,7 @@ export class AssemblyView {
   readonly tiles: Record<string, Phaser.GameObjects.Container> = {};
 
   constructor(private scene: Phaser.Scene, private getPlate: () => Plate, h: AssemblyHandlers) {
-    const plateImg = scene.add.image(0, 0, 'plate').setDisplaySize(240, 60);
+    const plateImg = fit(scene.add.image(0, 14, 'plate'), 240, 92);
     this.plateC = scene.add.container(PLATE.x, PLATE.y, [plateImg]).setSize(240, 200).setDepth(40);
     this.plateC.setInteractive(new Phaser.Geom.Rectangle(0, -60, 240, 200), Phaser.Geom.Rectangle.Contains);
     makeDraggable(scene, this.plateC, { canDrag: () => !plateIsEmpty(getPlate()), targets: h.targets, onDrop: h.onPlateDrop });
@@ -38,7 +39,7 @@ export class AssemblyView {
     if (key === this.key) return;
     this.key = key;
     this.stack?.destroy();
-    this.stack = burgerStack(this.scene, 150, p);
+    this.stack = burgerStack(this.scene, 136, p);
     this.stack.y = -6;
     this.plateC.add(this.stack);
   }

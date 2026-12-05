@@ -1,0 +1,182 @@
+"""Cut the AI-generated green-screen sheets in art-src/ into game sprites.
+
+  python scripts/cut-art.py
+
+Writes public/assets/<key>.webp and src/rasterArt.json (size + body box per key).
+Only Pillow is needed. Items on a sheet sit in one row, separated by green.
+"""
+import json
+import os
+import sys
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'art-src')
+OUT = os.path.join(ROOT, 'public', 'assets')
+MANIFEST = os.path.join(ROOT, 'src', 'rasterArt.json')
+
+# sheet file prefix -> keys, left to right
+SHEETS = {
+    '2fe1f755': ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
+    'f7d990a9': ['bun_top', 'bun_bottom', 'lettuce_layer', 'tomato_layer', 'onion_layer'],
+    '74a445e7': ['grill_slot', 'patty_box', 'plate', 'fryer', 'fries'],
+    '0ad585ef': ['trash', 'soda_machine', 'soda_cup', 'oven', 'icecream_machine'],
+    'bee8077c': ['dough', 'pizza_base', 'pizza_burnt', 'pepperoni', 'mushroom'],
+    '993062fd': ['cone_1', 'cone_2', 'cone_3'],
+    'be7f137a': ['coin', 'star_on', 'star_off', 'lock', None, 'sweat'],  # keep the SVG spark (tinted particles)
+    'fbee09b8': ['customer_1_happy', 'customer_1_ok', 'customer_1_angry'],
+    '37352f3d': ['customer_2_happy', 'customer_2_ok', 'customer_2_angry'],
+    'be6dc940': ['customer_3_happy', 'customer_3_ok', 'customer_3_angry'],
+    '724135c6': ['customer_4_happy', 'customer_4_ok', 'customer_4_angry'],
+    '176a2e02': ['customer_5_happy', 'customer_5_ok', 'customer_5_angry'],
+}
+# Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
+# The body box (what the game sizes to) is the first key's own size.
+GROUPS = [
+    ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
+    ['pizza_base', 'pizza_burnt'],
+    ['cone_1', 'cone_2', 'cone_3'],
+] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)]
+
+MAX_SIDE = {'customer': 420, 'default': 360, 'machine': 420}
+MACHINES = {'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box'}
+
+BACKGROUNDS = {
+    # key: (file prefix, crop box in source px, output width)
+    'bg_wall': ('374c9adb', (0, 158, 3168, 891), 1920),
+    'bg_kitchen': ('a09cc597', (0, 330, 3168, 1305), 1920),
+}
+
+
+def green_excess(im):
+    r, g, b = im.split()
+    return ImageChops.subtract(g, ImageChops.lighter(r, b))
+
+
+def key_out(im):
+    """RGBA with the green screen (and its drop shadows) removed and green spill cut back."""
+    ge = green_excess(im)
+    w, h = im.size
+    # Background region = green pixels connected to the sheet border. Flood-filled at half
+    # size; MinFilter first so thin dark outlines still wall off green items (lettuce, mint).
+    loose = ge.point(lambda v: 255 if v > 45 else 0).filter(ImageFilter.MinFilter(3))
+    small = loose.resize((w // 2, h // 2), Image.NEAREST)
+    sw, sh = small.size
+    for seed in [(0, 0), (sw - 1, 0), (0, sh - 1), (sw - 1, sh - 1), (sw // 2, 0), (sw // 2, sh - 1)]:
+        if small.getpixel(seed) == 255:
+            ImageDraw.floodfill(small, seed, 128)
+    region = small.point(lambda v: 255 if v == 128 else 0).resize((w, h), Image.NEAREST)
+    region = region.filter(ImageFilter.MaxFilter(7))
+    # soft key inside the region: opaque below 40 excess, clear above 100
+    soft = ge.point(lambda v: 255 if v <= 40 else (0 if v >= 100 else int((100 - v) * 255 / 60)))
+    alpha = ImageChops.lighter(soft, ImageChops.invert(region))
+    # strong green anywhere (holes inside onion rings, the lock shackle) goes too;
+    # the greenest real ingredient (lettuce) peaks around 70
+    hard = ge.point(lambda v: 255 if v <= 78 else (0 if v >= 100 else int((100 - v) * 255 / 22)))
+    alpha = ImageChops.darker(alpha, hard)
+    # despill: inside the region pull green down to max(r, b) + 12
+    r, g, b = im.split()
+    cap = ImageChops.add(ImageChops.lighter(r, b), Image.new('L', im.size, 12))
+    spill = ImageChops.lighter(region, ImageChops.invert(hard))
+    g2 = Image.composite(ImageChops.darker(g, cap), g, spill)
+    out = Image.merge('RGBA', (r, g2, b, alpha))
+    return out
+
+
+def split_columns(rgba, min_gap=18, min_w=40):
+    a = rgba.getchannel('A').point(lambda v: 255 if v > 60 else 0)
+    w, h = a.size
+    prof = a.resize((w, 1), Image.BOX)
+    cols = [prof.getpixel((x, 0)) > 1 for x in range(w)]
+    runs, start, gap = [], None, 0
+    for x, on in enumerate(cols + [False] * (min_gap + 1)):
+        if on:
+            if start is None:
+                start = x
+            gap = 0
+            end = x
+        elif start is not None:
+            gap += 1
+            if gap > min_gap:
+                if end - start + 1 >= min_w:
+                    runs.append((start, end + 1))
+                start = None
+    items = []
+    for x0, x1 in runs:
+        crop = rgba.crop((x0, 0, x1, h))
+        bb = crop.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
+        items.append(crop.crop(bb))
+    return items
+
+
+def bottom_center_x(img):
+    """x centre of the lowest solid row: shirt hem, cone tip, patty base."""
+    a = img.getchannel('A')
+    w, h = img.size
+    for y in range(h - 1, -1, -1):
+        xs = [x for x in range(w) if a.getpixel((x, y)) > 128]
+        if len(xs) > w * 0.05:
+            return (xs[0] + xs[-1]) / 2
+    return w / 2
+
+
+def max_side(key):
+    if key.startswith('customer'):
+        return MAX_SIDE['customer']
+    return MAX_SIDE['machine'] if key in MACHINES else MAX_SIDE['default']
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    sprites = {}
+    for prefix, keys in SHEETS.items():
+        path = os.path.join(SRC, f'{prefix}-image.jpg')
+        rgba = key_out(Image.open(path).convert('RGB'))
+        items = split_columns(rgba)
+        if len(items) != len(keys):
+            sys.exit(f'{prefix}: found {len(items)} items, expected {len(keys)} ({[i.size for i in items]})')
+        for key, img in zip(keys, items):
+            if key:
+                sprites[key] = img
+
+    manifest = {}
+    grouped = set()
+    for group in GROUPS:
+        imgs = [sprites[k] for k in group]
+        cxs = [bottom_center_x(i) for i in imgs]
+        left = max(cx for cx in cxs)
+        right = max(i.width - cx for i, cx in zip(imgs, cxs))
+        cw, ch = int(left + right) + 2, max(i.height for i in imgs) + 2
+        body = imgs[0]
+        for k, img, cx in zip(group, imgs, cxs):
+            canvas = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
+            canvas.paste(img, (int(round(left - cx)) + 1, ch - img.height - 1))
+            sprites[k] = canvas
+            # body box: the first key's footprint, sitting at the bottom centre
+            manifest[k] = {'bw': body.width / cw, 'bh': body.height / ch, 'by': 1 - body.height / 2 / ch}
+            grouped.add(k)
+
+    for key, img in sprites.items():
+        m = max_side(key)
+        s = min(1.0, m / max(img.size))
+        if s < 1:
+            img = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS)
+        img.save(os.path.join(OUT, f'{key}.webp'), 'WEBP', quality=88, method=6)
+        entry = manifest.get(key, {'bw': 1, 'bh': 1, 'by': 0.5})
+        manifest[key] = {'w': img.width, 'h': img.height, **{k: round(v, 4) for k, v in entry.items()}}
+
+    for key, (prefix, box, width) in BACKGROUNDS.items():
+        img = Image.open(os.path.join(SRC, f'{prefix}-image.jpg')).convert('RGB').crop(box)
+        img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
+        img.save(os.path.join(OUT, f'{key}.webp'), 'WEBP', quality=84, method=6)
+        manifest[key] = {'w': img.width, 'h': img.height, 'bw': 1, 'bh': 1, 'by': 0.5}
+
+    with open(MANIFEST, 'w', encoding='utf-8') as f:
+        json.dump(dict(sorted(manifest.items())), f, indent=1)
+        f.write('\n')
+    total = sum(os.path.getsize(os.path.join(OUT, f'{k}.webp')) for k in manifest)
+    print(f'{len(manifest)} images, {total // 1024} KB')
+
+
+if __name__ == '__main__':
+    main()

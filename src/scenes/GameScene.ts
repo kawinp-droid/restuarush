@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddTopping } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
 import { createRound, serve, tick, type RoundEvent, type RoundState } from '../core/round';
@@ -235,10 +236,10 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(COLORS.nightDeep, 0.78).fillRoundedRect(x - w / 2, y - h / 2, w, h, 18);
     g.lineStyle(2, COLORS.lavender, 0.5).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 18);
     if (label) {
-      this.add.image(x, y - 26, 'lock').setDisplaySize(52, 52).setDepth(61);
+      fit(this.add.image(x, y - 26, 'lock'), 52, 52).setDepth(61);
       text(this, x, y + 34, `ปลดล็อก\nด่าน ${level}`, 24, '#ffffff', true).setDepth(61).setAlign('center');
     } else {
-      this.add.image(x, y, 'lock').setDisplaySize(44, 44).setDepth(61);
+      fit(this.add.image(x, y, 'lock'), 44, 44).setDepth(61);
     }
     // Swallows taps so locked stations do nothing.
     this.add.zone(x, y, w, h).setInteractive().setDepth(62);

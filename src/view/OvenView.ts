@@ -4,6 +4,7 @@ import type { Oven } from '../core/stations';
 import type { KitchenStats, PizzaTopping } from '../core/types';
 import { makeDraggable, type DropTarget } from './drag';
 import { pizzaImage } from './items';
+import { fit } from './art';
 import { DOUGH_X, MUSHROOM_X, OVEN, PEPPERONI_X, PIZZA_PREP, ROW_D_Y } from './layout';
 import { bar, COLORS, tile } from './ui';
 
@@ -36,7 +37,7 @@ export class OvenView {
     this.prepC.setInteractive({ useHandCursor: true });
     makeDraggable(scene, this.prepC, { canDrag: () => getPrep().hasBase, targets: h.targets, onDrop: h.onPrepDrop });
 
-    scene.add.image(OVEN.x, OVEN.y, 'oven').setDisplaySize(160, 120).setDepth(30);
+    fit(scene.add.image(OVEN.x, OVEN.y, 'oven'), 160, 140).setDepth(30);
     this.g = scene.add.graphics().setDepth(32);
     this.outC = scene.add.container(OVEN.x, OVEN.y + 6).setSize(100, 100).setDepth(41);
     this.outC.setInteractive({ useHandCursor: true });
@@ -68,7 +69,7 @@ export class OvenView {
         if (o.phase === 'baking') img.setAlpha(0.6);
         this.outC.add(img);
       } else if (o.phase === 'burnt') {
-        this.outC.add(this.scene.add.image(0, 0, 'pizza_burnt').setDisplaySize(84, 84));
+        this.outC.add(fit(this.scene.add.image(0, 0, 'pizza_burnt'), 84, 84));
       }
     }
     this.g.clear();

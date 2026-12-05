@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Customer } from '../core/customers';
 import { BUBBLE_TOP, COUNTER_Y, CUSTOMER_HIT_W, CUSTOMER_Y } from './layout';
+import { fit, RASTER } from './art';
 import { itemIcon } from './items';
 import { bar, COLORS, text } from './ui';
 
@@ -18,17 +19,23 @@ export class CustomerView {
   private bubbleBottom = 0;
   private bubbleW = 0;
   private faceKey = 'face_happy';
+  private moodPrefix: string | null;
 
   constructor(private scene: Phaser.Scene, readonly x: number, readonly customer: Customer) {
     const big = customer.type === 'bigOrder';
     const bodyW = big ? 146 : 128;
-    this.body = scene.add.image(0, 0, `customer_${(customer.id % 5) + 1}`);
-    this.body.setDisplaySize(bodyW, bodyW * (140 / 120));
+    const n = (customer.id % 5) + 1;
+    // AI art has one picture per mood; the SVG fallback is a body plus a face overlay
+    this.moodPrefix = RASTER[`customer_${n}_happy`] ? `customer_${n}_` : null;
+    this.body = scene.add.image(0, 0, this.moodPrefix ? `${this.moodPrefix}happy` : `customer_${n}`);
+    if (this.moodPrefix) fit(this.body, bodyW + 12, big ? 176 : 164);
+    else this.body.setDisplaySize(bodyW, bodyW * (140 / 120));
     // Face overlay shares the body's 120x140 frame.
     this.face = scene.add.image(0, 0, 'face_happy').setDisplaySize(this.body.displayWidth, this.body.displayHeight);
+    this.face.setVisible(!this.moodPrefix);
     const parts: Phaser.GameObjects.GameObject[] = [this.body, this.face];
     if (customer.type === 'impatient') {
-      parts.push(scene.add.image(bodyW * 0.38, -this.body.displayHeight * 0.3, 'sweat').setDisplaySize(26, 29));
+      parts.push(fit(scene.add.image(this.body.displayWidth * 0.36, -this.body.displayHeight * 0.3, 'sweat'), 26, 30));
     }
     const bodyC = scene.add.container(0, CUSTOMER_Y, parts);
 
@@ -86,10 +93,13 @@ export class CustomerView {
     this.barG.clear();
     bar(this.barG, BUBBLE_X + this.bubbleW / 2, BUBBLE_TOP + this.bubbleBottom + 14, Math.max(84, this.bubbleW - 20), 10, frac, color);
     const key = frac > 0.5 ? 'face_happy' : frac > 0.25 ? 'face_ok' : 'face_angry';
-    if (key !== this.faceKey) {
-      this.faceKey = key;
-      this.face.setTexture(key);
-    }
+    if (key !== this.faceKey) this.setMood(key);
+  }
+
+  private setMood(key: string): void {
+    this.faceKey = key;
+    if (this.moodPrefix) this.body.setTexture(this.moodPrefix + key.slice(5));
+    else this.face.setTexture(key);
   }
 
   reject(): void {
@@ -98,12 +108,12 @@ export class CustomerView {
   }
 
   leaveAngry(): void {
-    this.face.setTexture('face_angry');
+    this.setMood('face_angry');
     this.scene.tweens.add({ targets: this.root, alpha: 0, y: this.root.y + 40, duration: 400, onComplete: () => this.root.destroy() });
   }
 
   leaveHappy(): void {
-    this.face.setTexture('face_happy');
+    this.setMood('face_happy');
     this.scene.tweens.add({ targets: this.root, alpha: 0, y: this.root.y - 30, duration: 350, delay: 150, onComplete: () => this.root.destroy() });
   }
 }

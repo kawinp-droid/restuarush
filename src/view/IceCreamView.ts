@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { iceScoops, type IceCream } from '../core/stations';
+import { fit } from './art';
 import { makeDraggable, type DropTarget } from './drag';
 import { CONE, ICE } from './layout';
 import { createPointerOwner } from './pointerOwner';
@@ -10,7 +11,7 @@ export class IceCreamView {
   constructor(scene: Phaser.Scene, private m: IceCream, h: {
     onHoldStart: () => void; onHoldEnd: () => void; onConeDrop: (t: DropTarget) => boolean; targets: () => DropTarget[];
   }) {
-    const machine = scene.add.image(ICE.x, ICE.y, 'icecream_machine').setDisplaySize(118, 128).setDepth(30);
+    const machine = fit(scene.add.image(ICE.x, ICE.y, 'icecream_machine'), 124, 136).setDepth(30);
     machine.setInteractive({ useHandCursor: true });
     // Only the finger that started the hold can end it (a second thumb tapping elsewhere must not).
     const finger = createPointerOwner();
@@ -22,7 +23,8 @@ export class IceCreamView {
     });
     machine.on('pointerout', end);
     scene.input.on('pointerup', end);
-    this.cone = scene.add.image(CONE.x, CONE.y, 'cone_1').setDisplaySize(72, 94).setDepth(33);
+    // cones share one canvas sized from the 1-scoop cone: more scoops rise above it
+    this.cone = fit(scene.add.image(CONE.x, CONE.y, 'cone_1'), 86, 100).setDepth(33);
     this.cone.setInteractive({ useHandCursor: true });
     makeDraggable(scene, this.cone, { canDrag: () => m.cone > 0, targets: h.targets, onDrop: h.onConeDrop });
   }
@@ -32,7 +34,7 @@ export class IceCreamView {
     this.cone.setVisible(n > 0);
     if (n > 0) {
       const key = `cone_${n}`;
-      if (this.cone.texture.key !== key) this.cone.setTexture(key).setDisplaySize(72, 94);
+      if (this.cone.texture.key !== key) this.cone.setTexture(key);
     }
     this.cone.setAlpha(this.m.holding ? 0.7 : 1);
   }

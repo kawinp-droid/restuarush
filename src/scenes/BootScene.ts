@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets';
+import { RASTER, rasterKeys } from '../view/art';
 import { sfx, unlockAudio } from '../audio';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
 
@@ -15,7 +16,12 @@ export class BootScene extends Phaser.Scene {
       bar.fillStyle(COLORS.ink, 1).fillRoundedRect(440, 400, 400, 32, 16);
       bar.fillStyle(COLORS.tomato, 1).fillRoundedRect(446, 406, 388 * p, 20, 10);
     });
-    for (const key of ASSET_KEYS) this.load.svg(key, `assets/${key}.svg`);
+    // AI raster art where it exists, the original SVG otherwise
+    for (const key of ASSET_KEYS) {
+      if (RASTER[key]) this.load.image(key, `assets/${key}.webp`);
+      else this.load.svg(key, `assets/${key}.svg`);
+    }
+    for (const key of rasterKeys(ASSET_KEYS)) this.load.image(key, `assets/${key}.webp`);
   }
 
   async create(): Promise<void> {
