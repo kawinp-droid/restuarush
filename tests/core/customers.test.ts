@@ -80,3 +80,12 @@ test('no order has more than 4 items, even a big order late in the game', () => 
     }
   }
 });
+
+test('big orders are only drinks and ice cream', () => {
+  const rng = createRng(41);
+  for (let i = 0; i < 300; i++) {
+    for (const it of generateOrderItems(getLevelSpec(30), rng, 'bigOrder')) expect(['soda', 'icecream']).toContain(it.kind);
+    // before ice cream unlocks (level 16) a big order is all drinks
+    for (const it of generateOrderItems(getLevelSpec(12), rng, 'bigOrder')) expect(it.kind).toBe('soda');
+  }
+});

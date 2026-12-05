@@ -110,7 +110,7 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
     title: 'tut.special.title',
     customers: [
       { items: [{ kind: 'burger', toppings: [] }], type: 'impatient' },
-      { items: [{ kind: 'burger', toppings: ['tomato'] }, { kind: 'fries' }, { kind: 'soda' }], type: 'bigOrder' },
+      { items: [{ kind: 'soda' }, { kind: 'soda' }, { kind: 'soda' }], type: 'bigOrder' },
     ],
     steps: [ok('tut.special.impatient', 'customer0'), ok('tut.special.big', 'customer1')],
   },

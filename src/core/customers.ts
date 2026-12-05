@@ -37,8 +37,11 @@ export const MAX_ORDER_ITEMS = 4;
 
 export function generateOrderItems(spec: LevelSpec, rng: Rng, type: CustomerType): OrderItem[] {
   const count = Math.min(MAX_ORDER_ITEMS, type === 'bigOrder' ? spec.maxItemsPerOrder + 1 : randInt(rng, 1, spec.maxItemsPerOrder));
+  // a big order is a round of drinks and ice cream (drawn fanned out like a hand of cards)
+  const light = spec.menu.filter((k) => k === 'soda' || k === 'icecream');
+  const menu = type === 'bigOrder' && light.length > 0 ? light : spec.menu;
   const items: OrderItem[] = [];
-  for (let i = 0; i < count; i++) items.push(makeItem(pick(rng, spec.menu), spec, rng));
+  for (let i = 0; i < count; i++) items.push(makeItem(pick(rng, menu), spec, rng));
   return items;
 }
 

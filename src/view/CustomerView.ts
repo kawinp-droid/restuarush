@@ -3,6 +3,7 @@ import type { Customer } from '../core/customers';
 import { BUBBLE_TOP, COUNTER_Y, CUSTOMER_HIT_W, CUSTOMER_Y } from './layout';
 import { fit, RASTER } from './art';
 import { itemIcon } from './items';
+import type { OrderItem } from '../core/types';
 import { bar, COLORS, text } from './ui';
 
 const BUBBLE_X = 64;
@@ -11,6 +12,33 @@ const BUBBLE_X = 64;
 const ICON = 90;
 
 interface BubbleLayout { bw: number; bh: number; at(i: number): { cx: number; cy: number } }
+
+const VIP_RED = 0xe0283a;
+
+/** Big orders (drinks and ice cream) are cards held fanned out, like a hand of cards. */
+const CARD = { w: 60, h: 106 };
+const FAN_STEP = 40;
+const FAN_DEG = 7;
+
+function fanLayout(n: number): BubbleLayout {
+  const mid = (n - 1) / 2;
+  return {
+    bw: CARD.w + (n - 1) * FAN_STEP + 24,
+    bh: CARD.h + 30,
+    // the outer cards dip a little, as in a hand
+    at: (i) => ({ cx: 12 + CARD.w / 2 + i * FAN_STEP, cy: 14 + CARD.h / 2 + Math.abs(i - mid) * 5 }),
+  };
+}
+
+function card(scene: Phaser.Scene, it: OrderItem): Phaser.GameObjects.Container {
+  const g = scene.add.graphics();
+  g.fillStyle(COLORS.ink, 1).fillRoundedRect(-CARD.w / 2 - 3, -CARD.h / 2 - 3, CARD.w + 6, CARD.h + 6, 12);
+  g.fillStyle(0xfff8ef, 1).fillRoundedRect(-CARD.w / 2, -CARD.h / 2, CARD.w, CARD.h, 10);
+  const icon = itemIcon(scene, it, CARD.h * 0.86);
+  const b = icon.getBounds();
+  icon.setScale(Math.min(1, (CARD.w - 6) / b.width, (CARD.h - 8) / b.height));
+  return scene.add.container(0, 0, [g, icon]);
+}
 
 /** One or two columns of order icons. */
 function bubbleLayout(n: number): BubbleLayout {
@@ -57,27 +85,42 @@ export class CustomerView {
 
     // Order bubble to the right of the customer, tail pointing at them.
     const items = customer.order.items;
-    const L = bubbleLayout(items.length);
+    const fan = customer.type === 'bigOrder';
+    const L = fan ? fanLayout(items.length) : bubbleLayout(items.length);
     const { bw, bh } = L;
+    // VIP (the impatient customer): a thick red frame says "serve me first"
+    const vip = customer.type === 'impatient';
+    const frame = vip ? VIP_RED : COLORS.ink;
+    const fw = vip ? 6 : 3;
     this.bubbleBottom = bh;
     this.bubbleW = bw;
     const bub = scene.add.graphics();
     const ty = Math.min(bh - 24, 44);
     bub.fillStyle(0x000000, 0.3).fillRoundedRect(3, 6, bw, bh, 18);
-    bub.fillStyle(COLORS.ink, 1).fillRoundedRect(-3, -3, bw + 6, bh + 6, 20);
-    bub.fillTriangle(0, ty - 15, 0, ty + 15, -20, ty + 4);
+    bub.fillStyle(frame, 1).fillRoundedRect(-fw, -fw, bw + 2 * fw, bh + 2 * fw, 18 + fw);
+    bub.fillTriangle(0, ty - 15 - fw, 0, ty + 15 + fw, -20 - fw, ty + 4);
     bub.fillStyle(0xffffff, 1).fillRoundedRect(0, 0, bw, bh, 18);
     bub.fillTriangle(2, ty - 11, 2, ty + 11, -15, ty + 4);
-    bub.fillStyle(0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
+    bub.fillStyle(vip ? 0xffe1e3 : 0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
     const bubbleParts: Phaser.GameObjects.GameObject[] = [bub];
+    if (vip) {
+      // on the bottom edge: the top bar would hide a tag above the bubble
+      const tag = scene.add.graphics().fillStyle(VIP_RED, 1).fillRoundedRect(bw / 2 - 28, bh - 14, 56, 22, 9);
+      bubbleParts.push(tag, text(scene, bw / 2, bh - 3, 'VIP', 18, '#ffffff', true).setOrigin(0.5));
+    }
     items.forEach((it, i) => {
       const { cx, cy } = L.at(i);
-      const icon = itemIcon(scene, it, ICON);
+      const icon = fan ? card(scene, it) : itemIcon(scene, it, ICON);
       icon.setPosition(cx, cy);
-      const check = text(scene, cx + ICON * 0.3, cy + ICON * 0.22, '✓', 34, '#3bc45a', true).setVisible(false);
+      if (fan) icon.setAngle((i - (items.length - 1) / 2) * FAN_DEG);
+      const check = fan
+        ? text(scene, 0, CARD.h * 0.22, '✓', 34, '#3bc45a', true).setOrigin(0.5).setVisible(false)
+        : text(scene, cx + ICON * 0.3, cy + ICON * 0.22, '✓', 34, '#3bc45a', true).setVisible(false);
+      if (fan) (icon as Phaser.GameObjects.Container).add(check);
       this.icons.push(icon);
       this.checks.push(check);
-      bubbleParts.push(icon, check);
+      bubbleParts.push(icon);
+      if (!fan) bubbleParts.push(check);
     });
     const bubbleC = scene.add.container(BUBBLE_X, BUBBLE_TOP, bubbleParts);
 
