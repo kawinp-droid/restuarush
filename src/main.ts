@@ -3,6 +3,7 @@ import '@fontsource/kanit/700.css';
 import Phaser from 'phaser';
 import { suspendAudio, unlockAudio } from './audio';
 import { showIosInstallHint } from './install/iosHint';
+import { fitGameBox, showViewportDebug } from './install/viewport';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -10,6 +11,9 @@ import { LevelMapScene } from './scenes/LevelMapScene';
 import { ResultScene } from './scenes/ResultScene';
 import { RankingScene } from './scenes/RankingScene';
 import { ShopScene } from './scenes/ShopScene';
+
+const box = document.getElementById('game')!;
+fitGameBox(box);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -25,14 +29,17 @@ const game = new Phaser.Game({
 // iOS (home-screen app especially) settles the safe-area insets and the viewport after rotating or
 // launching without a window resize Phaser trusts, leaving the canvas taller than the screen and its
 // top and bottom cut off. Re-measure whenever the game box changes size, and once more after it settles.
-const box = document.getElementById('game')!;
 const remeasure = (): void => {
+  fitGameBox(box);
   game.scale.refresh();
-  setTimeout(() => game.scale.refresh(), 250);
+  setTimeout(() => { fitGameBox(box); game.scale.refresh(); }, 250);
 };
-new ResizeObserver(remeasure).observe(box);
+new ResizeObserver(() => game.scale.refresh()).observe(box);
+window.addEventListener('resize', remeasure);
 window.addEventListener('orientationchange', remeasure);
 window.visualViewport?.addEventListener('resize', remeasure);
+window.visualViewport?.addEventListener('scroll', remeasure);
+if (new URLSearchParams(location.search).has('debug')) showViewportDebug(box);
 
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
 
