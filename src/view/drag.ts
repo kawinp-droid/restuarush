@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { createPointerOwner } from './pointerOwner';
 
 export interface DropTarget {
   id: string;
@@ -19,39 +20,69 @@ const PAD = 24;
 
 type DragObj = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Depth;
 
-/** Top-level objects only (not inside containers). The object always returns to its home position afterwards. */
+/** Top-level objects only (not inside containers). The object always returns to its home position afterwards.
+ *  Home position is fixed at creation; only one finger at a time can tap or drag the object. */
 export function makeDraggable(scene: Phaser.Scene, obj: DragObj, opts: DragOpts): void {
   let dragged = false;
-  let homeX = obj.x;
-  let homeY = obj.y;
-  let homeDepth = obj.depth;
+  let animating = false;
+  const homeX = obj.x;
+  const homeY = obj.y;
+  const homeDepth = obj.depth;
+  let baseScale = obj.scale || 1;
+  const finger = createPointerOwner();
+  const settle = (): void => {
+    scene.tweens.killTweensOf(obj);
+    animating = false;
+  };
   scene.input.setDraggable(obj);
-  obj.on('pointerdown', () => { dragged = false; });
-  obj.on('pointerup', () => { if (!dragged) opts.onTap?.(); });
-  obj.on('dragstart', () => {
-    if (!opts.canDrag()) return;
-    dragged = true;
-    homeX = obj.x; homeY = obj.y; homeDepth = obj.depth;
-    obj.setDepth(1000);
-    scene.tweens.add({ targets: obj, scale: (obj.scale || 1) * 1.08, duration: 80 });
+  obj.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    if (!finger.claim(p.id)) return;
+    dragged = false;
   });
-  obj.on('drag', (_p: Phaser.Input.Pointer, x: number, y: number) => {
-    if (!dragged) return;
+  obj.on('pointerup', (p: Phaser.Input.Pointer) => {
+    if (!finger.owns(p.id)) return;
+    if (!dragged) {
+      finger.release(p.id);
+      opts.onTap?.();
+    }
+  });
+  // Safety net: a finger lifted elsewhere without dragging must not keep the object claimed.
+  scene.input.on('pointerup', (p: Phaser.Input.Pointer) => { if (!dragged) finger.release(p.id); });
+  obj.on('dragstart', (p: Phaser.Input.Pointer) => {
+    if (!finger.claim(p.id) || !opts.canDrag()) return;
+    // A bounce or scale tween may still be running from the last drop: finish it at rest first.
+    if (!animating) baseScale = obj.scale || 1;
+    settle();
+    obj.setPosition(homeX, homeY).setScale(baseScale);
+    dragged = true;
+    obj.setDepth(1000);
+    animating = true;
+    scene.tweens.add({ targets: obj, scale: baseScale * 1.08, duration: 80 });
+  });
+  obj.on('drag', (p: Phaser.Input.Pointer, x: number, y: number) => {
+    if (!dragged || !finger.owns(p.id)) return;
     obj.setPosition(x, y);
   });
   obj.on('dragend', (p: Phaser.Input.Pointer) => {
+    if (!finger.owns(p.id)) return;
+    finger.release(p.id);
     if (!dragged) return;
+    dragged = false;
+    settle();
     obj.setDepth(homeDepth);
-    scene.tweens.add({ targets: obj, scale: (obj.scale || 1) / 1.08, duration: 80 });
     const hit = opts.targets().find((t) => {
       const b = t.bounds();
       return b !== null && Phaser.Geom.Rectangle.Contains(new Phaser.Geom.Rectangle(b.x - PAD, b.y - PAD, b.width + PAD * 2, b.height + PAD * 2), p.worldX, p.worldY);
     });
     if (hit && opts.onDrop(hit)) {
       opts.afterDrop?.();
-      obj.setPosition(homeX, homeY);
+      obj.setPosition(homeX, homeY).setScale(baseScale);
     } else {
-      scene.tweens.add({ targets: obj, x: homeX, y: homeY, duration: 150, ease: 'Back.Out' });
+      animating = true;
+      scene.tweens.add({
+        targets: obj, x: homeX, y: homeY, scale: baseScale, duration: 150, ease: 'Back.Out',
+        onComplete: () => { animating = false; },
+      });
     }
   });
 }

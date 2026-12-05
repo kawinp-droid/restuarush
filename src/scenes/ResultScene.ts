@@ -1,10 +1,9 @@
 import Phaser from 'phaser';
 import { LEVEL_CAP } from '../core/config';
 import { getLevelSpec } from '../core/levels';
-import { recordRound } from '../core/save';
 import type { Stars } from '../core/types';
 import { sfx } from '../audio';
-import { updateSave } from '../saveStore';
+import { getSave } from '../saveStore';
 import { H, W } from '../view/layout';
 import { button, COLORS, panel, text } from '../view/ui';
 
@@ -17,7 +16,8 @@ export class ResultScene extends Phaser.Scene {
 
   create(data: ResultData): void {
     const { level, coins, stars } = data;
-    const save = updateSave((s) => recordRound(s, level, coins, stars));
+    // Display only: GameScene already saved this round when time ran out.
+    const save = getSave();
     const target = getLevelSpec(level).targetCoins;
     const passed = stars > 0;
 

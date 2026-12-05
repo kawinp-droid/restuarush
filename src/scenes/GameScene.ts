@@ -8,7 +8,8 @@ import {
 } from '../core/stations';
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
 import { kitchenStats } from '../core/upgrades';
-import { getSave } from '../saveStore';
+import { getSave, updateSave } from '../saveStore';
+import { recordRound } from '../core/save';
 import { sfx, unlockAudio } from '../audio';
 import { AssemblyView } from '../view/AssemblyView';
 import { CustomerView } from '../view/CustomerView';
@@ -361,6 +362,8 @@ export class GameScene extends Phaser.Scene {
 
   private finish(coins: number, stars: 0 | 1 | 2 | 3): void {
     this.finished = true;
+    // Save right away: the app may be closed or evicted while the banner shows.
+    updateSave((sv) => recordRound(sv, this.level, coins, stars));
     this.syncAll();
     sfx(stars > 0 ? 'win' : 'lose');
     const g = this.add.graphics().setDepth(90);
