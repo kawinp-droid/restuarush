@@ -174,6 +174,13 @@ export function iceHoldEnd(m: IceCream): void {
   m.cone = iceScoops(m.holdT);
 }
 
+/** Tap on the machine while a cone waits: one more scoop (max 3). */
+export function iceAddScoop(m: IceCream): boolean {
+  if (m.holding || m.cone === 0 || m.cone === 3) return false;
+  m.cone = (m.cone + 1) as 2 | 3;
+  return true;
+}
+
 export function iceTake(m: IceCream): OrderItem | null {
   if (m.cone === 0) return null;
   const item: OrderItem = { kind: 'icecream', scoops: m.cone };

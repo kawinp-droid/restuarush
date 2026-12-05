@@ -1,0 +1,25 @@
+{
+  "hash": "0355c013",
+  "configHash": "1c46c5f9",
+  "lockfileHash": "01fa55b7",
+  "browserHash": "37abcd88",
+  "optimized": {
+    "phaser": {
+      "src": "../../node_modules/phaser/dist/phaser.js",
+      "file": "phaser.js",
+      "fileHash": "38b4b752",
+      "needsInterop": true
+    },
+    "zzfx": {
+      "src": "../../node_modules/zzfx/ZzFX.js",
+      "file": "zzfx.js",
+      "fileHash": "a07d4bcf",
+      "needsInterop": false
+    }
+  },
+  "chunks": {
+    "chunk-BUSYA2B4": {
+      "file": "chunk-BUSYA2B4.js"
+    }
+  }
+}

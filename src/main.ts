@@ -21,6 +21,18 @@ const game = new Phaser.Game({
   scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene],
 });
 
+// iOS (home-screen app especially) settles the safe-area insets and the viewport after rotating or
+// launching without a window resize Phaser trusts, leaving the canvas taller than the screen and its
+// top and bottom cut off. Re-measure whenever the game box changes size, and once more after it settles.
+const box = document.getElementById('game')!;
+const remeasure = (): void => {
+  game.scale.refresh();
+  setTimeout(() => game.scale.refresh(), 250);
+};
+new ResizeObserver(remeasure).observe(box);
+window.addEventListener('orientationchange', remeasure);
+window.visualViewport?.addEventListener('resize', remeasure);
+
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
 
 // Freeze the round when the phone locks or the player switches apps.

@@ -108,7 +108,7 @@ describe('fryer', () => {
 });
 
 import {
-  createIceCream, createOven, createSoda, iceHoldEnd, iceHoldStart, iceTake, iceTick,
+  createIceCream, createOven, createSoda, iceAddScoop, iceHoldEnd, iceHoldStart, iceTake, iceTick,
   ovenInsert, ovenTake, ovenTick, ovenTrash, sodaStart, sodaTake, sodaTick,
 } from '../../src/core/stations';
 import { createPizzaPrep, prepAddBase, prepAddTopping } from '../../src/core/assembly';
@@ -197,6 +197,19 @@ describe('ice cream', () => {
     expect(iceTake(m)).toEqual({ kind: 'icecream', scoops: 2 });
     expect(m.cone).toBe(0);
     expect(iceTake(m)).toBeNull();
+  });
+  test('tapping the machine with a cone waiting adds a scoop, up to 3', () => {
+    const m = hold(0.2);
+    expect(m.cone).toBe(1);
+    expect(iceAddScoop(m)).toBe(true);
+    expect(m.cone).toBe(2);
+    expect(iceAddScoop(m)).toBe(true);
+    expect(m.cone).toBe(3);
+    expect(iceAddScoop(m)).toBe(false);
+    expect(m.cone).toBe(3);
+  });
+  test('no scoop to add onto without a cone', () => {
+    expect(iceAddScoop(createIceCream())).toBe(false);
   });
   test('releasing without holding does nothing', () => {
     const m = createIceCream();

@@ -4,7 +4,7 @@ import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepA
 import { MENU_UNLOCK } from '../core/config';
 import { createRound, serve, tick, type RoundEvent, type RoundState } from '../core/round';
 import {
-  fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash, iceHoldEnd, iceHoldStart, iceTake,
+  fryerStart, fryerTakePortion, grillFlip, grillPlace, grillTake, grillTrash, iceHoldEnd, iceAddScoop, iceHoldStart, iceTake,
   ovenInsert, ovenTake, ovenTrash, sodaStart, sodaTake,
 } from '../core/stations';
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
@@ -117,7 +117,12 @@ export class GameScene extends Phaser.Scene {
     });
     this.iceV = new IceCreamView(this, this.s.icecream, {
       targets,
-      onHoldStart: () => { if (has('icecream') && iceHoldStart(this.s.icecream)) sfx('tap'); },
+      onHoldStart: () => {
+        if (!has('icecream')) return;
+        // empty machine: hold to fill; a cone already waiting: each tap adds a scoop
+        if (iceHoldStart(this.s.icecream)) sfx('tap');
+        else if (iceAddScoop(this.s.icecream)) sfx('ready');
+      },
       onHoldEnd: () => {
         if (!this.s.icecream.holding) return;
         iceHoldEnd(this.s.icecream);
@@ -419,5 +424,5 @@ const INTROS: { level: number; title: string; icon: string; body: string }[] = [
   { level: MENU_UNLOCK.pizza, title: 'เมนูใหม่: พิซซ่า!', icon: 'pizza_base',
     body: 'แตะแป้ง ใส่หน้าถ้าลูกค้าสั่ง ลากเข้าเตาอบ พออบเสร็จก็ลากไปเสิร์ฟ อย่าปล่อยไว้นานจนไหม้' },
   { level: MENU_UNLOCK.icecream, title: 'เมนูใหม่: ไอศกรีม!', icon: 'cone_3',
-    body: 'กดค้างที่เครื่องไอศกรีม ยิ่งกดนานยิ่งได้หลายลูก (สูงสุด 3) ปล่อยมือแล้วลากไปเสิร์ฟ' },
+    body: 'แตะเครื่องไอศกรีมได้ 1 ลูก แตะซ้ำเพิ่มทีละลูก (สูงสุด 3) หรือกดค้างให้ไหลเอง แล้วลากไปเสิร์ฟ' },
 ];
