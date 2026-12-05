@@ -1,2 +1,2 @@
-/** Build time, injected by vite.config.ts. */
-declare const __BUILD__: string;
+/** App version from package.json, injected by vite.config.ts. */
+declare const __VERSION__: string;

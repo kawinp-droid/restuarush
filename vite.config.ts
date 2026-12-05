@@ -1,13 +1,16 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
+
+const VERSION: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 const BASE = '/restuarush/';
 
 export default defineConfig({
   base: BASE,
   build: { chunkSizeWarningLimit: 2000 },
-  // shown on the start screen so a phone can tell which version it is running
-  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(5, 16).replace('T', ' ')) },
+  // shown on the start screen so a phone can tell which version it is running; bump package.json on each release
+  define: { __VERSION__: JSON.stringify(VERSION) },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',

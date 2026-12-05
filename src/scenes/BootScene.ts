@@ -50,7 +50,7 @@ export class BootScene extends Phaser.Scene {
     nightBg(this, 360);
     text(this, 640, 290, 'Restuarush', 96, TXT.pink, true).setStroke(INK, 14);
     const tap = text(this, 640, 520, t('boot.tap'), 48, '#ffffff', true);
-    text(this, 640, 690, `v ${__BUILD__}`, 20, TXT.soft).setAlpha(0.6);
+    text(this, 640, 690, `v${__VERSION__}`, 20, TXT.soft).setAlpha(0.6);
     this.tweens.add({ targets: tap, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
     this.input.once('pointerup', () => {
       unlockAudio();
