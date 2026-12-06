@@ -58,9 +58,9 @@ export let CHICKEN_X = 348;
 /** Half-height of a pizza board; the board is an oval 1.14 x this wide, 0.8 x this tall. */
 export const BOARD_R = 62;
 export const boardAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(485), y: 412 }, { x: kx(485), y: 526 }] : [{ x: kx(485), y: 466 }]);
-export let DOUGH_X = 462;
+export let DOUGH_X = 474;
 export let PEPPERONI_X = 564;
-export let MUSHROOM_X = 666;
+export let MUSHROOM_X = 654;
 /** Two ovens are one two-deck oven picture; each pizza sits on its deck's floor. */
 export let OVEN_DOUBLE = { x: 644, y: 462, w: 160, h: 240 };
 export const ovenAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(644), y: 452 }, { x: kx(644), y: 532 }] : [{ x: kx(644), y: 456 }]);
@@ -90,14 +90,17 @@ export let TRASH = { x: 1206, y: ROW_C_Y };
 
 /** Spread the kitchen over the visible width `left`..`right` (never narrower than the design). */
 export function layoutKitchen(left: number, right: number): void {
+  // a margin at both ends keeps the stations close together instead of stretched to the screen edge
+  const pad = Math.min(48, Math.max(0, (right - left - W) / 2));
+  left += pad; right -= pad;
   span = right - left > W ? { left, f: (right - left) / W } : { left: 0, f: 1 };
   SODA = machineAt(346);
   ICE = machineAt(522);
   POTATO_X = kx(262);
   CHICKEN_X = kx(348);
-  DOUGH_X = kx(462);
+  DOUGH_X = kx(474);
   PEPPERONI_X = kx(564);
-  MUSHROOM_X = kx(666);
+  MUSHROOM_X = kx(654);
   OVEN_DOUBLE = { x: kx(644), y: 462, w: 160, h: 240 };
   BUN_X = kx(777);
   LETTUCE_X = kx(857);
