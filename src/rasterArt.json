@@ -300,6 +300,27 @@
   "bh": 1,
   "by": 0.5
  },
+ "helper_fries": {
+  "w": 303,
+  "h": 420,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "helper_icecream": {
+  "w": 264,
+  "h": 420,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "helper_soda": {
+  "w": 236,
+  "h": 420,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "icecream_machine": {
   "w": 271,
   "h": 420,

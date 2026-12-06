@@ -47,6 +47,10 @@ SHEETS = {
     '48ef5301': ['neon_1', 'neon_2', 'neon_3'],
     'ea30eaae': ['counter_1', 'counter_2', 'counter_3'],
     '2782ad63': ['delivery_bag', 'delivery_bag_full'],
+    # helper turnaround sheets: only the front view is used
+    'd821da20': ['helper_soda', None, None, None],
+    'e49341b6': ['helper_fries', None, None, None],
+    'b9648909': ['helper_icecream', None, None, None],
     # regular customers, three moods each (docs/art-request-05)
     '7cbfaa55': ['regular_1_happy', 'regular_1_ok', 'regular_1_angry'],
     '83d0c54a': ['regular_2_happy', 'regular_2_ok', 'regular_2_angry'],
@@ -196,7 +200,7 @@ def bottom_center_x(img):
 
 
 def max_side(key):
-    if key.startswith(('customer', 'regular')):
+    if key.startswith(('customer', 'regular', 'helper')):
         return MAX_SIDE['customer']
     return MAX_SIDE['machine'] if key in MACHINES else MAX_SIDE['default']
 

@@ -503,10 +503,23 @@ export class GameScene extends Phaser.Scene {
     };
     for (const { spot } of this.s.helpers) {
       const { x, y } = where[spot];
-      const face = RASTER[`helper_${spot}`] ? fit(this.add.image(0, -30, `helper_${spot}`), 56, 56) : null;
+      const parts: Phaser.GameObjects.GameObject[] = [];
+      const key = `helper_${spot}`;
+      if (RASTER[key]) {
+        // the helper's head in a round frame, sitting on the tag
+        const R = 26, cy = -R - 4;
+        parts.push(this.add.graphics().fillStyle(COLORS.ink, 1).fillCircle(0, cy, R + 3).fillStyle(0xfff4fa, 1).fillCircle(0, cy, R));
+        const face = this.add.image(0, 0, key).setOrigin(0.5, 0);
+        // the circle shows the face: about 0.38 of the picture's height, centred a third of the way down
+        const sc = (R * 2) / (face.height * 0.38);
+        face.setScale(sc).setY(cy - face.height * 0.33 * sc);
+        const mask = this.make.graphics({}, false).fillStyle(0xffffff).fillCircle(x, y + cy, R);
+        face.setMask(mask.createGeometryMask());
+        parts.push(face);
+      }
       const g = this.add.graphics().fillStyle(COLORS.ink, 1).fillRoundedRect(-36, -13, 72, 26, 11).fillStyle(0xff5fa2, 1).fillRoundedRect(-34, -11, 68, 22, 9);
-      const label = text(this, 0, 0, t('helper.badge'), 16, '#ffffff', true).setOrigin(0.5);
-      this.add.container(x, y, face ? [face, g, label] : [g, label]).setDepth(58);
+      parts.push(g, text(this, 0, 0, t('helper.badge'), 16, '#ffffff', true).setOrigin(0.5));
+      this.add.container(x, y, parts).setDepth(58);
     }
   }
 
