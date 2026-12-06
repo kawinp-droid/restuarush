@@ -94,3 +94,12 @@ test('fryer speed shortens fries and chicken alike', () => {
   expect(s.fryerSec).toBeCloseTo(5 * 0.85);
   expect(s.chickenSec).toBeCloseTo(8 * 0.85);
 });
+
+test('a second pizza board once pizza is unlocked', () => {
+  expect(kitchenStats({}).pizzaBoards).toBe(1);
+  expect(kitchenStats({ pizza2: 1 }).pizzaBoards).toBe(2);
+  expect(kitchenStats({ pizza2: 5 }).pizzaBoards).toBe(2);
+  expect(upgradeCost(def('pizza2'), 0)).toBe(200);
+  expect(isUpgradeVisible(def('pizza2'), 10)).toBe(false);
+  expect(isUpgradeVisible(def('pizza2'), 11)).toBe(true);
+});

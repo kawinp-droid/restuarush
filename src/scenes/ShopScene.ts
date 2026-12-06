@@ -13,7 +13,7 @@ import { t } from '../i18n';
 const ICON: Record<UpgradeId, string> = {
   grillSpeed: 'grill_slot', grillSlots: 'grill_slot', grillBurn: 'patty_cooked', fryerSpeed: 'fryer', fryerPortions: 'fries',
   decor: 'customer_3_happy', sign: 'star_on', sodaSpeed: 'soda_machine', ovenSpeed: 'oven', counter: 'customer_1_happy',
-  plate2: 'plate', soda2: 'soda_cup', oven2: 'oven', ice2: 'cone_2', fryer2: 'fryer', openHours: 'coin',
+  plate2: 'plate', soda2: 'soda_cup', oven2: 'oven', pizza2: 'pizza_base', ice2: 'cone_2', fryer2: 'fryer', openHours: 'coin',
 };
 
 const LIST_TOP = 104;

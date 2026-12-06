@@ -13,7 +13,7 @@ import { kitchenStats, type UpgradeId } from './upgrades';
  * and the player serves one practice customer. Each tutorial is shown once (save.tutorials).
  */
 const FOODS = ['burger', 'fries', 'soda', 'pizza', 'icecream', 'chicken'] as const;
-const EQUIPMENT = ['grill', 'plate2', 'soda2', 'oven2', 'ice2', 'fryer2', 'counter'] as const;
+const EQUIPMENT = ['grill', 'plate2', 'soda2', 'oven2', 'pizza2', 'ice2', 'fryer2', 'counter'] as const;
 export const TUTORIAL_IDS = [...FOODS, 'special', ...EQUIPMENT] as const;
 export type TutorialId = (typeof TUTORIAL_IDS)[number];
 
@@ -27,7 +27,7 @@ export type TutAct =
 /** Places on screen the hand can point at; the scene turns them into coordinates. */
 export type TutSpot =
   | 'pattyBox' | 'grillPatty' | 'grill' | 'grill0' | 'bun' | 'lettuce' | 'plate0' | 'plate1' | 'potato' | 'chickenTray' | 'fryer' | 'fryer1' | 'fries' | 'soda'
-  | 'cup0' | 'cup1' | 'dough' | 'pepperoni' | 'prep' | 'oven0' | 'oven1' | 'ice' | 'cone0' | 'cone1'
+  | 'cup0' | 'cup1' | 'dough' | 'pepperoni' | 'prep' | 'prep1' | 'oven0' | 'oven1' | 'ice' | 'cone0' | 'cone1'
   | 'customer0' | 'customer1' | 'counter';
 
 export interface TutStep {
@@ -99,8 +99,8 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
     title: 'intro.pizza.title',
     customers: [{ items: [{ kind: 'pizza', topping: 'pepperoni' }] }],
     steps: [
-      { text: 'tut.pizza.dough', at: 'dough', to: 'prep', allow: 'dough', done: (s) => s.pizzaPrep.hasBase || ovenBusy(s) },
-      { text: 'tut.pizza.topping', at: 'pepperoni', to: 'prep', allow: 'pepperoni', done: (s) => s.pizzaPrep.topping === 'pepperoni' || ovenBusy(s) },
+      { text: 'tut.pizza.dough', at: 'dough', to: 'prep', allow: 'dough', done: (s) => s.pizzaPreps[0].hasBase || ovenBusy(s) },
+      { text: 'tut.pizza.topping', at: 'pepperoni', to: 'prep', allow: 'pepperoni', done: (s) => s.pizzaPreps[0].topping === 'pepperoni' || ovenBusy(s) },
       { text: 'tut.pizza.oven', at: 'prep', to: 'oven0', allow: 'prep', done: ovenBusy },
       { text: 'tut.pizza.serve', waitText: 'tut.pizza.wait', at: 'oven0', to: 'customer0', allow: 'pizza', ready: (s) => s.ovens.some((o) => o.phase === 'done') },
     ],
@@ -130,6 +130,7 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
   },
   soda2: { title: 'tut.soda2.title', customers: [], steps: [ok('tut.soda2.body', 'cup1')] },
   oven2: { title: 'tut.oven2.title', customers: [], steps: [ok('tut.oven2.body', 'oven1')] },
+  pizza2: { title: 'tut.pizza2.title', customers: [], steps: [ok('tut.pizza2.body', 'prep1')] },
   ice2: { title: 'tut.ice2.title', customers: [], steps: [ok('tut.ice2.body', 'cone1')] },
   fryer2: { title: 'tut.fryer2.title', customers: [], steps: [ok('tut.fryer2.body', 'fryer1')] },
   counter: { title: 'tut.counter.title', customers: [], steps: [ok('tut.counter.body', 'counter')] },
@@ -142,7 +143,7 @@ export function pendingTutorials(seen: readonly string[], spec: LevelSpec, stats
     pizza: spec.menu.includes('pizza'), icecream: spec.menu.includes('icecream'), chicken: spec.menu.includes('chicken'),
     special: spec.specialChance > 0,
     grill: stats.grillSlots > GRILL_SLOTS, plate2: stats.plates > 1, soda2: stats.sodaCups > 1,
-    oven2: stats.ovens > 1, ice2: stats.iceMachines > 1, fryer2: stats.fryers > 1, counter: stats.customerSlots > CUSTOMER_SLOTS,
+    oven2: stats.ovens > 1, pizza2: stats.pizzaBoards > 1, ice2: stats.iceMachines > 1, fryer2: stats.fryers > 1, counter: stats.customerSlots > CUSTOMER_SLOTS,
   };
   return TUTORIAL_IDS.filter((id) => has[id] && !seen.includes(id));
 }

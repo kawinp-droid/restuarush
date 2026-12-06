@@ -23,6 +23,8 @@ export interface KitchenStats {
   chickenSec: number;
   fryerPortions: number;
   fryers: number;
+  /** Pizza boards to prepare pizzas on, each its own prep. */
+  pizzaBoards: number;
   sodaFillSec: number;
   ovenBakeSec: number;
   ovenBurnSec: number;

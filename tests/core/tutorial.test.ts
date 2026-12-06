@@ -101,3 +101,9 @@ test('the fries tutorial drags potatoes into the fryer; the chicken one drags ch
   s.fryers[0].food = 'chicken';
   expect(currentStep(TUTORIALS.chicken, s)?.at).toBe('fries');
 });
+
+test('the second pizza board gets its own short tutorial', () => {
+  const seen = ['burger', 'fries', 'soda', 'pizza', 'icecream', 'special'];
+  expect(pendingTutorials(seen, getLevelSpec(16), kitchenStats({ pizza2: 1 }))).toEqual(['pizza2']);
+  expect(TUTORIALS.pizza2.steps[0].at).toBe('prep1');
+});

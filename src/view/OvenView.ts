@@ -5,29 +5,30 @@ import type { KitchenStats, PizzaTopping } from '../core/types';
 import { makeDraggable, makeSource, type DropTarget } from './drag';
 import { pizzaImage } from './items';
 import { fit } from './art';
-import { DOUGH_X, MUSHROOM_X, OVEN_DOUBLE, ovenAt, ovenSize, PEPPERONI_X, PIZZA_PREP, ROW_D_Y, TILE } from './layout';
+import { BOARD_R, boardAt, DOUGH_X, MUSHROOM_X, OVEN_DOUBLE, ovenAt, ovenSize, PEPPERONI_X, ROW_D_Y, TILE } from './layout';
 import { bar, COLORS, tile } from './ui';
 
 export interface OvenHandlers {
-  /** Dough pulled from its tile and dropped on `t` (the pizza board). */
+  /** Dough pulled from its tile and dropped on `t` (a pizza board, `prep<i>`). */
   onDoughDrop: (t: DropTarget) => boolean;
-  /** A topping pulled from its tile and dropped on `t` (the pizza board). */
+  /** A topping pulled from its tile and dropped on `t` (a pizza board, `prep<i>`). */
   onToppingDrop: (tp: PizzaTopping, t: DropTarget) => boolean;
   /** A tile was tapped instead of dragged. */
   onTileTap: (tile: Phaser.GameObjects.Container) => void;
   prepTargets: () => DropTarget[];
-  /** Prep dropped somewhere (an oven or trash). */
-  onPrepDrop: (t: DropTarget) => boolean;
+  /** The pizza on board `i` dropped somewhere (an oven or trash). */
+  onPrepDrop: (i: number, t: DropTarget) => boolean;
   /** Pizza from oven `i` dropped on a customer or trash. */
   onPizzaDrop: (i: number, t: DropTarget) => boolean;
   targets: () => DropTarget[];
 }
 
-/** Pizza board, topping tiles and one or two ovens. */
+/** One or two pizza boards, topping tiles and one or two ovens. */
 export class OvenView {
-  readonly prepC: Phaser.GameObjects.Container;
-  private prepKey = '';
-  private prepImg: Phaser.GameObjects.Container | null = null;
+  readonly prepCs: Phaser.GameObjects.Container[] = [];
+  private prepKeys: string[] = [];
+  private prepImgs: (Phaser.GameObjects.Container | null)[] = [];
+  private boards: { x: number; y: number }[];
   private outs: Phaser.GameObjects.Container[] = [];
   private outKeys: string[] = [];
   private g: Phaser.GameObjects.Graphics;
@@ -35,18 +36,24 @@ export class OvenView {
   private size = ovenSize(1);
   readonly tiles: Record<string, Phaser.GameObjects.Container> = {};
 
-  constructor(private scene: Phaser.Scene, private getPrep: () => PizzaPrep, private ovens: Oven[], private stats: KitchenStats, h: OvenHandlers) {
-    const { x, y, r } = PIZZA_PREP;
-    const board = scene.add.graphics().setDepth(29);
-    // an oval board, seen at the same slant as the plates
+  constructor(private scene: Phaser.Scene, private getPreps: () => PizzaPrep[], private ovens: Oven[], private stats: KitchenStats, h: OvenHandlers) {
+    const r = BOARD_R;
     const rx = r * 1.14, ry = r * 0.8;
-    board.fillStyle(COLORS.ink, 1).fillEllipse(x, y + 6, rx * 2 + 6, ry * 2 + 6);
-    board.fillStyle(0x8a5a3a, 1).fillEllipse(x, y + 6, rx * 2, ry * 2);
-    board.fillStyle(COLORS.wood, 1).fillEllipse(x, y, rx * 2, ry * 2);
-    board.lineStyle(3, 0xe0b080, 1).strokeEllipse(x, y, rx * 2 - 22, ry * 2 - 18);
-    this.prepC = scene.add.container(x, y).setSize(r * 2 - 10, r * 2 - 10).setDepth(40);
-    this.prepC.setInteractive({ useHandCursor: true });
-    makeDraggable(scene, this.prepC, { canDrag: () => getPrep().hasBase, targets: h.targets, onDrop: h.onPrepDrop });
+    const board = scene.add.graphics().setDepth(29);
+    this.boards = boardAt(getPreps().length);
+    this.boards.forEach(({ x, y }, i) => {
+      // an oval board, seen at the same slant as the plates
+      board.fillStyle(COLORS.ink, 1).fillEllipse(x, y + 6, rx * 2 + 6, ry * 2 + 6);
+      board.fillStyle(0x8a5a3a, 1).fillEllipse(x, y + 6, rx * 2, ry * 2);
+      board.fillStyle(COLORS.wood, 1).fillEllipse(x, y, rx * 2, ry * 2);
+      board.lineStyle(3, 0xe0b080, 1).strokeEllipse(x, y, rx * 2 - 22, ry * 2 - 18);
+      const c = scene.add.container(x, y).setSize(rx * 2 - 10, ry * 2).setDepth(40);
+      c.setInteractive({ useHandCursor: true });
+      makeDraggable(scene, c, { canDrag: () => getPreps()[i].hasBase, targets: h.targets, onDrop: (t) => h.onPrepDrop(i, t) });
+      this.prepCs.push(c);
+      this.prepKeys.push('');
+      this.prepImgs.push(null);
+    });
 
     this.spots = ovenAt(ovens.length);
     this.size = ovenSize(ovens.length);
@@ -77,10 +84,11 @@ export class OvenView {
     source('mushroom', MUSHROOM_X, 56, (t) => h.onToppingDrop('mushroom', t));
   }
 
-  /** The pizza board, where dough and toppings are dropped. */
-  prepBounds(): Phaser.Geom.Rectangle {
-    const { x, y, r } = PIZZA_PREP;
-    return new Phaser.Geom.Rectangle(x - r, y - r, r * 2, r * 2);
+  /** Pizza board `i`, where dough and toppings are dropped. */
+  prepBounds(i: number): Phaser.Geom.Rectangle {
+    const { x, y } = this.boards[i];
+    const w = BOARD_R * 2.28, hh = BOARD_R * 1.6;
+    return new Phaser.Geom.Rectangle(x - w / 2, y - hh / 2, w, hh);
   }
 
   /** Drop zone of oven `i` in world coordinates. */
@@ -90,14 +98,15 @@ export class OvenView {
   }
 
   sync(): void {
-    const p = this.getPrep();
-    const key = `${p.hasBase}|${p.topping}`;
-    if (key !== this.prepKey) {
-      this.prepKey = key;
-      this.prepImg?.destroy();
-      this.prepImg = p.hasBase ? pizzaImage(this.scene, PIZZA_PREP.r * 1.7, p.topping) : null;
-      if (this.prepImg) this.prepC.add(this.prepImg);
-    }
+    this.getPreps().forEach((p, i) => {
+      const key = `${p.hasBase}|${p.topping}`;
+      if (key === this.prepKeys[i]) return;
+      this.prepKeys[i] = key;
+      this.prepImgs[i]?.destroy();
+      const img = p.hasBase ? pizzaImage(this.scene, BOARD_R * 1.6, p.topping) : null;
+      this.prepImgs[i] = img;
+      if (img) this.prepCs[i].add(img);
+    });
     this.g.clear();
     const barW = this.size.w - 24;
     const barDy = this.size.h / 2 + 8;

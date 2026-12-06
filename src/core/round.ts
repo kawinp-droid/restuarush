@@ -34,7 +34,8 @@ export interface RoundState {
   /** Plate that ingredient taps and grill patties go to. */
   activePlate: number;
   sodas: Soda[];
-  pizzaPrep: PizzaPrep;
+  /** One prep per pizza board. */
+  pizzaPreps: PizzaPrep[];
   ovens: Oven[];
   ices: IceCream[];
   /** Length of this round in seconds. */
@@ -67,7 +68,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     plates: many(stats.plates, createPlate),
     activePlate: 0,
     sodas: many(stats.sodaCups, createSoda),
-    pizzaPrep: createPizzaPrep(),
+    pizzaPreps: many(stats.pizzaBoards, createPizzaPrep),
     ovens: many(stats.ovens, createOven),
     ices: many(stats.iceMachines, createIceCream),
     roundSec: seconds,

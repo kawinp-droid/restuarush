@@ -142,7 +142,7 @@ test('round has phase 2 stations', () => {
   expect(s.sodas[0].phase).toBe('empty');
   expect(s.ovens[0].phase).toBe('empty');
   expect(s.ices[0].cone).toBe(0);
-  expect(s.pizzaPrep.hasBase).toBe(false);
+  expect(s.pizzaPreps[0].hasBase).toBe(false);
   s.sodas[0].phase = 'filling';
   s.sodas[0].t = 0;
   advance(s, 3.05);
@@ -197,4 +197,12 @@ test('a grilled patty goes to the selected plate, else the other free one', () =
 test('a round has one fryer per owned fryer', () => {
   expect(createRound(21, { ...baseStats, fryers: 2 }, 1).fryers).toHaveLength(2);
   expect(createRound(1, baseStats, 1).fryers).toHaveLength(1);
+});
+
+test('each pizza board has its own prep', () => {
+  const s = createRound(16, { ...baseStats, pizzaBoards: 2 }, 1);
+  expect(s.pizzaPreps.length).toBe(2);
+  s.pizzaPreps[1].hasBase = true;
+  expect(s.pizzaPreps[0].hasBase).toBe(false);
+  expect(createRound(16, baseStats, 1).pizzaPreps.length).toBe(1);
 });

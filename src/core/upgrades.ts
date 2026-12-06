@@ -6,7 +6,7 @@ import type { KitchenStats, MenuId } from './types';
 
 export type UpgradeId =
   | 'grillSpeed' | 'grillSlots' | 'grillBurn' | 'fryerSpeed' | 'fryerPortions' | 'decor' | 'sign'
-  | 'sodaSpeed' | 'ovenSpeed' | 'counter' | 'plate2' | 'soda2' | 'oven2' | 'ice2' | 'fryer2' | 'openHours';
+  | 'sodaSpeed' | 'ovenSpeed' | 'counter' | 'plate2' | 'soda2' | 'oven2' | 'pizza2' | 'ice2' | 'fryer2' | 'openHours';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -43,6 +43,8 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s, l) => { s.sodaCups += l; } },
   { id: 'oven2', maxLevel: 1, baseCost: 300, requires: 'pizza',
     apply: (s, l) => { s.ovens += l; } },
+  { id: 'pizza2', maxLevel: 1, baseCost: 200, requires: 'pizza',
+    apply: (s, l) => { s.pizzaBoards += l; } },
   { id: 'ice2', maxLevel: 1, baseCost: 300, requires: 'icecream',
     apply: (s, l) => { s.iceMachines += l; } },
   { id: 'fryer2', maxLevel: 1, baseCost: 250, requires: 'fries',
@@ -76,7 +78,7 @@ export function baseKitchenStats(): KitchenStats {
     grillCookSec: GRILL_COOK_SEC, grillSlots: GRILL_SLOTS, grillBurnSec: GRILL_BURN_SEC,
     fryerSec: FRYER_SEC, chickenSec: CHICKEN_SEC, fryerPortions: FRYER_PORTIONS, fryers: 1, sodaFillSec: SODA_FILL_SEC,
     ovenBakeSec: OVEN_BAKE_SEC, ovenBurnSec: OVEN_BURN_SEC, patienceMult: 1, tipMult: 1,
-    customerSlots: CUSTOMER_SLOTS, plates: 1, sodaCups: 1, ovens: 1, iceMachines: 1, openSec: OPEN_SEC,
+    customerSlots: CUSTOMER_SLOTS, plates: 1, sodaCups: 1, ovens: 1, pizzaBoards: 1, iceMachines: 1, openSec: OPEN_SEC,
   };
 }
 

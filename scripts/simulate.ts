@@ -83,9 +83,10 @@ function act(s: RoundState): number {
   if (wants('soda').length && sodaStart(s.sodas[0])) return ACTION_SEC;
   const pz = wants('pizza')[0]?.item;
   if (pz && pz.kind === 'pizza' && s.ovens[0].phase === 'empty') {
-    if (!s.pizzaPrep.hasBase) { prepAddBase(s.pizzaPrep); return ACTION_SEC; }
-    if (pz.topping && !s.pizzaPrep.topping) { prepAddTopping(s.pizzaPrep, pz.topping); return ACTION_SEC; }
-    ovenInsert(s.ovens[0], s.pizzaPrep); s.pizzaPrep = createPizzaPrep(); return ACTION_SEC;
+    const prep = s.pizzaPreps[0];
+    if (!prep.hasBase) { prepAddBase(prep); return ACTION_SEC; }
+    if (pz.topping && !prep.topping) { prepAddTopping(prep, pz.topping); return ACTION_SEC; }
+    ovenInsert(s.ovens[0], prep); s.pizzaPreps[0] = createPizzaPrep(); return ACTION_SEC;
   }
   const ic = wants('icecream')[0]?.item;
   if (ic && ic.kind === 'icecream' && s.ices[0].cone === 0) {
