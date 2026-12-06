@@ -18,7 +18,19 @@ const ICON: Record<UpgradeId, string> = {
   recipeChicken: 'chicken_fried', tipJar: 'shop_tipjar', sofa: 'shop_sofa',
 };
 
-const LIST_TOP = 104;
+/** The shop's tabs, left to right; every upgrade sits in one. */
+const TABS = ['kitchen', 'equip', 'shop', 'recipe'] as const;
+type Tab = (typeof TABS)[number];
+const TAB_OF: Record<UpgradeId, Tab> = {
+  grillSpeed: 'kitchen', grillSlots: 'kitchen', grillBurn: 'kitchen', fryerSpeed: 'kitchen', fryerPortions: 'kitchen',
+  sodaSpeed: 'kitchen', ovenSpeed: 'kitchen',
+  plate2: 'equip', soda2: 'equip', oven2: 'equip', pizza2: 'equip', ice2: 'equip', fryer2: 'equip', counter: 'equip',
+  decor: 'shop', sign: 'shop', tipJar: 'shop', sofa: 'shop', openHours: 'shop',
+  recipeBurger: 'recipe', recipeFries: 'recipe', recipeSoda: 'recipe', recipePizza: 'recipe', recipeIcecream: 'recipe',
+  recipeChicken: 'recipe',
+};
+const TAB_Y = 132;
+const LIST_TOP = 160;
 const ROW_H = 112;
 
 export interface ShopData { from: 'Menu' | 'Result'; level?: number }
@@ -31,6 +43,8 @@ export class ShopScene extends Phaser.Scene {
   private maxScroll = 0;
   private list: Phaser.GameObjects.Container | null = null;
   private listening = false;
+  /** The open tab; kept while the game runs so a purchase or a trip away comes back to it. */
+  private static tab: Tab | null = null;
 
   constructor() {
     super('Shop');
@@ -53,17 +67,24 @@ export class ShopScene extends Phaser.Scene {
     const list = this.add.container(0, 0);
     const g = this.add.graphics().setDepth(10);
     g.fillStyle(COLORS.nightDeep, 1).fillRect(FULL.x, FULL.y, FULL.w, 100 - FULL.y);
+    g.fillStyle(0x3d2c74, 1).fillRect(FULL.x, 100, FULL.w, LIST_TOP - 100);
     g.fillStyle(COLORS.ink, 1).fillRect(FULL.x, 98, FULL.w, 6);
     g.fillStyle(COLORS.mustard, 1).fillRect(FULL.x, 98, FULL.w, 3);
-    // header swallows taps so rows scrolled underneath it cannot be pressed
-    this.add.zone(W / 2, (100 + FULL.y) / 2, FULL.w, 100 - FULL.y).setInteractive().setDepth(10);
+    // header and tabs swallow taps so rows scrolled underneath them cannot be pressed
+    this.add.zone(W / 2, (LIST_TOP + FULL.y) / 2, FULL.w, LIST_TOP - FULL.y).setInteractive().setDepth(10);
     text(this, L + 180, 52, t('shop.title'), 44, '#ffffff', true).setOrigin(0, 0.5).setDepth(11);
     button(this, L + 90, 50, t('common.back'), () => this.back(), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
     coinBadge(this, save.coins);
 
     const top = highestUnlockedLevel(save);
+    const shown = UPGRADES.filter((u) => isUpgradeVisible(u, top));
+    const open = (u: (typeof UPGRADES)[number]) => upgradeCost(u, save.upgrades[u.id] ?? 0) !== null;
+    // first visit: the first tab with something left to buy
+    const tab = ShopScene.tab ?? TABS.find((tb) => shown.some((u) => TAB_OF[u.id] === tb && open(u))) ?? 'kitchen';
+    ShopScene.tab = tab;
+    this.tabs(tab, shown, save.coins);
     // what can still be bought first, maxed ones after, each group in the usual order
-    const visible = UPGRADES.filter((u) => isUpgradeVisible(u, top))
+    const visible = shown.filter((u) => TAB_OF[u.id] === tab)
       .sort((a, b) => Number(upgradeCost(a, save.upgrades[a.id] ?? 0) === null) - Number(upgradeCost(b, save.upgrades[b.id] ?? 0) === null));
     // Two columns of rows; the list scrolls when it is taller than the screen.
     const perCol = Math.ceil(visible.length / 2);
@@ -108,6 +129,25 @@ export class ShopScene extends Phaser.Scene {
 
     list.y = -this.scrollY;
     this.listenScroll();
+  }
+
+  /** The tab row; a green dot marks a tab with something the player can afford now. */
+  private tabs(current: Tab, shown: typeof UPGRADES, coins: number): void {
+    const tw = 230, gap = 14;
+    const x0 = W / 2 - ((TABS.length - 1) * (tw + gap)) / 2;
+    TABS.forEach((tb, i) => {
+      const items = shown.filter((u) => TAB_OF[u.id] === tb);
+      if (!items.length) return;
+      const on = tb === current;
+      const b = button(this, x0 + i * (tw + gap), TAB_Y, t(`shop.tab.${tb}`), () => {
+        if (tb === current) return;
+        ShopScene.tab = tb;
+        this.scrollY = 0;
+        this.create();
+      }, { w: tw, h: 46, size: 24, fill: on ? COLORS.mustard : 0x5a4a9a }).setDepth(12);
+      const buyable = items.some((u) => { const c = upgradeCost(u, getSave().upgrades[u.id] ?? 0); return c !== null && c <= coins; });
+      if (buyable && !on) b.add(this.add.circle(tw / 2 - 12, -14, 8, 0x5ee07a).setStrokeStyle(2, COLORS.ink));
+    });
   }
 
   /** Drag (or mouse wheel) scrolls the list; registered once per scene start. */

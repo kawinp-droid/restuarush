@@ -24,6 +24,10 @@ const th = {
   'shop.title': 'อัพเกรดร้าน',
   'shop.level': 'ระดับ {n}/{max}',
   'shop.maxed': 'เต็มแล้ว',
+  'shop.tab.kitchen': 'ครัว',
+  'shop.tab.equip': 'อุปกรณ์เพิ่ม',
+  'shop.tab.shop': 'ร้าน & ลูกค้า',
+  'shop.tab.recipe': 'สูตรลับ',
 
   'game.go': 'เปิดร้าน!',
   'game.letsGo': 'เริ่มเลย!',
@@ -283,6 +287,10 @@ const en: Record<TextKey, string> = {
   'shop.title': 'Shop Upgrades',
   'shop.level': 'Lv {n}/{max}',
   'shop.maxed': 'Maxed',
+  'shop.tab.kitchen': 'Kitchen',
+  'shop.tab.equip': 'Equipment',
+  'shop.tab.shop': 'Shop',
+  'shop.tab.recipe': 'Recipes',
 
   'game.go': 'Open!',
   'game.letsGo': "Let's go!",
