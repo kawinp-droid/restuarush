@@ -27,7 +27,7 @@ import { SodaView } from '../view/SodaView';
 import { drawStationZones, trayRect } from '../view/StationZones';
 import {
   BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, CHICKEN_X, DOUGH_X, friedAt, fryerAt, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X,
-  ovenAt, PATTY_BOX_X, POTATO_X, PEPPERONI_X, PIZZA_PREP, plateAt, ROW_C_Y, ROW_D_Y, SODA, TILE, TRASH, W,
+  kw, kx, layoutKitchen, ovenAt, PATTY_BOX_X, POTATO_X, PEPPERONI_X, PIZZA_PREP, plateAt, ROW_C_Y, ROW_D_Y, SODA, TILE, TRASH, W,
 } from '../view/layout';
 import {
   currentStep, pendingTutorials, practiceTick, TUTORIALS, tutorialRound, type TutAct, type TutorialId, type TutSpot, type TutStep,
@@ -123,6 +123,8 @@ export class GameScene extends Phaser.Scene {
     this.xs = customerXs(stats.customerSlots);
     this.customers = this.s.slots.map(() => null);
     this.drawBackground();
+    const view = edges(this);
+    layoutKitchen(view.left, view.right);
     drawStationZones(this);
     this.drawHud();
 
@@ -455,7 +457,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (!has('chicken')) this.lockedOverlay(CHICKEN_X, ROW_C_Y, 82, 118, MENU_UNLOCK.chicken, false);
     if (!has('pizza')) {
-      cover(2, 0, MENU_UNLOCK.pizza);
+      this.lockedOverlay(kx(583), 463, kw(270), 234, MENU_UNLOCK.pizza); // the board and the oven
       cover(2, 1, MENU_UNLOCK.pizza, false);
     }
   }

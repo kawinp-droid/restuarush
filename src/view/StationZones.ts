@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { kw, kx } from './layout';
 import { COLORS, shade } from './ui';
 
 export type Box = [x: number, y: number, w: number, h: number];
@@ -19,12 +20,15 @@ interface Zone {
 export const ZONES: Zone[] = [
   { block: [4, 336, 190, 378], color: 0x8fcfee, art: 'counter_blue', trays: [[12, 346, 174, 150], [12, 506, 174, 198]] }, // drinks + ice cream
   { block: [200, 336, 234, 378], color: 0xf0bf55, art: 'counter_yellow', trays: [[208, 346, 218, 92]], bins: [208, 590, 218, 116] }, // fryers
-  { block: [440, 336, 286, 378], color: 0xd99a62, art: 'counter_wood', trays: [[448, 346, 270, 234]], bins: [448, 590, 270, 116] }, // pizza
+  { block: [440, 336, 286, 378], color: 0xd99a62, art: 'counter_wood', trays: [[444, 356, 138, 138]], bins: [448, 590, 270, 116] }, // pizza: a tray under the board; the oven stands on the counter
   { block: [732, 336, 346, 378], color: 0x92d6a4, art: 'counter_green', trays: [[740, 346, 330, 234]], bins: [740, 590, 330, 116] }, // burgers
   { block: [1084, 336, 190, 378], color: 0x9a94b8, art: 'counter_steel', trays: [[1090, 368, 178, 208]], bins: [1090, 590, 178, 116] }, // grill
 ];
 
 const R = 18;
+
+/** A design box spread to this screen's width. */
+const onScreen = ([x, y, w, h]: Box): Box => [kx(x), y, kw(w), h];
 
 function block(g: Phaser.GameObjects.Graphics, [x, y, w, h]: Box, c: number): void {
   g.fillStyle(COLORS.ink, 1).fillRoundedRect(x - 3, y - 3, w + 6, h + 6, R + 3);
@@ -44,7 +48,7 @@ function tray(g: Phaser.GameObjects.Graphics, [x, y, w, h]: Box, c: number): voi
 /** Centre and size of tray `i` of zone `z`, for covering it (e.g. while locked). */
 export function trayRect(z: number, i: number): { x: number; y: number; w: number; h: number } {
   const z0 = ZONES[z];
-  const [x, y, w, h] = i < z0.trays.length ? z0.trays[i] : z0.bins!;
+  const [x, y, w, h] = onScreen(i < z0.trays.length ? z0.trays[i] : z0.bins!);
   return { x: x + w / 2, y: y + h / 2, w, h };
 }
 
@@ -57,9 +61,10 @@ export function drawStationZones(scene: Phaser.Scene): void {
   const art = (k: string) => scene.textures.exists(k);
   const g = scene.add.graphics().setDepth(2);
   for (const z of ZONES) {
-    if (art(z.art)) panel(scene, z.art, z.block, 0.55, [56, 56, 48, 78], 2);
-    else block(g, z.block, z.color);
-    for (const t of z.trays) {
+    const blk = onScreen(z.block);
+    if (art(z.art)) panel(scene, z.art, blk, 0.55, [56, 56, 48, 78], 2);
+    else block(g, blk, z.color);
+    for (const t of z.trays.map(onScreen)) {
       if (art('tray')) panel(scene, 'tray', t, 0.5, [52, 52, 50, 56], 3).setTint(shade(z.color, 1.45)); // the tray takes its station's colour
       else tray(g, t, z.color);
     }

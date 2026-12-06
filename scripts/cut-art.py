@@ -119,6 +119,41 @@ def split_columns(rgba, min_gap=18, min_w=40):
     return items
 
 
+# Counters and trays were drawn in perspective (narrower at the back) but everything standing on them
+# is drawn straight-on, so their top surface is warped back into a rectangle.
+RECTIFY = {'counter_blue', 'counter_yellow', 'counter_wood', 'counter_green', 'counter_steel', 'tray'}
+
+
+def rectify(img):
+    a = img.getchannel('A')
+    w, h = img.size
+
+    def edges(y):
+        xs = [x for x in range(w) if a.getpixel((x, y)) > 128]
+        return xs[0], xs[-1]
+    # the front lip starts where the sides stop slanting
+    yb = next(y for y in range(h // 2, h) if edges(y)[0] <= edges(h // 2)[0] - (edges(30)[0] - edges(h // 2)[0]) * 0 and edges(y)[0] <= 3)
+    l30, r30 = edges(30)
+    lb, rb = edges(yb)
+    lt = l30 - (lb - l30) * 30 / (yb - 30)
+    rt = r30 + (r30 - rb) * 30 / (yb - 30)
+    top = img.crop((0, 0, w, yb)).transform((w, yb), Image.QUAD, (lt, 0, lb, yb, rb, yb, rt, 0), Image.BICUBIC)
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    out.paste(img.crop((0, yb, w, h)), (0, yb))
+    out.alpha_composite(top, (0, 0))
+    return out
+
+
+def smooth_middle(img):
+    """The blue counter's tile seams run through where food stands: blur them out of the flat middle."""
+    w, h = img.size
+    box = (int(w * 0.13), int(h * 0.12), int(w * 0.87), int(h * 0.7))
+    mid = img.crop(box).filter(ImageFilter.MedianFilter(13))
+    out = img.copy()
+    out.paste(mid, box[:2])
+    return out
+
+
 def bottom_center_x(img):
     """x centre of the lowest solid row: shirt hem, cone tip, patty base."""
     a = img.getchannel('A')
@@ -151,7 +186,9 @@ def main():
             sys.exit(f'{prefix}: found {len(items)} items, expected {len(keys)} ({[i.size for i in items]})')
         for key, img in zip(keys, items):
             if key:
-                sprites[key] = img
+                sprites[key] = rectify(img) if key in RECTIFY else img
+                if key == 'counter_blue':
+                    sprites[key] = smooth_middle(sprites[key])
 
     manifest = {}
     grouped = set()
