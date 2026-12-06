@@ -17,8 +17,11 @@ import { RankingScene } from './scenes/RankingScene';
 import { ShopScene } from './scenes/ShopScene';
 import { setLang, t } from './i18n';
 import { getSave } from './saveStore';
+import { startVersionGate } from './net/versionGate';
 
 setLang(getSave().lang);
+// an out-of-date copy gets a wall saying to close and reopen the app
+startVersionGate();
 
 const box = document.getElementById('game')!;
 fitGameBox(box);
