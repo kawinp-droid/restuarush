@@ -1,5 +1,6 @@
 import { LEVEL_CAP } from './config';
 import { defaultDecor, parseDecor, type DecorState } from './decor';
+import { defaultThemes, parseThemes, type ThemeState } from './themes';
 import { parseDaily, type DailyMissions } from './missions';
 import { parseFriends, type Friends } from './regulars';
 import { parseHelperLevels, parseHelpers, type HelperLevels, type HelperState } from './helpers';
@@ -28,6 +29,8 @@ export interface SaveData {
   daily: DailyMissions | null;
   /** Shop decor bought and put up (core/decor). */
   decor: DecorState;
+  /** Shop themes bought and the one up (core/themes). */
+  themes: ThemeState;
   /** Friendship points with each regular (core/regulars). */
   friends: Friends;
   /** Helpers hired today (core/helpers); null until the first hire. */
@@ -41,7 +44,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], daily: null, decor: defaultDecor(), friends: {}, helpers: null, helperLevels: {},
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {},
   };
 }
 
@@ -86,6 +89,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   if (typeof raw.syncPending === 'boolean') out.syncPending = raw.syncPending;
   out.daily = parseDaily(raw.daily);
   out.decor = parseDecor(raw.decor);
+  out.themes = parseThemes(raw.themes);
   out.friends = parseFriends(raw.friends);
   out.helpers = parseHelpers(raw.helpers);
   out.helperLevels = parseHelperLevels(raw.helperLevels);

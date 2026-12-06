@@ -83,6 +83,10 @@ BACKGROUNDS = {
     'bg_wall': ('374c9adb', (0, 158, 3168, 891), 1920),
     'bg_kitchen': ('a09cc597', (0, 330, 3168, 1305), 1920),
 }
+# Shop themes (docs/art-request-09) are drawn over the two pictures above, maybe at another size:
+# crop the same share of each. key -> (file prefix, the original it was drawn from)
+THEME_BACKGROUNDS = {
+}
 
 
 def green_excess(im):
@@ -259,7 +263,13 @@ def main():
         entry = manifest.get(key, {'bw': 1, 'bh': 1, 'by': 0.5})
         manifest[key] = {'w': img.width, 'h': img.height, **{k: round(v, 4) for k, v in entry.items()}}
 
-    for key, (prefix, box, width) in BACKGROUNDS.items():
+    jobs = dict(BACKGROUNDS)
+    for key, (prefix, like) in THEME_BACKGROUNDS.items():
+        _, box, width = BACKGROUNDS[like]
+        src = Image.open(os.path.join(SRC, f'{prefix}-image.jpg'))
+        fy = src.height / 1344
+        jobs[key] = (prefix, (0, round(box[1] * fy), src.width, round(box[3] * fy)), width)
+    for key, (prefix, box, width) in jobs.items():
         img = Image.open(os.path.join(SRC, f'{prefix}-image.jpg')).convert('RGB').crop(box)
         img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
         img.save(os.path.join(OUT, f'{key}.webp'), 'WEBP', quality=84, method=6)

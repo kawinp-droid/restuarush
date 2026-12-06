@@ -52,9 +52,21 @@ function start(): void {
   a.play().catch(retryOnTap);
 }
 
-/** Start the song, or keep it going if it already is. The track name is kept for callers: both use the one song. */
-export function playMusic(_track: TrackName): void {
+/** The kitchen's song when the shop theme brings its own (public/audio/bgm_<theme>.mp3); null for the usual one. */
+let kitchenSong: string | null = null;
+export function setKitchenSong(file: string | null): void {
+  kitchenSong = file ? `${import.meta.env.BASE_URL}audio/${file}` : null;
+}
+
+/** Start the song, or keep it going if it already is. The kitchen plays its theme's song where there is one. */
+export function playMusic(track: TrackName): void {
   wanted = true;
+  const src = track === 'kitchen' && kitchenSong ? kitchenSong : SRC;
+  const a = audio();
+  if (!a.src.endsWith(src)) {
+    a.pause();
+    a.src = src;
+  }
   if (el) el.playbackRate = 1;
   if (muted) return;
   try { start(); } catch { /* music is optional */ }

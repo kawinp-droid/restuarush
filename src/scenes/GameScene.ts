@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { centerView, edges, FULL } from '../view/screen';
-import { musicJingle, playMusic, setMusicTempo, stopMusic } from '../music';
+import { musicJingle, playMusic, setKitchenSong, setMusicTempo, stopMusic } from '../music';
+import { themeArt, themeReady } from '../view/themes';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping, type PizzaPrep } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
@@ -59,6 +60,8 @@ export class GameScene extends Phaser.Scene {
   private sodaV!: SodaView;
   private iceV!: IceCreamView;
   private ovenV!: OvenView;
+  /** The shop theme's pictures and song for this round. */
+  private theme = themeArt('diner');
   /** The server helper, when one is hired today. */
   private serverV: ServerView | null = null;
   private trash!: Phaser.GameObjects.Container;
@@ -110,6 +113,9 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     centerView(this);
     this.input.dragDistanceThreshold = 8;
+    const theme = getSave().themes.current;
+    this.theme = themeReady(this, theme) ? themeArt(theme) : themeArt('diner');
+    setKitchenSong(this.theme.song);
     playMusic('kitchen');
     const stats = this.stats();
     const seed = (Date.now() ^ (this.level * 7919)) >>> 0;
@@ -440,10 +446,10 @@ export class GameScene extends Phaser.Scene {
         this.add.image(dx, y, key).setOrigin(0).setDisplaySize(W, h).setFlipX(dx !== 0).setDepth(depth);
       }
     };
-    strip('bg_wall', 0, COUNTER_Y, 0);
+    strip(this.theme.wall, 0, COUNTER_Y, 0);
     // counter is drawn above customers so their bodies tuck behind it
     strip('counter', COUNTER_Y, KITCHEN_Y - COUNTER_Y + 10, 20);
-    strip('bg_kitchen', KITCHEN_Y + 8, H - KITCHEN_Y - 8, 1);
+    strip(this.theme.kitchen, KITCHEN_Y + 8, H - KITCHEN_Y - 8, 1);
     this.drawDecor();
   }
 
