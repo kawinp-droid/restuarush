@@ -32,6 +32,9 @@ SHEETS = {
     # upgraded equipment (docs/art-request-01)
     'ee8ca624': ['oven_double'],
     '35f6b949': ['icecream_machine_double'],
+    # station counters, trays and bins (docs/art-request-02); a two-row sheet: 'prefix@y0-y1' cuts one row
+    'e25e6478@0-780': ['counter_blue', 'counter_yellow', 'counter_wood', 'counter_green'],
+    'e25e6478@780-1536': [None, 'counter_steel', 'tray', 'ingredient_bin'],  # the second mint counter is a spare
 }
 # Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
 # The body box (what the game sizes to) is the first key's own size.
@@ -42,7 +45,7 @@ GROUPS = [
 ] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)]
 
 MAX_SIDE = {'customer': 420, 'default': 360, 'machine': 420}
-MACHINES = {'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box', 'oven_double', 'icecream_machine_double'}
+MACHINES = {'counter_blue', 'counter_yellow', 'counter_wood', 'counter_green', 'counter_steel', 'tray', 'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box', 'oven_double', 'icecream_machine_double'}
 
 BACKGROUNDS = {
     # key: (file prefix, crop box in source px, output width)
@@ -133,8 +136,12 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     sprites = {}
     for prefix, keys in SHEETS.items():
-        path = os.path.join(SRC, f'{prefix}-image.jpg')
-        rgba = key_out(Image.open(path).convert('RGB'))
+        prefix, _, rows = prefix.partition('@')
+        src = Image.open(os.path.join(SRC, f'{prefix}-image.jpg')).convert('RGB')
+        if rows:
+            y0, y1 = (int(v) for v in rows.split('-'))
+            src = src.crop((0, y0, src.width, y1))
+        rgba = key_out(src)
         items = split_columns(rgba)
         if len(items) != len(keys):
             sys.exit(f'{prefix}: found {len(items)} items, expected {len(keys)} ({[i.size for i in items]})')

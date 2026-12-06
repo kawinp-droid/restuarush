@@ -7,17 +7,19 @@ interface Zone {
   /** Counter block under the whole station. */
   block: Box;
   color: number;
+  /** Counter picture (docs/art-request-02). */
+  art: string;
   /** Inset trays the food and ingredients sit on. */
   trays: Box[];
 }
 
 /** Five stations, each its own counter block in its own colour, with trays for what sits on it. */
 export const ZONES: Zone[] = [
-  { block: [6, 336, 200, 378], color: 0x8fcfee, trays: [[16, 346, 180, 150], [16, 506, 180, 198]] }, // drinks + ice cream
-  { block: [212, 336, 124, 378], color: 0xf0bf55, trays: [[220, 346, 108, 92], [220, 606, 108, 100]] }, // fryer + trash
-  { block: [342, 336, 300, 378], color: 0xd99a62, trays: [[350, 346, 284, 246], [350, 602, 284, 104]] }, // pizza
-  { block: [648, 336, 406, 378], color: 0x92d6a4, trays: [[656, 346, 390, 246], [656, 602, 390, 104]] }, // burgers
-  { block: [1060, 336, 214, 378], color: 0x9a94b8, trays: [[1068, 334, 198, 272], [1068, 606, 198, 100]] }, // grill
+  { block: [6, 336, 200, 378], color: 0x8fcfee, art: 'counter_blue', trays: [[16, 346, 180, 150], [16, 506, 180, 198]] }, // drinks + ice cream
+  { block: [212, 336, 124, 378], color: 0xf0bf55, art: 'counter_yellow', trays: [[220, 346, 108, 92], [220, 606, 108, 100]] }, // fryer + trash
+  { block: [342, 336, 300, 378], color: 0xd99a62, art: 'counter_wood', trays: [[350, 346, 284, 246], [350, 602, 284, 104]] }, // pizza
+  { block: [648, 336, 406, 378], color: 0x92d6a4, art: 'counter_green', trays: [[656, 346, 390, 246], [656, 602, 390, 104]] }, // burgers
+  { block: [1060, 336, 214, 378], color: 0x9a94b8, art: 'counter_steel', trays: [[1068, 334, 198, 272], [1068, 606, 198, 100]] }, // grill
 ];
 
 const R = 18;
@@ -43,10 +45,20 @@ export function trayRect(z: number, i: number): { x: number; y: number; w: numbe
   return { x: x + w / 2, y: y + h / 2, w, h };
 }
 
+/** Stretch a picture over a box without distorting its rim: corners keep their size, scaled by `s`. */
+function panel(scene: Phaser.Scene, key: string, [x, y, w, h]: Box, s: number, edge: [l: number, r: number, t: number, b: number], depth: number): Phaser.GameObjects.NineSlice {
+  return scene.add.nineslice(x + w / 2, y + h / 2, key, undefined, w / s, h / s, ...edge).setScale(s).setDepth(depth);
+}
+
 export function drawStationZones(scene: Phaser.Scene): void {
+  const art = (k: string) => scene.textures.exists(k);
   const g = scene.add.graphics().setDepth(2);
   for (const z of ZONES) {
-    block(g, z.block, z.color);
-    for (const t of z.trays) tray(g, t, z.color);
+    if (art(z.art)) panel(scene, z.art, z.block, 0.55, [56, 56, 48, 78], 2);
+    else block(g, z.block, z.color);
+    for (const t of z.trays) {
+      if (art('tray')) panel(scene, 'tray', t, 0.5, [52, 52, 50, 56], 3).setTint(shade(z.color, 1.45)); // the tray takes its station's colour
+      else tray(g, t, z.color);
+    }
   }
 }

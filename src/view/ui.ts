@@ -98,6 +98,18 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
 
 /** Square tappable kitchen tile with an icon. */
 export function tile(scene: Phaser.Scene, x: number, y: number, key: string, onTap: () => void, size = 96, iconScale = 0.72, fill = 0xf4f1ff): Phaser.GameObjects.Container {
+  // an ingredient bin picture when there is one (docs/art-request-02), else a drawn card
+  if (scene.textures.exists('ingredient_bin')) {
+    const bin = scene.add.image(0, 0, 'ingredient_bin');
+    bin.setScale((size + 8) / Math.max(bin.width, bin.height));
+    const img = scene.add.image(0, -size * 0.1, key);
+    img.setScale((size * iconScale * 1.05) / Math.max(img.width, img.height));
+    const c = scene.add.container(x, y, [bin, img]).setSize(size, size + 6);
+    c.setInteractive({ useHandCursor: true });
+    c.on('pointerdown', () => pressPop(scene, c, 0.9));
+    c.on('pointerup', onTap);
+    return c;
+  }
   const g = scene.add.graphics();
   g.fillStyle(COLORS.ink, 1).fillRoundedRect(-size / 2 - 3, -size / 2 - 3, size + 6, size + 12, 20);
   g.fillStyle(shade(fill, 0.72), 1).fillRoundedRect(-size / 2, -size / 2 + 6, size, size, 18);
