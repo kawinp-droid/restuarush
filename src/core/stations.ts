@@ -125,7 +125,7 @@ export interface Oven { phase: 'empty' | 'baking' | 'done' | 'burnt'; t: number;
 export const createOven = (): Oven => ({ phase: 'empty', t: 0, toppings: [] });
 
 export function ovenInsert(o: Oven, p: PizzaPrep): boolean {
-  if (o.phase !== 'empty' || !p.hasBase) return false;
+  if (o.phase !== 'empty' || !p.hasBase || p.baked) return false;
   o.phase = 'baking';
   o.t = 0;
   o.toppings = p.toppings;
@@ -139,6 +139,24 @@ export function ovenTake(o: Oven): OrderItem | null {
   o.phase = 'empty';
   o.t = 0;
   o.toppings = [];
+  return item;
+}
+
+/** Move a done pizza out of the oven onto an empty board, where it waits without burning. */
+export function prepRest(p: PizzaPrep, o: Oven): boolean {
+  if (o.phase !== 'done' || p.hasBase) return false;
+  Object.assign(p, { hasBase: true, toppings: o.toppings, baked: true });
+  o.phase = 'empty';
+  o.t = 0;
+  o.toppings = [];
+  return true;
+}
+
+/** Take the resting pizza off its board; null when the board holds no baked pizza. */
+export function prepTake(p: PizzaPrep): OrderItem | null {
+  if (!p.baked) return null;
+  const item: OrderItem = { kind: 'pizza', toppings: p.toppings };
+  Object.assign(p, createPizzaPrep());
   return item;
 }
 

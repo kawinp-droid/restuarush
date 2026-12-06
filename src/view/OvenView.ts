@@ -18,7 +18,7 @@ export interface OvenHandlers {
   prepTargets: () => DropTarget[];
   /** The pizza on board `i` dropped somewhere (an oven or trash). */
   onPrepDrop: (i: number, t: DropTarget) => boolean;
-  /** Pizza from oven `i` dropped on a customer or trash. */
+  /** Pizza from oven `i` dropped on a customer, the trash or an empty board. */
   onPizzaDrop: (i: number, t: DropTarget) => boolean;
   targets: () => DropTarget[];
 }
@@ -66,7 +66,8 @@ export class OvenView {
       const out = scene.add.container(p.x, p.y + 6).setSize(this.size.pizza + 16, this.size.pizza + 16).setDepth(41);
       out.setInteractive({ useHandCursor: true });
       makeDraggable(scene, out, {
-        canDrag: () => oven.phase === 'done' || oven.phase === 'burnt', targets: h.targets, onDrop: (t) => h.onPizzaDrop(i, t),
+        // a done pizza can also rest on an empty board
+        canDrag: () => oven.phase === 'done' || oven.phase === 'burnt', targets: () => [...h.targets(), ...h.prepTargets()], onDrop: (t) => h.onPizzaDrop(i, t),
       });
       this.outs.push(out);
       this.outKeys.push('');
@@ -99,7 +100,7 @@ export class OvenView {
 
   sync(): void {
     this.getPreps().forEach((p, i) => {
-      const key = `${p.hasBase}|${p.toppings.join()}`;
+      const key = `${p.hasBase}|${p.baked}|${p.toppings.join()}`;
       if (key === this.prepKeys[i]) return;
       this.prepKeys[i] = key;
       this.prepImgs[i]?.destroy();

@@ -121,6 +121,7 @@ import {
   ovenInsert, ovenTake, ovenTick, ovenTrash, sodaStart, sodaTake, sodaTick,
 } from '../../src/core/stations';
 import { createPizzaPrep, prepAddBase, prepAddTopping } from '../../src/core/assembly';
+import { prepRest, prepTake } from '../../src/core/stations';
 
 describe('soda', () => {
   test('fills in sodaFillSec, one cup at a time', () => {
@@ -147,6 +148,46 @@ describe('pizza', () => {
     expect(prepAddTopping(p, 'mushroom')).toBe(true);
     expect(prepAddTopping(p, 'pepperoni')).toBe(false);
     expect(p.toppings).toEqual(['mushroom', 'pepperoni']);
+  });
+
+  test('a done pizza rests on an empty board and stops burning', () => {
+    const o = createOven();
+    const p = createPizzaPrep();
+    prepAddBase(p);
+    prepAddTopping(p, 'mushroom');
+    ovenInsert(o, p);
+    expect(prepRest(p, o)).toBe(false); // still baking
+    ovenTick(o, 6, baseStats);
+    expect(prepRest(p, o)).toBe(true);
+    expect(o.phase).toBe('empty');
+    expect(p).toMatchObject({ hasBase: true, baked: true, toppings: ['mushroom'] });
+    expect(prepTake(p)).toEqual({ kind: 'pizza', toppings: ['mushroom'] });
+    expect(p).toEqual(createPizzaPrep());
+  });
+
+  test('a resting pizza blocks new dough and toppings, and cannot go back in the oven', () => {
+    const o = createOven();
+    const p = createPizzaPrep();
+    prepAddBase(p);
+    ovenInsert(o, p);
+    ovenTick(o, 6, baseStats);
+    prepRest(p, o);
+    expect(prepAddBase(p)).toBe(false);
+    expect(prepAddTopping(p, 'pepperoni')).toBe(false);
+    expect(ovenInsert(o, p)).toBe(false);
+    expect(prepTake(createPizzaPrep())).toBeNull(); // nothing baked to take
+  });
+
+  test('resting needs an empty board', () => {
+    const o = createOven();
+    const a = createPizzaPrep();
+    prepAddBase(a);
+    ovenInsert(o, a);
+    ovenTick(o, 6, baseStats);
+    const busy = createPizzaPrep();
+    prepAddBase(busy);
+    expect(prepRest(busy, o)).toBe(false);
+    expect(o.phase).toBe('done');
   });
 
   test('oven bakes then burns', () => {

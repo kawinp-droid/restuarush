@@ -120,6 +120,14 @@ test('the server goes to the customer closest to walking out first', () => {
   expect(s.helpers[0].carry?.slot).toBe(1);
 });
 
+test('the server carries a pizza resting on a board', () => {
+  const s = round(20, ['server'], [[{ kind: 'pizza', toppings: ['pepperoni'] }]]);
+  Object.assign(s.pizzaPreps[0], { hasBase: true, baked: true, toppings: ['pepperoni'] });
+  const events = run(s, HELPER_DELAY + SERVER_WALK_SEC + 0.2);
+  expect(events.some((e) => e.type === 'paid' && e.slot === 0)).toBe(true);
+  expect(s.pizzaPreps[0].hasBase).toBe(false);
+});
+
 test('the server leaves burgers, and anything nobody ordered, where they are', () => {
   const s = round(20, ['server'], [[{ kind: 'burger', toppings: [] }]]);
   s.plates[0].bun = true;

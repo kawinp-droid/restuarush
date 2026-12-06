@@ -7,7 +7,7 @@ import { MENU_UNLOCK } from '../core/config';
 import { createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
 import {
   fryerStart, fryerTakePortion, grillFlip, grillPlaceAt, grillTake, grillTrash, iceAddScoop, iceHoldEnd, iceMachinePress, iceScoops, iceTake,
-  ovenInsert, ovenTake, ovenTrash, sodaPress, sodaTake,
+  ovenInsert, ovenTake, ovenTrash, prepRest, prepTake, sodaPress, sodaTake,
 } from '../core/stations';
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
 import { kitchenStats } from '../core/upgrades';
@@ -258,6 +258,9 @@ export class GameScene extends Phaser.Scene {
       onPrepDrop: (i, t) => {
         if (!this.may('prep')) return false;
         if (t.id === 'trash') { this.s.pizzaPreps[i] = createPizzaPrep(); sfx('trash'); return true; }
+        const prep = this.s.pizzaPreps[i];
+        // a baked pizza resting on the board goes to a customer
+        if (prep.baked && t.id.startsWith('c')) return this.dropServe(t, { kind: 'pizza', toppings: prep.toppings }, () => prepTake(prep));
         if (t.id.startsWith('oven') && ovenInsert(this.s.ovens[Number(t.id.slice(4))], this.s.pizzaPreps[i])) { sfx('sizzle'); return true; }
         if (t.id.startsWith('c')) this.rejectAt(t);
         else sfx('reject');
@@ -272,6 +275,13 @@ export class GameScene extends Phaser.Scene {
           return true;
         }
         if (oven.phase !== 'done') { this.rejectAt(t); return false; }
+        const board = this.prepAt(t);
+        if (board) {
+          if (prepRest(board, oven)) { sfx('tap'); return true; }
+          sfx('reject');
+          shake(this, this.ovenV.prepCs[Number(t.id.slice(4))]);
+          return false;
+        }
         return this.dropServe(t, { kind: 'pizza', toppings: oven.toppings }, () => ovenTake(oven));
       },
     });
