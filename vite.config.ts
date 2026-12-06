@@ -44,6 +44,10 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff,woff2,mp3}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // Only Vite's own hashed bundles (index-DeGt5k7C.js) may skip the revision check. The default
+        // trusted everything under assets/, so redrawn art there (same file name) never reached
+        // phones that had installed the game.
+        dontCacheBustURLsMatching: /-[\w-]{8}\.(js|css)$/,
       },
     }),
   ],

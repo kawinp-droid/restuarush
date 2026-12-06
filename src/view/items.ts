@@ -51,20 +51,15 @@ export function burgerStack(scene: Phaser.Scene, w: number, parts: { bun: boolea
 /** A pizza; `baseKey` swaps the baked base for a raw one (pizza_raw_dough / _sauce / _cheese). */
 export function pizzaImage(scene: Phaser.Scene, size: number, toppings: PizzaTopping[], toppingScale = 1, baseKey = 'pizza_base'): Phaser.GameObjects.Container {
   const key = scene.textures.exists(baseKey) ? baseKey : 'pizza_base';
+  // fit() centres each picture on its pizza body, so raw and baked line up as they are
   const base = fit(scene.add.image(0, 0, key), size, size);
-  if (key !== 'pizza_base') {
-    // the raw pictures are cropped tighter: line their middle up with where the baked pizza sits
-    const mid = (k: string, h: number) => ((RASTER[k]?.by ?? 0.5) - 0.5) * h;
-    base.y = mid('pizza_base', size) - mid(key, base.displayHeight);
-  }
   const c = scene.add.container(0, 0, [base]);
   if (toppings.length) {
     const t = size * (toppings.length > 1 ? 0.21 : 0.24) * toppingScale;
     const ry = (base.displayHeight * (RASTER[key]?.bh ?? 1)) / size;
-    // one topping: three pieces; both: two of each, alternating. A raw pizza is flat, so they sit around its middle.
-    const oy = key === 'pizza_base' ? 0 : base.y;
+    // one topping: three pieces; both: two of each, alternating
     const spots = toppings.length > 1 ? [[-0.22, -0.15], [0.2, -0.13], [0.18, 0.17], [-0.17, 0.18]] : [[-0.2, -0.16], [0.2, -0.08], [-0.02, 0.2]];
-    spots.forEach(([dx, dy], i) => c.add(fit(scene.add.image(dx * size, oy + dy * size * ry, toppings[i % toppings.length]), t, t)));
+    spots.forEach(([dx, dy], i) => c.add(fit(scene.add.image(dx * size, dy * size * ry, toppings[i % toppings.length]), t, t)));
   }
   return c;
 }
