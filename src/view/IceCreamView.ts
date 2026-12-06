@@ -2,19 +2,20 @@ import Phaser from 'phaser';
 import { iceScoops, type IceCream } from '../core/stations';
 import { fit } from './art';
 import { makeDraggable, type DropTarget } from './drag';
-import { coneAt, ICE, sideItemW } from './layout';
+import { coneAt, ICE, MACHINE, sideItemW } from './layout';
 import { createPointerOwner } from './pointerOwner';
 
 /** Ice cream machine with one cone spot per owned unit. Tapping a waiting cone adds a scoop. */
 export class IceCreamView {
   private cones: Phaser.GameObjects.Image[] = [];
+  machine!: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, private ices: IceCream[], h: {
     onHoldStart: () => void; onHoldEnd: () => void; onConeTap: (i: number) => void;
     onConeDrop: (i: number, t: DropTarget) => boolean; targets: () => DropTarget[];
   }) {
     // the second cone upgrade swaps in a two-nozzle machine
-    const machine = fit(scene.add.image(ICE.x, ICE.y, ices.length > 1 ? 'icecream_machine_double' : 'icecream_machine'), 124, 136).setDepth(30);
+    const machine = this.machine = fit(scene.add.image(ICE.x, ICE.y, ices.length > 1 ? 'icecream_machine_double' : 'icecream_machine'), MACHINE.w, MACHINE.h).setDepth(30);
     machine.setFlipX(true); // nozzles face right, like the soda machine, toward the cones
     machine.setInteractive({ useHandCursor: true });
     // Only the finger that started the hold can end it (a second thumb tapping elsewhere must not).

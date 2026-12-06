@@ -449,15 +449,16 @@ export class GameScene extends Phaser.Scene {
       const r = trayRect(z, i);
       this.lockedOverlay(r.x, h ? r.y - r.h / 2 + h / 2 : r.y, r.w, h ?? r.h, level, label);
     };
-    if (!has('soda')) cover(0, 0, MENU_UNLOCK.soda);
-    if (!has('icecream')) cover(0, 1, MENU_UNLOCK.icecream);
+    const dim = (m: Phaser.GameObjects.Image) => m.setTint(0x4a4270).setDepth(59); // the machine pokes out of its tray's cover
+    if (!has('soda')) { cover(0, 0, MENU_UNLOCK.soda); dim(this.sodaV.machine); }
+    if (!has('icecream')) { cover(0, 1, MENU_UNLOCK.icecream); dim(this.iceV.machine); }
     if (!has('fries')) {
       cover(1, 0, MENU_UNLOCK.fries, true, 254); // the fried-food tray and the fryers under it
       this.lockedOverlay(POTATO_X, ROW_C_Y, 82, 118, MENU_UNLOCK.fries, false);
     }
     if (!has('chicken')) this.lockedOverlay(CHICKEN_X, ROW_C_Y, 82, 118, MENU_UNLOCK.chicken, false);
     if (!has('pizza')) {
-      this.lockedOverlay(kx(583), 463, kw(270), 234, MENU_UNLOCK.pizza); // the board and the oven
+      this.lockedOverlay(kx(539), 463, kw(270), 234, MENU_UNLOCK.pizza); // the board and the oven
       cover(2, 1, MENU_UNLOCK.pizza, false);
     }
   }

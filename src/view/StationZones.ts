@@ -18,11 +18,11 @@ interface Zone {
 
 /** Five stations, each its own counter block in its own colour, with trays for what sits on it. */
 export const ZONES: Zone[] = [
-  { block: [4, 336, 190, 378], color: 0x8fcfee, art: 'counter_blue', trays: [[12, 346, 174, 150], [12, 506, 174, 198]] }, // drinks + ice cream
-  { block: [200, 336, 234, 378], color: 0xf0bf55, art: 'counter_yellow', trays: [[208, 346, 218, 92]], bins: [208, 590, 218, 116] }, // fryers
-  { block: [440, 336, 286, 378], color: 0xd99a62, art: 'counter_wood', trays: [[444, 356, 138, 138]], bins: [448, 590, 270, 116] }, // pizza: a tray under the board; the oven stands on the counter
-  { block: [732, 336, 346, 378], color: 0x92d6a4, art: 'counter_green', trays: [[740, 346, 330, 234]], bins: [740, 590, 330, 116] }, // burgers
-  { block: [1084, 336, 190, 378], color: 0x9a94b8, art: 'counter_steel', trays: [[1090, 368, 178, 208]], bins: [1090, 590, 178, 116] }, // grill
+  { block: [4, 336, 190, 378], color: 0x8fcfee, art: 'counter_blue', trays: [[12, 346, 174, 168], [12, 522, 174, 182]] }, // drinks + ice cream
+  { block: [200, 336, 190, 378], color: 0xf0bf55, art: 'counter_yellow', trays: [[208, 346, 174, 92]], bins: [208, 590, 174, 116] }, // fryers
+  { block: [396, 336, 286, 378], color: 0xd99a62, art: 'counter_wood', trays: [[400, 356, 138, 138]], bins: [404, 590, 270, 116] }, // pizza: a tray under the board; the oven stands on the counter
+  { block: [688, 336, 390, 378], color: 0x92d6a4, art: 'counter_green', trays: [[696, 344, 374, 240]], bins: [696, 590, 374, 116] }, // burgers
+  { block: [1084, 336, 190, 378], color: 0x9a94b8, art: 'counter_steel', trays: [[1090, 368, 178, 208]], bins: [1090, 590, 178, 116] }, // grill, the patty tray and the trash
 ];
 
 const R = 18;

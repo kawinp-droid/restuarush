@@ -3,7 +3,7 @@ import type { Soda } from '../core/stations';
 import type { KitchenStats } from '../core/types';
 import { fit } from './art';
 import { makeDraggable, type DropTarget } from './drag';
-import { cupAt, sideItemW, SODA } from './layout';
+import { cupAt, MACHINE, sideItemW, SODA } from './layout';
 import { bar, COLORS } from './ui';
 
 /** Soda machine with one cup per owned tap. */
@@ -11,11 +11,13 @@ export class SodaView {
   private g: Phaser.GameObjects.Graphics;
   private cups: Phaser.GameObjects.Image[] = [];
   private spots = cupAt(1);
+  /** Rises above the tray, so a lock dims it rather than covering it. */
+  machine!: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, private sodas: Soda[], private stats: KitchenStats, h: {
     onTap: () => void; onCupDrop: (i: number, t: DropTarget) => boolean; targets: () => DropTarget[];
   }) {
-    const m = fit(scene.add.image(SODA.x, SODA.y, 'soda_machine'), 124, 136).setDepth(30);
+    const m = this.machine = fit(scene.add.image(SODA.x, SODA.y, 'soda_machine'), MACHINE.w, MACHINE.h).setDepth(30);
     m.setInteractive({ useHandCursor: true }).on('pointerup', h.onTap);
     this.g = scene.add.graphics().setDepth(32);
     this.spots = cupAt(sodas.length);

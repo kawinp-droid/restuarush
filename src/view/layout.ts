@@ -33,71 +33,75 @@ export const kw = (w: number): number => w * span.f;
 type Pt = { x: number; y: number };
 
 // 1. Drinks (top) and ice cream (bottom): machine on the left, what it makes beside it
-export let SODA = { x: 64, y: 404 };
-export let ICE = { x: 64, y: 584 };
-const besideMachine = (n: number, y: number): Pt[] => (n > 1 ? [{ x: kx(136), y }, { x: kx(174), y }] : [{ x: kx(152), y }]);
-export const cupAt = (n: number): Pt[] => besideMachine(n, 440);
-export const coneAt = (n: number): Pt[] => besideMachine(n, 612);
+export let SODA = { x: 71, y: 342 };
+export let ICE = { x: 71, y: 518 };
+const besideMachine = (n: number, y: number): Pt[] => (n > 1 ? [{ x: kx(138), y }, { x: kx(176), y }] : [{ x: kx(154), y }]);
+export const cupAt = (n: number): Pt[] => besideMachine(n, 452);
+export const coneAt = (n: number): Pt[] => besideMachine(n, 628);
+/** Machine picture box. Each machine stands at the back-left corner of its tray, its top rising past the tray (over the customers for the soda one). */
+export const MACHINE = { w: 120, h: 132 };
+const machineAt = (trayTop: number): Pt => ({ x: kx(16) + MACHINE.w / 2, y: trayTop + 80 - MACHINE.h / 2 });
 /** Width of a cup or cone picture for one or two units. */
 export const sideItemW = (n: number) => (n > 1 ? 44 : 66);
 
-// 2. Fryers: what they fried on top, one or two fryers, potatoes, chicken and the trash below
-export const fryerAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(317 - 56), y: 520 }, { x: kx(317 + 56), y: 520 }] : [{ x: kx(317), y: 520 }]);
+// 2. Fryers: what they fried on top, one or two fryers, potatoes and chicken below
+export const fryerAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(295 - 45), y: 516 }, { x: kx(295 + 45), y: 516 }] : [{ x: kx(295), y: 516 }]);
 export const friedAt = (n: number): Pt[] => fryerAt(n).map((p) => ({ x: p.x, y: 392 }));
-export const fryerSize = (n: number) => (n > 1 ? { w: 104, h: 116, food: 78 } : { w: 130, h: 136, food: 96 });
-export let POTATO_X = 245;
-export let CHICKEN_X = 317;
-export let TRASH = { x: 389, y: ROW_C_Y };
+export const fryerSize = (n: number) => (n > 1 ? { w: 86, h: 100, food: 68 } : { w: 122, h: 128, food: 90 });
+export let POTATO_X = 252;
+export let CHICKEN_X = 338;
 
 // 3. Pizza: board and oven, dough and toppings below
-export let PIZZA_PREP = { x: 512, y: 424, r: 62 };
-export let DOUGH_X = 494;
-export let PEPPERONI_X = 583;
-export let MUSHROOM_X = 672;
+export let PIZZA_PREP = { x: 468, y: 424, r: 62 };
+export let DOUGH_X = 450;
+export let PEPPERONI_X = 539;
+export let MUSHROOM_X = 628;
 /** Two ovens are one two-deck oven picture; each pizza sits on its deck's floor. */
-export let OVEN_DOUBLE = { x: 652, y: 447, w: 136, h: 194 };
-export const ovenAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(652), y: 439 }, { x: kx(652), y: 504 }] : [{ x: kx(652), y: 436 }]);
+export let OVEN_DOUBLE = { x: 608, y: 447, w: 136, h: 194 };
+export const ovenAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(608), y: 439 }, { x: kx(608), y: 504 }] : [{ x: kx(608), y: 436 }]);
 export const ovenSize = (n: number) => (n > 1 ? { w: 136, h: 64, pizza: 52 } : { w: 126, h: 122, pizza: 76 });
 
 // 4. Burgers: one plate centred, two side by side, three or four in a 2 x 2 grid; bun and toppings below
-export let BUN_X = 774;
-export let LETTUCE_X = 858;
-export let TOMATO_X = 942;
-export let ONION_X = 1026;
+export let BUN_X = 745;
+export let LETTUCE_X = 837;
+export let TOMATO_X = 929;
+export let ONION_X = 1021;
 export const plateAt = (n: number): Pt[] => {
-  const x = kx(905);
-  if (n > 2) return [{ x: x - 69, y: 430 }, { x: x + 69, y: 430 }, { x: x - 69, y: 552 }, { x: x + 69, y: 552 }].slice(0, n);
-  return n > 1 ? [{ x: x - 77, y: 500 }, { x: x + 77, y: 500 }] : [{ x, y: 500 }];
+  const x = kx(883);
+  if (n > 2) return [{ x: x - 84, y: 450 }, { x: x + 84, y: 450 }, { x: x - 84, y: 548 }, { x: x + 84, y: 548 }].slice(0, n);
+  return n > 1 ? [{ x: x - 90, y: 516 }, { x: x + 90, y: 516 }] : [{ x, y: 516 }];
 };
 /** Plate art box, burger width and where its bottom bun sits, and the drop/drag area above and below the plate's centre. */
 export const plateSize = (n: number) => {
-  if (n > 2) return { w: 134, h: 50, burger: 84, up: 66, down: 48, burgerY: 12 };
-  return n > 1 ? { w: 150, h: 64, burger: 104, up: 100, down: 50, burgerY: -6 } : { w: 220, h: 88, burger: 130, up: 100, down: 50, burgerY: -6 };
+  // sized so the tallest burger stays inside the burger tray (y 344..584)
+  if (n > 2) return { w: 128, h: 46, burger: 78, up: 60, down: 40, burgerY: 12 };
+  return n > 1 ? { w: 150, h: 60, burger: 100, up: 100, down: 46, burgerY: -6 } : { w: 200, h: 80, burger: 116, up: 110, down: 50, burgerY: -6 };
 };
 
-// 5. Grill: 2 x 2 slots, the patty tray below
+// 5. Grill: 2 x 2 slots, the patty tray and the trash below
 export let GRILL = { x0: 1133, y0: 426, step: 92, cell: 86, cols: 2, max: 4 };
-export let PATTY_BOX_X = 1179;
+export let PATTY_BOX_X = 1136;
+export let TRASH = { x: 1226, y: ROW_C_Y };
 
 /** Spread the kitchen over the visible width `left`..`right` (never narrower than the design). */
 export function layoutKitchen(left: number, right: number): void {
   span = right - left > W ? { left, f: (right - left) / W } : { left: 0, f: 1 };
-  SODA = { x: kx(64), y: 404 };
-  ICE = { x: kx(64), y: 584 };
-  POTATO_X = kx(245);
-  CHICKEN_X = kx(317);
-  TRASH = { x: kx(389), y: ROW_C_Y };
-  PIZZA_PREP = { x: kx(512), y: 424, r: 62 };
-  DOUGH_X = kx(494);
-  PEPPERONI_X = kx(583);
-  MUSHROOM_X = kx(672);
-  OVEN_DOUBLE = { x: kx(652), y: 447, w: 136, h: 194 };
-  BUN_X = kx(774);
-  LETTUCE_X = kx(858);
-  TOMATO_X = kx(942);
-  ONION_X = kx(1026);
+  SODA = machineAt(346);
+  ICE = machineAt(522);
+  POTATO_X = kx(252);
+  CHICKEN_X = kx(338);
+  PIZZA_PREP = { x: kx(468), y: 424, r: 62 };
+  DOUGH_X = kx(450);
+  PEPPERONI_X = kx(539);
+  MUSHROOM_X = kx(628);
+  OVEN_DOUBLE = { x: kx(608), y: 447, w: 136, h: 194 };
+  BUN_X = kx(745);
+  LETTUCE_X = kx(837);
+  TOMATO_X = kx(929);
+  ONION_X = kx(1021);
   GRILL = { x0: kx(1179) - 46, y0: 426, step: 92, cell: 86, cols: 2, max: 4 };
-  PATTY_BOX_X = kx(1179);
+  PATTY_BOX_X = kx(1136);
+  TRASH = { x: kx(1226), y: ROW_C_Y };
 }
 
 /** Ingredient bins sit inside their station's tray. */
