@@ -5,7 +5,7 @@ import type { KitchenStats, PizzaTopping } from '../core/types';
 import { makeDraggable, makeSource, type DropTarget } from './drag';
 import { pizzaImage } from './items';
 import { fit } from './art';
-import { DOUGH_X, MUSHROOM_X, OVEN_DOUBLE, ovenAt, ovenSize, PEPPERONI_X, PIZZA_PREP, ROW_D_Y } from './layout';
+import { DOUGH_X, MUSHROOM_X, OVEN_DOUBLE, ovenAt, ovenSize, PEPPERONI_X, PIZZA_PREP, ROW_D_Y, TILE } from './layout';
 import { bar, COLORS, tile } from './ui';
 
 export interface OvenHandlers {
@@ -64,7 +64,7 @@ export class OvenView {
     });
 
     const source = (name: string, x: number, size: number, onDrop: (t: DropTarget) => boolean) => {
-      const t = tile(scene, x, ROW_D_Y, name, () => undefined).setDepth(30);
+      const t = tile(scene, x, ROW_D_Y, name, () => undefined, TILE).setDepth(30);
       makeSource(scene, t, {
         ghost: (gx, gy) => fit(scene.add.image(gx, gy, name), size, size), targets: h.prepTargets, onDrop, onTap: () => h.onTileTap(t),
       });

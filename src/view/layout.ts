@@ -61,7 +61,8 @@ export const plateSize = (n: number) => {
 };
 
 // 5. Grill: 2 x 3 slots, the patty box below
-export const GRILL = { x0: 1124, y0: 376, step: 94, cell: 88, cols: 2, max: 6 };
+export const GRILL = { x0: 1124, y0: 384, step: 92, cell: 86, cols: 2, max: 6 };
 export const PATTY_BOX_X = 1171;
 
-export const TILE = 96;
+/** Ingredient bins sit inside their station's tray. */
+export const TILE = 86;

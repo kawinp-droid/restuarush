@@ -24,9 +24,10 @@ import { GrillView } from '../view/GrillView';
 import { IceCreamView } from '../view/IceCreamView';
 import { OvenView } from '../view/OvenView';
 import { SodaView } from '../view/SodaView';
+import { drawStationZones, trayRect } from '../view/StationZones';
 import {
   BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, DOUGH_X, FRIES_READY, FRYER, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X,
-  ovenAt, PATTY_BOX_X, PEPPERONI_X, PIZZA_PREP, plateAt, ROW_C_Y, ROW_D_Y, SODA, TRASH, W,
+  ovenAt, PATTY_BOX_X, PEPPERONI_X, PIZZA_PREP, plateAt, ROW_C_Y, ROW_D_Y, SODA, TILE, TRASH, W,
 } from '../view/layout';
 import {
   currentStep, pendingTutorials, practiceTick, TUTORIALS, tutorialRound, type TutAct, type TutorialId, type TutSpot, type TutStep,
@@ -122,6 +123,7 @@ export class GameScene extends Phaser.Scene {
     this.xs = customerXs(stats.customerSlots);
     this.customers = this.s.slots.map(() => null);
     this.drawBackground();
+    drawStationZones(this);
     this.drawHud();
 
     const targets = () => this.dropTargets();
@@ -181,7 +183,7 @@ export class GameScene extends Phaser.Scene {
         return this.dropServe(t, item, () => { this.s.plates[i] = createPlate(); });
       },
     });
-    this.trash = tile(this, TRASH.x, TRASH.y, 'trash', () => undefined, 96, 0.7, 0xdfe7ea).setDepth(30);
+    this.trash = tile(this, TRASH.x, TRASH.y, 'trash', () => undefined, TILE, 0.7, 0xdfe7ea).setDepth(30);
 
     const has = (m: MenuId) => this.s.spec.menu.includes(m);
     this.sodaV = new SodaView(this, this.s.sodas, stats, {
@@ -428,12 +430,16 @@ export class GameScene extends Phaser.Scene {
   /** Stations whose menu item is not unlocked yet are dimmed and do nothing. */
   private lockStations(): void {
     const has = (m: MenuId) => this.s.spec.menu.includes(m);
-    if (!has('fries')) this.lockedOverlay(FRYER.x, 456, 132, 250, MENU_UNLOCK.fries);
-    if (!has('soda')) this.lockedOverlay(SODA.x + 34, SODA.y + 10, 196, 162, MENU_UNLOCK.soda);
-    if (!has('icecream')) this.lockedOverlay(ICE.x + 34, ICE.y + 10, 196, 162, MENU_UNLOCK.icecream);
+    const cover = (z: number, i: number, level: number, label = true, h?: number) => {
+      const r = trayRect(z, i);
+      this.lockedOverlay(r.x, h ? r.y - r.h / 2 + h / 2 : r.y, r.w, h ?? r.h, level, label);
+    };
+    if (!has('soda')) cover(0, 0, MENU_UNLOCK.soda);
+    if (!has('icecream')) cover(0, 1, MENU_UNLOCK.icecream);
+    if (!has('fries')) cover(1, 0, MENU_UNLOCK.fries, true, 254); // the fries tray and the fryer under it
     if (!has('pizza')) {
-      this.lockedOverlay(PEPPERONI_X - 4, 452, 300, 240, MENU_UNLOCK.pizza);
-      this.lockedOverlay(PEPPERONI_X, ROW_D_Y, 318, 112, MENU_UNLOCK.pizza, false);
+      cover(2, 0, MENU_UNLOCK.pizza);
+      cover(2, 1, MENU_UNLOCK.pizza, false);
     }
   }
 

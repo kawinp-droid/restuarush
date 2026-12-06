@@ -4,7 +4,7 @@ import type { Topping } from '../core/types';
 import { fit } from './art';
 import { makeDraggable, makeSource, type DropTarget } from './drag';
 import { burgerStack } from './items';
-import { BUN_X, LETTUCE_X, ONION_X, PATTY_BOX_X, plateAt, plateSize, ROW_C_Y, TOMATO_X } from './layout';
+import { BUN_X, LETTUCE_X, ONION_X, PATTY_BOX_X, plateAt, plateSize, ROW_C_Y, TILE, TOMATO_X } from './layout';
 import { COLORS, tile } from './ui';
 
 export interface AssemblyHandlers {
@@ -59,7 +59,7 @@ export class AssemblyView {
     }
 
     const source = (name: string, x: number, key: string, ghost: { key: string; w: number; h: number }, onDrop: (t: DropTarget) => boolean, targets: () => DropTarget[]) => {
-      const t = tile(scene, x, ROW_C_Y, key, () => undefined).setDepth(30);
+      const t = tile(scene, x, ROW_C_Y, key, () => undefined, TILE).setDepth(30);
       makeSource(scene, t, {
         ghost: (gx, gy) => fit(scene.add.image(gx, gy, ghost.key), ghost.w, ghost.h),
         targets, onDrop, onTap: () => h.onTileTap(t),
