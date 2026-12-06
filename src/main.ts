@@ -3,7 +3,7 @@ import '@fontsource/kanit/700.css';
 import Phaser from 'phaser';
 import { suspendAudio, unlockAudio } from './audio';
 import { goFullscreen } from './install/fullscreen';
-import { showIosInstallHint } from './install/iosHint';
+import { autoInstallGuide, catchInstallPrompt } from './install/installGuide';
 import { fitGameBox, showViewportDebug } from './install/viewport';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
@@ -81,4 +81,6 @@ document.addEventListener('pointerup', () => {
   goFullscreen();
 });
 
-showIosInstallHint(import.meta.env.DEV && new URLSearchParams(location.search).has('ioshint'));
+// how to install the game, shown by itself on a phone browser; a moment late so Chrome's own install offer can arrive first
+catchInstallPrompt();
+setTimeout(() => autoInstallGuide(import.meta.env.DEV && new URLSearchParams(location.search).has('ioshint')), 1500);

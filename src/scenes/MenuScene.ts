@@ -3,6 +3,7 @@ import { centerView, edges } from '../view/screen';
 import { playMusic, setMusicMuted } from '../music';
 import { setMuted } from '../audio';
 import { askShopName } from '../install/nameDialog';
+import { isInstalled, showInstallGuide } from '../install/installGuide';
 import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
 import { claimable, dayKey, refreshDaily } from '../core/missions';
@@ -28,6 +29,9 @@ export class MenuScene extends Phaser.Scene {
     langSwitch(this, () => this.scene.restart());
     const nameLabel = shopNameBadge(this, save.shopName, () => this.rename(nameLabel));
     if (save.shopName === null) this.rename(nameLabel);
+
+    // in a browser tab, a way back to the install steps (the app from the home screen needs none)
+    if (!isInstalled()) button(this, 150, 134, t('menu.install'), showInstallGuide, { w: 210, h: 62, size: 26, fill: COLORS.indigo });
 
     const burger = burgerStack(this, 230, { bun: true, patty: true, toppings: ['lettuce', 'tomato', 'onion'] });
     burger.setPosition(330, 520);
