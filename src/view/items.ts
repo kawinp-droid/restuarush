@@ -61,9 +61,10 @@ export function pizzaImage(scene: Phaser.Scene, size: number, toppings: PizzaTop
   if (toppings.length) {
     const t = size * (toppings.length > 1 ? 0.21 : 0.24) * toppingScale;
     const ry = (base.displayHeight * (RASTER[key]?.bh ?? 1)) / size;
-    // one topping: three pieces; both: two of each, alternating
+    // one topping: three pieces; both: two of each, alternating. A raw pizza is flat, so they sit around its middle.
+    const oy = key === 'pizza_base' ? 0 : base.y;
     const spots = toppings.length > 1 ? [[-0.22, -0.15], [0.2, -0.13], [0.18, 0.17], [-0.17, 0.18]] : [[-0.2, -0.16], [0.2, -0.08], [-0.02, 0.2]];
-    spots.forEach(([dx, dy], i) => c.add(fit(scene.add.image(dx * size, dy * size * ry, toppings[i % toppings.length]), t, t)));
+    spots.forEach(([dx, dy], i) => c.add(fit(scene.add.image(dx * size, oy + dy * size * ry, toppings[i % toppings.length]), t, t)));
   }
   return c;
 }
