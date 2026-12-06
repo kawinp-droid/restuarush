@@ -2,7 +2,10 @@ import Phaser from 'phaser';
 import { centerView, edges, FULL } from '../view/screen';
 import { playMusic } from '../music';
 import { sfx } from '../audio';
-import { HELPER_SPOTS, HELPER_WAGE, helperUnlock, hireHelper, hiredToday, type HelperSpot } from '../core/helpers';
+import {
+  HELPER_MAX_LEVEL, HELPER_SPOTS, HELPER_WAGE, helperUnlock, helperUpgradeCost, hireHelper, hiredToday, togglePause, upgradeHelper,
+  type HelperSpot,
+} from '../core/helpers';
 import { dayKey } from '../core/missions';
 import { highestUnlockedLevel } from '../core/save';
 import { getSave, updateSave } from '../saveStore';
@@ -15,8 +18,8 @@ import { t, type TextKey } from '../i18n';
 import type { OrderItem } from '../core/types';
 
 const CARD_W = 360;
-const CARD_H = 470;
-const CARD_Y = 430;
+const CARD_H = 500;
+const CARD_Y = 420;
 
 const ICON: Record<HelperSpot, OrderItem> = { drinks: { kind: 'soda' }, fries: { kind: 'fries' }, server: { kind: 'burger', toppings: [] } };
 
@@ -45,11 +48,12 @@ export class HelpersScene extends Phaser.Scene {
   private card(spot: HelperSpot, x: number): void {
     const save = getSave();
     const day = dayKey(new Date());
-    const working = hiredToday(save.helpers, day).includes(spot);
+    const hired = hiredToday(save.helpers, day).includes(spot);
+    const resting = hired && (save.helpers?.paused.includes(spot) ?? false);
     const locked = highestUnlockedLevel(save) < helperUnlock(spot);
     const wage = HELPER_WAGE[spot];
     const afford = save.coins >= wage;
-    const fill = working ? COLORS.lettuce : COLORS.panel;
+    const fill = hired && !resting ? COLORS.lettuce : COLORS.panel;
     const g = this.add.graphics();
     g.fillStyle(COLORS.ink, 1).fillRoundedRect(-CARD_W / 2 - 3, -CARD_H / 2 - 3, CARD_W + 6, CARD_H + 6, 22);
     g.fillStyle(fill, 1).fillRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
@@ -57,20 +61,26 @@ export class HelpersScene extends Phaser.Scene {
     const top = -CARD_H / 2;
     const parts: Phaser.GameObjects.GameObject[] = [g];
     // the helper's portrait once the art is in, the station's food until then
-    parts.push(RASTER[`helper_${spot}`] ? fit(this.add.image(0, top + 110, `helper_${spot}`), 180, 180) : itemIcon(this, ICON[spot], 150).setPosition(0, top + 110));
-    parts.push(text(this, 0, top + 230, t(`helper.${spot}` as TextKey), 32, TXT.main, true));
-    parts.push(text(this, 0, top + 290, t(`helper.${spot}.job` as TextKey), 22, working ? TXT.main : TXT.soft, true).setWordWrapWidth(CARD_W - 40).setAlign('center'));
-    if (working) parts.push(text(this, 0, top + 400, t('helpers.working'), 32, TXT.main, true));
-    else if (locked) parts.push(text(this, 0, top + 400, t('helpers.locked', { n: helperUnlock(spot) }), 28, TXT.soft, true));
+    parts.push(RASTER[`helper_${spot}`] ? fit(this.add.image(0, top + 84, `helper_${spot}`), 140, 140) : itemIcon(this, ICON[spot], 120).setPosition(0, top + 84));
+    parts.push(text(this, 0, top + 178, t(`helper.${spot}` as TextKey), 32, TXT.main, true));
+    parts.push(text(this, 0, top + 232, t(`helper.${spot}.job` as TextKey), 21, hired ? TXT.main : TXT.soft, true).setWordWrapWidth(CARD_W - 40).setAlign('center'));
+    const level = save.helperLevels[spot] ?? 0;
+    if (!locked) parts.push(text(this, 0, top + 296, t('helpers.level', { n: level, max: HELPER_MAX_LEVEL }), 24, TXT.gold, true));
+    const row = top + 350;
+    if (resting) parts.push(text(this, 0, row, t('helpers.paused'), 30, TXT.main, true));
+    else if (hired) parts.push(text(this, 0, row, t('helpers.working'), 30, TXT.main, true));
+    else if (locked) parts.push(text(this, 0, row, t('helpers.locked', { n: helperUnlock(spot) }), 28, TXT.soft, true));
     else {
-      parts.push(this.add.image(-70, top + 400, 'coin').setDisplaySize(40, 40));
-      parts.push(text(this, -40, top + 400, String(wage), 36, afford ? TXT.gold : TXT.bad, true).setOrigin(0, 0.5));
-      parts.push(text(this, 34, top + 404, t('helpers.perDay'), 22, TXT.soft, true).setOrigin(0, 0.5));
+      parts.push(this.add.image(-70, row, 'coin').setDisplaySize(40, 40));
+      parts.push(text(this, -40, row, String(wage), 36, afford ? TXT.gold : TXT.bad, true).setOrigin(0, 0.5));
+      parts.push(text(this, 34, row + 4, t('helpers.perDay'), 22, TXT.soft, true).setOrigin(0, 0.5));
     }
     const c = this.add.container(x, CARD_Y, parts).setSize(CARD_W, CARD_H);
-    if (locked || (!working && !afford)) c.setAlpha(0.6);
-    if (working || locked) return;
-    c.setInteractive({ useHandCursor: true });
+    if (locked || (!hired && !afford)) c.setAlpha(0.6);
+    if (!locked) this.buttons(c, spot, level, hired, resting, top + 432);
+    if (hired || locked) return;
+    // tapping the card hires; the upgrade button below it is its own tap
+    c.setInteractive(new Phaser.Geom.Rectangle(0, 0, CARD_W, CARD_H - 110), Phaser.Geom.Rectangle.Contains);
     c.on('pointerdown', () => pressPop(this, c, 0.96));
     c.on('pointerup', () => {
       const next = hireHelper(getSave(), spot, dayKey(new Date()), highestUnlockedLevel(getSave()));
@@ -80,5 +90,26 @@ export class HelpersScene extends Phaser.Scene {
       burst(this, c.x, c.y, 18);
       this.time.delayedCall(200, () => this.scene.restart());
     });
+  }
+
+  /** The upgrade button, and rest / back-to-work for a helper hired today. */
+  private buttons(c: Phaser.GameObjects.Container, spot: HelperSpot, level: number, hired: boolean, resting: boolean, y: number): void {
+    const cost = helperUpgradeCost(level);
+    const upX = hired ? -70 : 0;
+    const up = button(this, upX, y, cost === null ? t('helpers.maxLevel') : t('helpers.upgrade', { n: cost }), () => {
+      const next = upgradeHelper(getSave(), spot, highestUnlockedLevel(getSave()));
+      if (!next) { sfx('reject'); return; }
+      updateSave(() => next);
+      sfx('coin');
+      burst(this, c.x + upX, c.y + y, 14);
+      this.time.delayedCall(200, () => this.scene.restart());
+    }, { w: 200, h: 60, size: 24, fill: COLORS.mustard, disabled: cost === null || getSave().coins < cost });
+    c.add(up);
+    if (cost !== null) up.add(this.add.image(-74, -2, 'coin').setDisplaySize(28, 28));
+    if (!hired) return;
+    c.add(button(this, 100, y, t(resting ? 'helpers.resume' : 'helpers.pause'), () => {
+      updateSave((sv) => togglePause(sv, spot, dayKey(new Date())));
+      this.time.delayedCall(120, () => this.scene.restart());
+    }, { w: 130, h: 60, size: 26, fill: resting ? COLORS.lettuce : 0xffffff }));
   }
 }
