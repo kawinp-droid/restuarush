@@ -47,8 +47,8 @@ SHEETS = {
     '48ef5301': ['neon_1', 'neon_2', 'neon_3'],
     'ea30eaae': ['counter_1', 'counter_2', 'counter_3'],
     '2782ad63': ['delivery_bag', 'delivery_bag_full'],
-    # helper turnaround sheets: only the front view is used
-    'd821da20': ['helper_server', None, None, None],
+    # helper turnaround sheets: front only, except the server who walks (front, back, right, left)
+    'd821da20': ['helper_server', 'helper_server_back', 'helper_server_right', 'helper_server_left'],
     'e49341b6': ['helper_fries', None, None, None],
     'b9648909': ['helper_drinks', None, None, None],
     # regular customers, three moods each (docs/art-request-05)
@@ -61,6 +61,7 @@ SHEETS = {
 # The body box (what the game sizes to) is the first key's own size.
 GROUPS = [
     ['delivery_bag', 'delivery_bag_full'],
+    ['helper_server', 'helper_server_back', 'helper_server_right', 'helper_server_left'],
     ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
     ['pizza_base', 'pizza_burnt'],
     ['cone_1', 'cone_2', 'cone_3'],
