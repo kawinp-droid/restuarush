@@ -19,7 +19,9 @@ export interface Customer {
 }
 
 const TOPPINGS: Topping[] = ['lettuce', 'onion', 'tomato'];
-const PIZZA_TOPPINGS: (PizzaTopping | null)[] = [null, 'pepperoni', 'mushroom'];
+/** The pizzas customers order; both toppings only where a level allows two toppings. */
+const PIZZAS: PizzaTopping[][] = [[], ['pepperoni'], ['mushroom']];
+const PIZZA_BOTH: PizzaTopping[] = ['mushroom', 'pepperoni'];
 
 function makeItem(kind: MenuId, spec: LevelSpec, rng: Rng): OrderItem {
   switch (kind) {
@@ -32,7 +34,7 @@ function makeItem(kind: MenuId, spec: LevelSpec, rng: Rng): OrderItem {
     }
     case 'fries': return { kind: 'fries' };
     case 'soda': return { kind: 'soda' };
-    case 'pizza': return { kind: 'pizza', topping: pick(rng, PIZZA_TOPPINGS) };
+    case 'pizza': return { kind: 'pizza', toppings: [...pick(rng, spec.maxToppings >= 2 ? [...PIZZAS, PIZZA_BOTH] : PIZZAS)] };
     case 'icecream': return { kind: 'icecream', scoops: randInt(rng, 1, 3) as 1 | 2 | 3 };
     case 'chicken': return { kind: 'chicken' };
   }

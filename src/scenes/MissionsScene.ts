@@ -15,7 +15,7 @@ import { t, type TextKey } from '../i18n';
 
 const FOOD_ITEM: Record<MenuId, OrderItem> = {
   burger: { kind: 'burger', toppings: ['lettuce', 'tomato'] }, fries: { kind: 'fries' }, soda: { kind: 'soda' },
-  pizza: { kind: 'pizza', topping: 'pepperoni' }, icecream: { kind: 'icecream', scoops: 2 }, chicken: { kind: 'chicken' },
+  pizza: { kind: 'pizza', toppings: ['pepperoni'] }, icecream: { kind: 'icecream', scoops: 2 }, chicken: { kind: 'chicken' },
 };
 const OTHER_ICON = { customers: 'customer_2_happy', coins: 'coin', rounds: 'star_on' } as const;
 

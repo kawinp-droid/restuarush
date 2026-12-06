@@ -1,4 +1,4 @@
-import type { PizzaPrep } from './assembly';
+import { createPizzaPrep, type PizzaPrep } from './assembly';
 import { EPS, ICE_SCOOP_SEC } from './config';
 import type { FryFood, KitchenStats, OrderItem, PizzaTopping } from './types';
 
@@ -121,25 +121,24 @@ export function sodaTick(s: Soda, dt: number, stats: KitchenStats): void {
   }
 }
 
-export interface Oven { phase: 'empty' | 'baking' | 'done' | 'burnt'; t: number; topping: PizzaTopping | null }
-export const createOven = (): Oven => ({ phase: 'empty', t: 0, topping: null });
+export interface Oven { phase: 'empty' | 'baking' | 'done' | 'burnt'; t: number; toppings: PizzaTopping[] }
+export const createOven = (): Oven => ({ phase: 'empty', t: 0, toppings: [] });
 
 export function ovenInsert(o: Oven, p: PizzaPrep): boolean {
   if (o.phase !== 'empty' || !p.hasBase) return false;
   o.phase = 'baking';
   o.t = 0;
-  o.topping = p.topping;
-  p.hasBase = false;
-  p.topping = null;
+  o.toppings = p.toppings;
+  Object.assign(p, createPizzaPrep());
   return true;
 }
 
 export function ovenTake(o: Oven): OrderItem | null {
   if (o.phase !== 'done') return null;
-  const item: OrderItem = { kind: 'pizza', topping: o.topping };
+  const item: OrderItem = { kind: 'pizza', toppings: o.toppings };
   o.phase = 'empty';
   o.t = 0;
-  o.topping = null;
+  o.toppings = [];
   return item;
 }
 
@@ -147,7 +146,7 @@ export function ovenTrash(o: Oven): boolean {
   if (o.phase !== 'burnt' && o.phase !== 'done') return false;
   o.phase = 'empty';
   o.t = 0;
-  o.topping = null;
+  o.toppings = [];
   return true;
 }
 

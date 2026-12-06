@@ -88,7 +88,7 @@ test('every order fits the 2 x 2 bubble: at most 4 slots', () => {
 test('the same drink, fries or ice cream stacks in one slot; everything else gets its own', () => {
   const items: OrderItem[] = [
     { kind: 'soda' }, { kind: 'icecream', scoops: 2 }, { kind: 'soda' }, { kind: 'icecream', scoops: 3 },
-    { kind: 'icecream', scoops: 2 }, { kind: 'fries' }, { kind: 'fries' }, { kind: 'pizza', topping: null }, { kind: 'pizza', topping: null },
+    { kind: 'icecream', scoops: 2 }, { kind: 'fries' }, { kind: 'fries' }, { kind: 'pizza', toppings: [] }, { kind: 'pizza', toppings: [] },
   ];
   expect(orderSlots(items)).toEqual([[0, 2], [1, 4], [3], [5, 6], [7], [8]]);
 });
@@ -115,4 +115,19 @@ test('fried chicken is on the menu from level 21, stacks like fries, and never c
     for (const it of generateOrderItems(getLevelSpec(25), rng, 'bigOrder')) expect(it.kind).not.toBe('chicken');
   }
   expect(seen).toBe(true);
+});
+
+test("pizzas come plain, with one topping, or with both; both only when a level allows two toppings", () => {
+  const kinds = (maxToppings: number) => {
+    const rng = createRng(7);
+    const spec = { ...getLevelSpec(20), menu: ['pizza' as const], maxItemsPerOrder: 1, maxToppings };
+    const seen = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      const it = createCustomer(i, spec, rng, 1).order.items[0];
+      if (it.kind === 'pizza') seen.add(it.toppings.join('+'));
+    }
+    return [...seen].sort();
+  };
+  expect(kinds(3)).toEqual(['', 'mushroom', 'mushroom+pepperoni', 'pepperoni']);
+  expect(kinds(1)).toEqual(['', 'mushroom', 'pepperoni']);
 });

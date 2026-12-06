@@ -138,13 +138,15 @@ describe('soda', () => {
 });
 
 describe('pizza', () => {
-  test('topping needs a base first, and only one topping', () => {
+  test('toppings need a base first; each topping goes on once, kept sorted', () => {
     const p = createPizzaPrep();
     expect(prepAddTopping(p, 'mushroom')).toBe(false);
     expect(prepAddBase(p)).toBe(true);
     expect(prepAddBase(p)).toBe(false);
+    expect(prepAddTopping(p, 'pepperoni')).toBe(true);
     expect(prepAddTopping(p, 'mushroom')).toBe(true);
     expect(prepAddTopping(p, 'pepperoni')).toBe(false);
+    expect(p.toppings).toEqual(['mushroom', 'pepperoni']);
   });
 
   test('oven bakes then burns', () => {
@@ -154,7 +156,7 @@ describe('pizza', () => {
     prepAddBase(p);
     prepAddTopping(p, 'pepperoni');
     expect(ovenInsert(o, p)).toBe(true);
-    expect(p).toEqual({ hasBase: false, topping: null });
+    expect(p).toEqual(createPizzaPrep());
     expect(ovenTake(o)).toBeNull();
     ovenTick(o, 6, baseStats);
     expect(o.phase).toBe('done');
@@ -171,7 +173,7 @@ describe('pizza', () => {
     prepAddBase(p);
     ovenInsert(o, p);
     ovenTick(o, 6, baseStats);
-    expect(ovenTake(o)).toEqual({ kind: 'pizza', topping: null });
+    expect(ovenTake(o)).toEqual({ kind: 'pizza', toppings: [] });
     expect(o.phase).toBe('empty');
   });
 

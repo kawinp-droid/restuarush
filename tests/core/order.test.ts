@@ -10,7 +10,9 @@ test('burger toppings must be exact', () => {
 });
 
 test('pizza topping and ice cream scoops must match', () => {
-  expect(itemsMatch({ kind: 'pizza', topping: null }, { kind: 'pizza', topping: 'mushroom' })).toBe(false);
+  expect(itemsMatch({ kind: 'pizza', toppings: [] }, { kind: 'pizza', toppings: ['mushroom'] })).toBe(false);
+  expect(itemsMatch({ kind: 'pizza', toppings: ['mushroom', 'pepperoni'] }, { kind: 'pizza', toppings: ['mushroom', 'pepperoni'] })).toBe(true);
+  expect(itemsMatch({ kind: 'pizza', toppings: ['mushroom', 'pepperoni'] }, { kind: 'pizza', toppings: ['pepperoni'] })).toBe(false);
   expect(itemsMatch({ kind: 'icecream', scoops: 2 }, { kind: 'icecream', scoops: 2 })).toBe(true);
   expect(itemsMatch({ kind: 'fries' }, { kind: 'soda' })).toBe(false);
 });

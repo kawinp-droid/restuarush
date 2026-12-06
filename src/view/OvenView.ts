@@ -99,11 +99,11 @@ export class OvenView {
 
   sync(): void {
     this.getPreps().forEach((p, i) => {
-      const key = `${p.hasBase}|${p.topping}`;
+      const key = `${p.hasBase}|${p.toppings.join()}`;
       if (key === this.prepKeys[i]) return;
       this.prepKeys[i] = key;
       this.prepImgs[i]?.destroy();
-      const img = p.hasBase ? pizzaImage(this.scene, BOARD_R * 1.6, p.topping) : null;
+      const img = p.hasBase ? pizzaImage(this.scene, BOARD_R * 1.6, p.toppings) : null;
       this.prepImgs[i] = img;
       if (img) this.prepCs[i].add(img);
     });
@@ -111,13 +111,13 @@ export class OvenView {
     const barW = this.size.w - 24;
     const barDy = this.size.h / 2 + 8;
     this.ovens.forEach((o, i) => {
-      const outKey = `${o.phase}|${o.topping}`;
+      const outKey = `${o.phase}|${o.toppings.join()}`;
       const out = this.outs[i];
       if (outKey !== this.outKeys[i]) {
         this.outKeys[i] = outKey;
         out.removeAll(true);
         if (o.phase === 'baking' || o.phase === 'done') {
-          const img = pizzaImage(this.scene, this.size.pizza, o.topping);
+          const img = pizzaImage(this.scene, this.size.pizza, o.toppings);
           if (o.phase === 'baking') img.setAlpha(0.6);
           out.add(img);
         } else if (o.phase === 'burnt') {

@@ -70,7 +70,7 @@ test('wrong item or empty slot is rejected without changes', () => {
   advance(s, 1.1);
   const slot = s.slots.findIndex(Boolean);
   const before = JSON.stringify({ slots: s.slots, coins: s.coins, combo: s.combo });
-  expect(serve(s, slot, { kind: 'pizza', topping: 'mushroom' }).result).toBe('rejected');
+  expect(serve(s, slot, { kind: 'pizza', toppings: ['mushroom'] }).result).toBe('rejected');
   expect(serve(s, 2, firstItem(s, slot)).result).toBe('rejected');
   expect(serve(s, 99, firstItem(s, slot)).result).toBe('rejected');
   expect(JSON.stringify({ slots: s.slots, coins: s.coins, combo: s.combo })).toBe(before);

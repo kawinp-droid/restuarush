@@ -10,7 +10,7 @@ export function itemsMatch(a: OrderItem, b: OrderItem): boolean {
     case 'burger':
       return b.kind === 'burger' && [...a.toppings].sort().join() === [...b.toppings].sort().join();
     case 'pizza':
-      return b.kind === 'pizza' && a.topping === b.topping;
+      return b.kind === 'pizza' && [...a.toppings].sort().join() === [...b.toppings].sort().join();
     case 'icecream':
       return b.kind === 'icecream' && a.scoops === b.scoops;
     default:

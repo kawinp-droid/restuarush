@@ -272,7 +272,7 @@ export class GameScene extends Phaser.Scene {
           return true;
         }
         if (oven.phase !== 'done') { this.rejectAt(t); return false; }
-        return this.dropServe(t, { kind: 'pizza', topping: oven.topping }, () => ovenTake(oven));
+        return this.dropServe(t, { kind: 'pizza', toppings: oven.toppings }, () => ovenTake(oven));
       },
     });
 

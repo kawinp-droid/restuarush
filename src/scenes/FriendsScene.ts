@@ -16,7 +16,7 @@ const CARD_H = 540;
 const CARD_Y = 412;
 const PINK = 0xff5fa2;
 
-const favItem = (kind: MenuId): OrderItem => (kind === 'pizza' ? { kind, topping: null } : kind === 'burger' ? { kind, toppings: [] } : kind === 'icecream' ? { kind, scoops: 2 } : { kind });
+const favItem = (kind: MenuId): OrderItem => (kind === 'pizza' ? { kind, toppings: [] } : kind === 'burger' ? { kind, toppings: [] } : kind === 'icecream' ? { kind, scoops: 2 } : { kind });
 
 /** The four regulars: how close you are, what they love and what the next heart pays. */
 export class FriendsScene extends Phaser.Scene {

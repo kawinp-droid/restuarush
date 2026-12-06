@@ -47,7 +47,7 @@ function act(s: RoundState): number {
   if (i >= 0) { grillTrash(s.grill, i); return ACTION_SEC; }
   if (s.ovens[0].phase === 'burnt') { ovenTrash(s.ovens[0]); return ACTION_SEC; }
   if (s.ovens[0].phase === 'done') {
-    const item = { kind: 'pizza' as const, topping: s.ovens[0].topping };
+    const item = { kind: 'pizza' as const, toppings: s.ovens[0].toppings };
     if (tryServeAny(s, item, () => ovenTake(s.ovens[0]))) return ACTION_SEC;
     ovenTrash(s.ovens[0]); return ACTION_SEC;
   }
@@ -85,7 +85,8 @@ function act(s: RoundState): number {
   if (pz && pz.kind === 'pizza' && s.ovens[0].phase === 'empty') {
     const prep = s.pizzaPreps[0];
     if (!prep.hasBase) { prepAddBase(prep); return ACTION_SEC; }
-    if (pz.topping && !prep.topping) { prepAddTopping(prep, pz.topping); return ACTION_SEC; }
+    const missing = pz.toppings.find((tp) => !prep.toppings.includes(tp));
+    if (missing) { prepAddTopping(prep, missing); return ACTION_SEC; }
     ovenInsert(s.ovens[0], prep); s.pizzaPreps[0] = createPizzaPrep(); return ACTION_SEC;
   }
   const ic = wants('icecream')[0]?.item;

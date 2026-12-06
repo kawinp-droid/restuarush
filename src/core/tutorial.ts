@@ -97,10 +97,10 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
   },
   pizza: {
     title: 'intro.pizza.title',
-    customers: [{ items: [{ kind: 'pizza', topping: 'pepperoni' }] }],
+    customers: [{ items: [{ kind: 'pizza', toppings: ['pepperoni'] }] }],
     steps: [
       { text: 'tut.pizza.dough', at: 'dough', to: 'prep', allow: 'dough', done: (s) => s.pizzaPreps[0].hasBase || ovenBusy(s) },
-      { text: 'tut.pizza.topping', at: 'pepperoni', to: 'prep', allow: 'pepperoni', done: (s) => s.pizzaPreps[0].topping === 'pepperoni' || ovenBusy(s) },
+      { text: 'tut.pizza.topping', at: 'pepperoni', to: 'prep', allow: 'pepperoni', done: (s) => s.pizzaPreps[0].toppings.includes('pepperoni') || ovenBusy(s) },
       { text: 'tut.pizza.oven', at: 'prep', to: 'oven0', allow: 'prep', done: ovenBusy },
       { text: 'tut.pizza.serve', waitText: 'tut.pizza.wait', at: 'oven0', to: 'customer0', allow: 'pizza', ready: (s) => s.ovens.some((o) => o.phase === 'done') },
     ],

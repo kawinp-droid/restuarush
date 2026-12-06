@@ -26,8 +26,9 @@ export function plateIsEmpty(p: Plate): boolean {
   return !p.bun && !p.patty && p.toppings.length === 0;
 }
 
-export interface PizzaPrep { hasBase: boolean; topping: PizzaTopping | null }
-export const createPizzaPrep = (): PizzaPrep => ({ hasBase: false, topping: null });
+/** A pizza being made on a board: dough, then toppings (each once, sorted). */
+export interface PizzaPrep { hasBase: boolean; toppings: PizzaTopping[] }
+export const createPizzaPrep = (): PizzaPrep => ({ hasBase: false, toppings: [] });
 
 export function prepAddBase(p: PizzaPrep): boolean {
   if (p.hasBase) return false;
@@ -36,7 +37,7 @@ export function prepAddBase(p: PizzaPrep): boolean {
 }
 
 export function prepAddTopping(p: PizzaPrep, t: PizzaTopping): boolean {
-  if (!p.hasBase || p.topping) return false;
-  p.topping = t;
+  if (!p.hasBase || p.toppings.includes(t)) return false;
+  p.toppings = [...p.toppings, t].sort();
   return true;
 }

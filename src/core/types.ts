@@ -9,7 +9,8 @@ export type OrderItem =
   | { kind: 'burger'; toppings: Topping[] }
   | { kind: 'fries' }
   | { kind: 'soda' }
-  | { kind: 'pizza'; topping: PizzaTopping | null }
+  /** Pizza toppings are sorted alphabetically with no duplicates, like burger toppings. */
+  | { kind: 'pizza'; toppings: PizzaTopping[] }
   | { kind: 'icecream'; scoops: 1 | 2 | 3 }
   | { kind: 'chicken' };
 

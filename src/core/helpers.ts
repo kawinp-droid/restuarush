@@ -201,7 +201,7 @@ function readyDishes(s: RoundState): { item: OrderItem; from: PickupFrom; take: 
   for (const x of s.sodas) if (x.phase === 'full') out.push({ item: { kind: 'soda' }, from: 'soda', take: () => sodaTake(x) });
   for (const f of s.fryers) if (f.phase === 'ready') out.push({ item: { kind: f.food }, from: 'fries', take: () => fryerTakePortion(f) });
   for (const m of s.ices) if (m.cone > 0) out.push({ item: { kind: 'icecream', scoops: m.cone as 1 | 2 | 3 }, from: 'icecream', take: () => iceTake(m) });
-  for (const o of s.ovens) if (o.phase === 'done') out.push({ item: { kind: 'pizza', topping: o.topping }, from: 'pizza', take: () => ovenTake(o) });
+  for (const o of s.ovens) if (o.phase === 'done') out.push({ item: { kind: 'pizza', toppings: o.toppings }, from: 'pizza', take: () => ovenTake(o) });
   return out;
 }
 

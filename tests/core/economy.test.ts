@@ -7,8 +7,9 @@ describe('itemPrice', () => {
     expect(itemPrice({ kind: 'burger', toppings: ['lettuce', 'tomato'] })).toBe(14);
   });
   test('pizza with topping is 17', () => {
-    expect(itemPrice({ kind: 'pizza', topping: 'mushroom' })).toBe(17);
-    expect(itemPrice({ kind: 'pizza', topping: null })).toBe(14);
+    expect(itemPrice({ kind: 'pizza', toppings: ['mushroom'] })).toBe(17);
+    expect(itemPrice({ kind: 'pizza', toppings: [] })).toBe(14);
+    expect(itemPrice({ kind: 'pizza', toppings: ['mushroom', 'pepperoni'] })).toBe(20);
   });
   test('ice cream is 4 per scoop', () => {
     expect(itemPrice({ kind: 'icecream', scoops: 3 })).toBe(12);
