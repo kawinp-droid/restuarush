@@ -10,11 +10,20 @@ import { burst, button, COLORS, pressPop, shade, text, TXT } from '../view/ui';
 import { coinBadge } from './MenuScene';
 import { t, type TextKey } from '../i18n';
 
-const ROW_TOP = 168;
-const ROW_H = 108;
+const TAB_Y = 132;
+/** What the open spot does, under the tabs. */
+const EFFECT_Y = 190;
+/** Cards, three to a row across the whole width. */
+const CARD_W = 380;
+const CARD_H = 150;
+const CARD_GAP = 20;
+const CARDS_TOP = 222;
 
-/** Five decor spots, three pieces each (six pictures): buy a piece to put it up, tap an owned one to swap it in. */
+/** Decor in tabs, one per spot: buy a piece to put it up, tap an owned one to swap it in. */
 export class DecorScene extends Phaser.Scene {
+  /** The open tab; kept while the game runs so a purchase comes back to it. */
+  private static tab: DecorSpot | null = null;
+
   constructor() {
     super('Decor');
   }
@@ -32,43 +41,51 @@ export class DecorScene extends Phaser.Scene {
     button(this, L + 90, 50, t('common.back'), () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff });
     coinBadge(this, save.coins);
 
-    DECOR_SPOTS.forEach((spot, i) => this.row(spot, ROW_TOP + i * ROW_H));
+    // first visit: the first spot with something the player can afford
+    const canBuy = (spot: DecorSpot) => DECOR.some((d) => d.spot === spot && !save.decor.owned.includes(d.id) && d.cost <= save.coins);
+    const tab = DecorScene.tab ?? DECOR_SPOTS.find(canBuy) ?? DECOR_SPOTS[0];
+    DecorScene.tab = tab;
+    this.tabs(tab, canBuy);
+    text(this, W / 2, EFFECT_Y, t(`decor.${tab}.effect` as TextKey), 26, TXT.soft);
+    const pieces = DECOR.filter((d) => d.spot === tab);
+    const x0 = W / 2 - CARD_W - CARD_GAP;
+    pieces.forEach((d, i) => this.card(d, x0 + (i % 3) * (CARD_W + CARD_GAP), CARDS_TOP + CARD_H / 2 + Math.floor(i / 3) * (CARD_H + CARD_GAP)));
   }
 
-  private row(spot: DecorSpot, y: number): void {
-    const x0 = W / 2 - 600;
-    text(this, x0, y - 18, t(`decor.${spot}` as TextKey), 30, TXT.main, true).setOrigin(0, 0.5);
-    text(this, x0, y + 22, t(`decor.${spot}.effect` as TextKey), 22, TXT.soft).setOrigin(0, 0.5);
-    const pieces = DECOR.filter((d) => d.spot === spot);
-    // a row of six (the pictures) uses half-width cards in the same space as three
-    if (pieces.length > 3) pieces.forEach((d, i) => this.card(d, W / 2 - 195 + i * 150, y, true));
-    else pieces.forEach((d, i) => this.card(d, W / 2 - 120 + i * 300, y));
+  /** The tab row; a green dot marks a tab with a piece the player can afford now. */
+  private tabs(current: DecorSpot, canBuy: (s: DecorSpot) => boolean): void {
+    const tw = 210, gap = 14;
+    const x0 = W / 2 - ((DECOR_SPOTS.length - 1) * (tw + gap)) / 2;
+    DECOR_SPOTS.forEach((spot, i) => {
+      const on = spot === current;
+      const b = button(this, x0 + i * (tw + gap), TAB_Y, t(`decor.${spot}` as TextKey), () => {
+        if (on) return;
+        DecorScene.tab = spot;
+        this.scene.restart();
+      }, { w: tw, h: 46, size: 24, fill: on ? COLORS.mustard : 0x5a4a9a });
+      if (!on && canBuy(spot)) b.add(this.add.circle(tw / 2 - 12, -14, 8, 0x5ee07a).setStrokeStyle(2, COLORS.ink));
+    });
   }
 
-  private card(d: DecorDef, x: number, y: number, small = false): void {
+  private card(d: DecorDef, x: number, y: number): void {
     const save = getSave();
     const owned = save.decor.owned.includes(d.id);
     const on = save.decor.equipped[d.spot] === d.id;
     const afford = save.coins >= d.cost;
-    const w = small ? 138 : 280, h = 96;
+    const w = CARD_W, h = CARD_H;
     const g = this.add.graphics();
     const fill = on ? COLORS.lettuce : owned ? COLORS.indigo : COLORS.panel;
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 20);
-    g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
-    g.lineStyle(2, shade(fill, 1.5), 1).strokeRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 15);
-    // a half-width card: picture on the left, effect and price stacked on the right, a little smaller
-    const tx = small ? 30 : 34, picX = small ? -w / 2 + 34 : -w / 2 + 50, picS = small ? 64 : 80, fs = small ? 21 : 26;
-    const pic = fit(this.add.image(picX, 0, d.id), picS, small ? 84 : 80);
-    const amount = text(this, tx, -20, effectLabel(d), small ? 21 : 24, on ? TXT.main : TXT.gold, true);
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 22);
+    g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 20);
+    g.lineStyle(2, shade(fill, 1.5), 1).strokeRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, 16);
+    const pic = fit(this.add.image(-w / 2 + 80, 0, d.id), 120, 126);
+    const amount = text(this, 70, -28, effectLabel(d), 34, on ? TXT.main : TXT.gold, true);
     const parts: Phaser.GameObjects.GameObject[] = [g, pic, amount];
-    if (on) parts.push(text(this, tx, 20, t('decor.on'), fs, TXT.main, true));
-    else if (owned) parts.push(text(this, tx, 20, t('decor.use'), fs, TXT.main, true));
-    else if (small) {
-      parts.push(this.add.image(tx - 31, 20, 'coin').setDisplaySize(20, 20));
-      parts.push(text(this, tx + 5, 20, String(d.cost), 19, afford ? TXT.gold : TXT.bad, true));
-    } else {
-      parts.push(this.add.image(4, 20, 'coin').setDisplaySize(30, 30));
-      parts.push(text(this, 50, 20, String(d.cost), 26, afford ? TXT.gold : TXT.bad, true));
+    if (on) parts.push(text(this, 70, 28, t('decor.on'), 32, TXT.main, true));
+    else if (owned) parts.push(text(this, 70, 28, t('decor.use'), 32, TXT.main, true));
+    else {
+      parts.push(this.add.image(24, 28, 'coin').setDisplaySize(36, 36));
+      parts.push(text(this, 84, 28, String(d.cost), 32, afford ? TXT.gold : TXT.bad, true));
     }
     const c = this.add.container(x, y, parts).setSize(w, h);
     if (!owned && !afford) c.setAlpha(0.6);
@@ -93,4 +110,3 @@ export class DecorScene extends Phaser.Scene {
 function effectLabel(d: DecorDef): string {
   return `+${Math.round(d.power * 100)}%`;
 }
-
