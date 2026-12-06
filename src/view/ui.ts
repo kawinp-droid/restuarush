@@ -98,6 +98,8 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
 
 /** Square tappable kitchen tile with an icon. */
 /** The tray picture that stands for each ingredient source. */
+/** Width over height of the standard tray pictures (236 x 360). */
+const TRAY_ASPECT = 236 / 360;
 const INGREDIENT_TRAY: Record<string, string> = {
   bun_top: 'tray_bun', lettuce_layer: 'tray_lettuce', tomato_layer: 'tray_tomato', onion_layer: 'tray_onion',
   patty_box: 'tray_patty', dough: 'tray_dough', sauce: 'tray_sauce', cheese: 'tray_cheese', pepperoni: 'tray_pepperoni', mushroom: 'tray_mushroom',
@@ -111,6 +113,8 @@ export function tile(scene: Phaser.Scene, x: number, y: number, key: string, onT
     const img = scene.add.image(0, 0, trayKey);
     const h = size * 1.36;
     img.setScale(Math.min(h / img.height, size / img.width));
+    // the sauce and cheese trays were drawn narrower than the rest: widen them to the same shape
+    if (trayKey === 'tray_sauce' || trayKey === 'tray_cheese') img.scaleX = img.scaleY * Math.max(1, (TRAY_ASPECT * img.height) / img.width);
     const c = scene.add.container(x, y, [img]).setSize(img.displayWidth, img.displayHeight);
     c.setInteractive({ useHandCursor: true });
     c.on('pointerdown', () => pressPop(scene, c, 0.92));
