@@ -127,9 +127,10 @@ function wanted(s: RoundState, kind: MenuId): number {
   return n;
 }
 
-/** Portions of `food` already frying or ready. */
+/** Portions of `food` already frying, ready, or on their way to a customer with the server. */
 function inFryers(s: RoundState, food: FryFood): number {
-  return s.fryers.reduce((n, f) => n + (f.food !== food ? 0 : f.phase === 'ready' ? f.portions : f.phase === 'frying' ? s.stats.fryerPortions : 0), 0);
+  const fried = s.fryers.reduce((n, f) => n + (f.food !== food ? 0 : f.phase === 'ready' ? f.portions : f.phase === 'frying' ? s.stats.fryerPortions : 0), 0);
+  return fried + s.helpers.filter((h) => h.carry?.item.kind === food).length;
 }
 
 /** Cone sizes customers wait for that no machine holds yet, in the order they came in. */

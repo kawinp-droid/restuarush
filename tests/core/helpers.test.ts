@@ -208,3 +208,30 @@ test('parseHelpers keeps paused spots only among the hired ones, and old saves l
   expect(parseHelperLevels(null)).toEqual({});
   expect(defaultSave().helperLevels).toEqual({});
 });
+
+test('the fryer helper does not fry again while what is ready or frying covers the orders', () => {
+  // two customers want fries; one batch is ready with enough portions
+  const ready = round(22, ['fries'], [[{ kind: 'fries' }], [{ kind: 'fries' }]]);
+  Object.assign(ready.fryers[0], { phase: 'ready', food: 'fries', portions: 2, t: 0 });
+  run(ready, 6);
+  expect(ready.fryers[1].phase).toBe('empty');
+  // one customer wants fries; the player already put a batch in
+  const frying = round(22, ['fries'], [[{ kind: 'fries' }]]);
+  Object.assign(frying.fryers[0], { phase: 'frying', food: 'fries', portions: 0, t: 0 });
+  run(frying, HELPER_DELAY + 0.5);
+  expect(frying.fryers[1].phase).toBe('empty');
+  // a customer wants fries and chicken; fries are ready: only the chicken goes in
+  const mixed = round(22, ['fries'], [[{ kind: 'fries' }, { kind: 'chicken' }]]);
+  Object.assign(mixed.fryers[0], { phase: 'ready', food: 'fries', portions: 1, t: 0 });
+  run(mixed, HELPER_DELAY + 0.5);
+  expect(mixed.fryers[1].phase).toBe('frying');
+  expect(mixed.fryers[1].food).toBe('chicken');
+});
+
+test('fries the server is already carrying out count as covered', () => {
+  const s = round(22, ['fries', 'server'], [[{ kind: 'fries' }]]);
+  Object.assign(s.fryers[0], { phase: 'ready', food: 'fries', portions: 1, t: 0 });
+  // long enough for the server to pick the fries up and for the fryer helper to look again
+  run(s, HELPER_DELAY * 2 + 0.5);
+  expect(s.fryers.map((f) => f.phase)).toEqual(['empty', 'empty']);
+});
