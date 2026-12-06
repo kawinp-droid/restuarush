@@ -355,7 +355,7 @@ export class GameScene extends Phaser.Scene {
     switch (p) {
       case 'pattyBox': return { x: PATTY_BOX_X, y: ROW_C_Y };
       case 'grillPatty': return GrillView.pos(Math.max(0, this.s.grill.slots.findIndex((g) => g.phase !== 'empty')));
-      case 'grill': return { x: GRILL.x0 + GRILL.step, y: GRILL.y0 + GRILL.step / 2 };
+      case 'grill': return { x: GRILL.x0 + ((GRILL.cols - 1) * GRILL.step) / 2, y: GRILL.y0 + GRILL.step };
       case 'grill0': return GrillView.pos(0);
       case 'bun': return { x: BUN_X, y: ROW_C_Y };
       case 'lettuce': return { x: LETTUCE_X, y: ROW_C_Y };
@@ -428,12 +428,12 @@ export class GameScene extends Phaser.Scene {
   /** Stations whose menu item is not unlocked yet are dimmed and do nothing. */
   private lockStations(): void {
     const has = (m: MenuId) => this.s.spec.menu.includes(m);
-    if (!has('fries')) this.lockedOverlay(FRYER.x, 472, 132, 264, MENU_UNLOCK.fries);
-    if (!has('soda')) this.lockedOverlay(SODA.x, 472, 132, 264, MENU_UNLOCK.soda);
-    if (!has('icecream')) this.lockedOverlay(ICE.x, 472, 132, 264, MENU_UNLOCK.icecream);
+    if (!has('fries')) this.lockedOverlay(FRYER.x, 456, 132, 250, MENU_UNLOCK.fries);
+    if (!has('soda')) this.lockedOverlay(SODA.x + 34, SODA.y + 10, 196, 162, MENU_UNLOCK.soda);
+    if (!has('icecream')) this.lockedOverlay(ICE.x + 34, ICE.y + 10, 196, 162, MENU_UNLOCK.icecream);
     if (!has('pizza')) {
-      this.lockedOverlay(855, 466, 290, 172, MENU_UNLOCK.pizza);
-      this.lockedOverlay(920, ROW_D_Y, 330, 112, MENU_UNLOCK.pizza, false);
+      this.lockedOverlay(PEPPERONI_X - 4, 452, 300, 240, MENU_UNLOCK.pizza);
+      this.lockedOverlay(PEPPERONI_X, ROW_D_Y, 318, 112, MENU_UNLOCK.pizza, false);
     }
   }
 
