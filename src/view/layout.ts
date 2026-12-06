@@ -39,7 +39,7 @@ const besideMachine = (n: number, y: number): Pt[] => (n > 1 ? [{ x: kx(138), y 
 export const cupAt = (n: number): Pt[] => besideMachine(n, 452);
 export const coneAt = (n: number): Pt[] => besideMachine(n, 628);
 /** Machine picture box. Each machine stands at the back-left corner of its tray, its top rising past the tray (over the customers for the soda one). */
-export const MACHINE = { w: 120, h: 132 };
+export const MACHINE = { w: 128, h: 138 };
 const machineAt = (trayTop: number): Pt => ({ x: kx(16) + MACHINE.w / 2, y: trayTop + 80 - MACHINE.h / 2 });
 /** Width of a cup or cone picture for one or two units. */
 export const sideItemW = (n: number) => (n > 1 ? 44 : 66);
@@ -68,13 +68,13 @@ export let TOMATO_X = 929;
 export let ONION_X = 1021;
 export const plateAt = (n: number): Pt[] => {
   const x = kx(883);
-  if (n > 2) return [{ x: x - 84, y: 450 }, { x: x + 84, y: 450 }, { x: x - 84, y: 548 }, { x: x + 84, y: 548 }].slice(0, n);
+  if (n > 2) return [{ x: x - 84, y: 438 }, { x: x + 84, y: 438 }, { x: x - 84, y: 526 }, { x: x + 84, y: 526 }].slice(0, n);
   return n > 1 ? [{ x: x - 90, y: 516 }, { x: x + 90, y: 516 }] : [{ x, y: 516 }];
 };
 /** Plate art box, burger width and where its bottom bun sits, and the drop/drag area above and below the plate's centre. */
 export const plateSize = (n: number) => {
   // sized so the tallest burger stays inside the burger tray (y 344..584)
-  if (n > 2) return { w: 128, h: 46, burger: 78, up: 60, down: 40, burgerY: 12 };
+  if (n > 2) return { w: 122, h: 42, burger: 72, up: 56, down: 34, burgerY: 10 };
   return n > 1 ? { w: 150, h: 60, burger: 100, up: 100, down: 46, burgerY: -6 } : { w: 200, h: 80, burger: 116, up: 110, down: 50, burgerY: -6 };
 };
 

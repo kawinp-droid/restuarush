@@ -20,7 +20,7 @@ SHEETS = {
     '2fe1f755': ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
     'f7d990a9': ['bun_top', 'bun_bottom', 'lettuce_layer', 'tomato_layer', 'onion_layer'],
     '74a445e7': ['grill_slot', 'patty_box', 'plate', 'fryer', 'fries'],
-    '0ad585ef': ['trash', 'soda_machine', 'soda_cup', 'oven', 'icecream_machine'],
+    '0ad585ef': ['trash', None, 'soda_cup', 'oven', None],  # its angled machines are replaced by the front-view ones below
     'bee8077c': ['dough', 'pizza_base', 'pizza_burnt', 'pepperoni', 'mushroom'],
     '993062fd': ['cone_1', 'cone_2', 'cone_3'],
     'be7f137a': ['coin', 'star_on', 'star_off', 'lock', None, 'sweat'],  # keep the SVG spark (tinted particles)
@@ -31,7 +31,6 @@ SHEETS = {
     '176a2e02': ['customer_5_happy', 'customer_5_ok', 'customer_5_angry'],
     # upgraded equipment (docs/art-request-01)
     'ee8ca624': ['oven_double'],
-    '35f6b949': ['icecream_machine_double'],
     # station counters, trays and bins (docs/art-request-02); a two-row sheet: 'prefix@y0-y1' cuts one row
     'e25e6478@0-780': ['counter_blue', 'counter_yellow', 'counter_wood', 'counter_green'],
     'e25e6478@780-1536': [None, 'counter_steel', 'tray', 'ingredient_bin'],  # the second mint counter is a spare
@@ -39,6 +38,8 @@ SHEETS = {
     '4e083068@360-1300': ['tray_bun', 'tray_lettuce', 'tray_tomato', 'tray_onion', 'tray_patty'],
     '2ac50be3@360-1300': ['tray_dough', 'tray_pepperoni', 'tray_mushroom', 'tray_potato', 'tray_chicken'],
     'db6688e1': ['trash_can', 'chicken_raw', 'chicken_fried', 'fryer_chicken'],
+    # front-view soda and ice cream machines, facing the camera like the fryer (docs/art-request-04)
+    '434829f3': ['soda_machine', 'icecream_machine', 'icecream_machine_double'],
 }
 # Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
 # The body box (what the game sizes to) is the first key's own size.
