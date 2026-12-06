@@ -89,7 +89,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     scored: opts.scored ?? true,
     tally: { customers: 0, coins: 0, items: {}, regulars: {} },
     friends: opts.friends ?? {},
-    helpers: (opts.helpers ?? []).map((spot) => ({ spot, wait: 0, carry: null })),
+    helpers: (opts.helpers ?? []).map((spot) => ({ spot, wait: 0, carry: null, done: 0 })),
   };
 }
 

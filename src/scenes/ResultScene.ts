@@ -10,8 +10,9 @@ import { W } from '../view/layout';
 import { burst, button, COLORS, nightBg, panel, text } from '../view/ui';
 import { t, type TextKey } from '../i18n';
 import type { FriendReward } from '../core/regulars';
+import type { HelperSpot } from '../core/helpers';
 
-export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[] }
+export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[]; /** What each hired helper did. */ helpers?: { spot: HelperSpot; done: number }[] }
 
 export class ResultScene extends Phaser.Scene {
   constructor() {
@@ -28,6 +29,13 @@ export class ResultScene extends Phaser.Scene {
     else this.challenge(data, save.coins);
     if (data.missionsDone) this.missionsBanner(data.missionsDone);
     if (data.friendsUp?.length) this.friendsBanner(data.friendsUp, data.missionsDone ? 58 : 30);
+    if (data.helpers?.length) this.helpersLine(data.helpers);
+  }
+
+  /** Just above the buttons: what the hired helpers did, so the wage feels worth it. */
+  private helpersLine(work: { spot: HelperSpot; done: number }[]): void {
+    const list = work.map((h) => t(`result.helper.${h.spot}` as TextKey, { n: h.done })).join('  ·  ');
+    text(this, W / 2, 528, t('result.helpers', { list }), 22, '#ffb3d9', true);
   }
 
   /** A regular reached a new heart: their name and the coins it paid (already added). */
@@ -68,10 +76,10 @@ export class ResultScene extends Phaser.Scene {
       }
     }
 
-    this.add.image(W / 2 - 130, 412, 'coin').setDisplaySize(56, 56);
-    text(this, W / 2 + 20, 412, t('result.earned', { n: coins }), 40, '#ffffff', true);
-    text(this, W / 2, 470, t('result.goalTotal', { target, total: wallet }), 28, '#c9bdf0');
-    if (!passed) text(this, W / 2, 512, t('result.keepCoins'), 24, '#c9bdf0');
+    this.add.image(W / 2 - 130, 400, 'coin').setDisplaySize(56, 56);
+    text(this, W / 2 + 20, 400, t('result.earned', { n: coins }), 40, '#ffffff', true);
+    text(this, W / 2, 452, t('result.goalTotal', { target, total: wallet }), 28, '#c9bdf0');
+    if (!passed) text(this, W / 2, 490, t('result.keepCoins'), 24, '#c9bdf0');
 
     const canNext = passed && (LEVEL_CAP === null || level < LEVEL_CAP);
     const row: [string, () => void, number][] = [];

@@ -15,7 +15,7 @@ export const HELPER_SPOTS = ['drinks', 'fries', 'server'] as const;
 export type HelperSpot = (typeof HELPER_SPOTS)[number];
 
 /** Coins for one day's work. */
-export const HELPER_WAGE: Record<HelperSpot, number> = { drinks: 120, fries: 150, server: 250 };
+export const HELPER_WAGE: Record<HelperSpot, number> = { drinks: 120, fries: 150, server: 180 };
 /** A helper is a little slower than the player: it waits this long before starting a job. */
 export const HELPER_DELAY = 1.5;
 /** The server's walk to the station and on to the customer. */
@@ -56,8 +56,9 @@ export type PickupFrom = 'soda' | 'fries' | 'icecream' | 'pizza';
 /** A dish on its way: `t` counts up to SERVER_WALK_SEC. */
 export interface Carry { item: OrderItem; from: PickupFrom; slot: number; t: number }
 
-/** A helper at work in a round: time spent waiting toward its next job, and the server's dish. */
-export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null }
+/** A helper at work in a round: time spent waiting toward its next job, the server's dish, and how
+ * much it did (cups filled, cones, portions put in the fryer, dishes carried out). */
+export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null; done: number }
 
 /** Items of `kind` customers still wait for. */
 function wanted(s: RoundState, kind: MenuId): number {
@@ -86,11 +87,12 @@ function conesNeeded(s: RoundState): number[] {
   return need;
 }
 
-interface Job { sec: number; run: () => void }
+/** `run` does the job and says how many things it made. */
+interface Job { sec: number; run: () => number }
 
 function sodaJob(s: RoundState): Job | null {
   if (!s.spec.menu.includes('soda') || !s.sodas.some((x) => x.phase === 'empty')) return null;
-  return { sec: HELPER_DELAY, run: () => s.sodas.forEach((x) => sodaStart(x)) };
+  return { sec: HELPER_DELAY, run: () => s.sodas.reduce((n, x) => (x.phase === 'empty' ? (sodaStart(x), n + 1) : n), 0) };
 }
 
 function iceJob(s: RoundState): Job | null {
@@ -98,7 +100,7 @@ function iceJob(s: RoundState): Job | null {
   const free = s.ices.find((m) => m.cone === 0);
   const scoops = conesNeeded(s)[0];
   if (!free || !scoops) return null;
-  return { sec: HELPER_DELAY + ICE_SCOOP_SEC * (scoops - 1), run: () => { free.cone = scoops as 1 | 2 | 3; } };
+  return { sec: HELPER_DELAY + ICE_SCOOP_SEC * (scoops - 1), run: () => { free.cone = scoops as 1 | 2 | 3; return 1; } };
 }
 
 function fryJob(s: RoundState): Job | null {
@@ -110,11 +112,13 @@ function fryJob(s: RoundState): Job | null {
   return {
     sec: HELPER_DELAY,
     run: () => {
+      let n = 0;
       for (const f of s.fryers) {
         const food = next();
         if (!food) break;
-        if (f.phase === 'empty') fryerStart(f, food);
+        if (f.phase === 'empty') { fryerStart(f, food); n++; }
       }
+      return n;
     },
   };
 }
@@ -153,7 +157,7 @@ function serverJob(s: RoundState): (Job & { pick: Carry }) | null {
   }
   if (!pick) return null;
   const { dish, slot } = pick;
-  return { sec: HELPER_DELAY, pick: { item: dish.item, from: dish.from, slot, t: 0 }, run: () => dish.take() };
+  return { sec: HELPER_DELAY, pick: { item: dish.item, from: dish.from, slot, t: 0 }, run: () => { dish.take(); return 0; } };
 }
 
 /** Hand `item` over at `slot`; true when it was taken. */
@@ -165,9 +169,9 @@ function walk(s: RoundState, h: HelperWork, dt: number, serve: ServeFn): void {
   if (c.t < SERVER_WALK_SEC - EPS) return;
   h.carry = null;
   // the customer may have left (or been served) on the way: then someone else who wants it
-  if (serve(c.slot, c.item)) return;
+  if (serve(c.slot, c.item)) { h.done++; return; }
   const other = customerFor(s, c.item);
-  if (other >= 0) serve(other, c.item);
+  if (other >= 0 && serve(other, c.item)) h.done++;
 }
 
 /** Helpers wait while there is work at their station, then do it; the server walks dishes out. */
@@ -179,7 +183,7 @@ export function helpersTick(s: RoundState, dt: number, serve: ServeFn): void {
     h.wait += dt;
     if (h.wait < j.sec - EPS) continue;
     h.wait = 0;
-    j.run();
+    h.done += j.run();
     if ('pick' in j) h.carry = j.pick as Carry;
   }
 }

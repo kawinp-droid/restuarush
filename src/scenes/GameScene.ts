@@ -511,7 +511,7 @@ export class GameScene extends Phaser.Scene {
       const { spot } = work;
       if (spot === 'server') {
         const tray = (z: number, i: number) => trayRect(z, i).x;
-        this.serverV = new ServerView(this, work, { soda: tray(0, 0), icecream: tray(0, 1), fries: tray(1, 0), pizza: kx(644) }, this.xs, W / 2);
+        this.serverV = new ServerView(this, work, { soda: tray(0, 0), icecream: tray(0, 1), fries: tray(1, 0), pizza: kx(644) }, this.xs, (this.xs[0] + this.xs[1]) / 2); // home: between the first two customers
         continue;
       }
       for (const at of where[spot]) this.helperBadge(spot, at.x, at.y);
@@ -759,7 +759,8 @@ export class GameScene extends Phaser.Scene {
     this.input.enabled = false;
     this.time.delayedCall(1300, () => {
       this.input.enabled = true;
-      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp });
+      const helpers = this.s.helpers.map((h) => ({ spot: h.spot, done: h.done }));
+      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp, helpers } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp, helpers });
     });
   }
 

@@ -140,3 +140,13 @@ test('if the customer left on the way, the server gives it to someone else who w
   expect(other.order.served).toEqual([true]);
   expect(events).toContainEqual({ type: 'served', slot: 1 });
 });
+
+test('each helper counts the work it did this round, for the result screen', () => {
+  const s = round(22, ['drinks', 'fries', 'server'], [[{ kind: 'soda' }], [{ kind: 'chicken' }]]);
+  expect(s.helpers.map((h) => h.done)).toEqual([0, 0, 0]);
+  run(s, 25);
+  const done = Object.fromEntries(s.helpers.map((h) => [h.spot, h.done]));
+  expect(done.drinks).toBeGreaterThanOrEqual(1); // cups filled
+  expect(done.fries).toBe(1); // the one chicken asked for
+  expect(done.server).toBe(2); // the drink and the chicken, carried out
+});

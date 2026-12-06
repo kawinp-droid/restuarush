@@ -4,6 +4,9 @@ import { fit } from './art';
 import { itemIcon } from './items';
 import { COUNTER_Y } from './layout';
 
+/** Her pace back to her corner when idle, px per second. */
+const HOME_SPEED = 260;
+
 /** The server helper walking along the counter: to the station for a dish, then to the customer. */
 export class ServerView {
   private body: Phaser.GameObjects.Image;
@@ -11,6 +14,7 @@ export class ServerView {
   private dish: Phaser.GameObjects.Container | null = null;
   private carry: Carry | null = null;
   private startX: number;
+  private homeX: number;
   private x: number;
   private stepT = 0;
 
@@ -23,8 +27,8 @@ export class ServerView {
     private slotX: number[],
     homeX: number,
   ) {
-    this.x = this.startX = homeX;
-    this.body = fit(scene.add.image(0, 0, 'helper_server'), 92, 132).setOrigin(0.5, 1);
+    this.x = this.startX = this.homeX = homeX;
+    this.body = fit(scene.add.image(0, 0, 'helper_server'), 112, 168).setOrigin(0.5, 1);
     this.root = scene.add.container(homeX, COUNTER_Y + 40, [this.body]).setDepth(23);
   }
 
@@ -35,7 +39,7 @@ export class ServerView {
       this.carry = c;
       this.startX = this.x;
       this.dish?.destroy();
-      this.dish = c ? itemIcon(this.scene, c.item, 46).setVisible(false) : null;
+      this.dish = c ? itemIcon(this.scene, c.item, 58).setVisible(false) : null;
       if (this.dish) this.root.add(this.dish.setPosition(0, -this.body.displayHeight - 18));
     }
     if (c) {
@@ -46,9 +50,16 @@ export class ServerView {
       this.dish?.setVisible(f >= 0.5);
       this.stepT += dt;
       this.body.setFlipX(f < 0.5 ? station < this.startX : target < station);
+    } else if (Math.abs(this.x - this.homeX) > 1) {
+      // nothing to carry: stroll back to her corner so she doesn't block the next customer
+      const step = Math.min(Math.abs(this.homeX - this.x), HOME_SPEED * dt);
+      this.body.setFlipX(this.homeX < this.x);
+      this.x += Math.sign(this.homeX - this.x) * step;
+      this.stepT += dt;
     }
     this.root.x = this.x;
     // a little bob while walking
-    this.root.y = COUNTER_Y + 40 - (c ? Math.abs(Math.sin(this.stepT * 12)) * 5 : 0);
+    const walking = c !== null || Math.abs(this.x - this.homeX) > 1;
+    this.root.y = COUNTER_Y + 40 - (walking ? Math.abs(Math.sin(this.stepT * 12)) * 5 : 0);
   }
 }
