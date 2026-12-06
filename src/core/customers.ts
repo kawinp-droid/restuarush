@@ -47,9 +47,11 @@ export function generateOrderItems(spec: LevelSpec, rng: Rng, type: CustomerType
   return items;
 }
 
-export function createCustomer(id: number, spec: LevelSpec, rng: Rng, patienceMult: number): Customer {
+export function createCustomer(id: number, spec: LevelSpec, rng: Rng, patienceMult: number, vipBonus = 0): Customer {
   let type: CustomerType = 'normal';
   if (spec.specialChance > 0 && rng() < spec.specialChance) type = rng() < 0.5 ? 'impatient' : 'bigOrder';
+  // neon signs: more VIPs (the impatient, double-tipping customer), once the level has them at all
+  else if (spec.specialChance > 0 && vipBonus > 0 && rng() < vipBonus) type = 'impatient';
   const typeMult = type === 'impatient' ? IMPATIENT_PATIENCE : type === 'bigOrder' ? BIG_ORDER_PATIENCE : 1;
   const items = generateOrderItems(spec, rng, type);
   const sizeMult = 1 + PATIENCE_PER_EXTRA_ITEM * (items.length - 1);

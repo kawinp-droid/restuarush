@@ -79,6 +79,7 @@ export function baseKitchenStats(): KitchenStats {
     fryerSec: FRYER_SEC, chickenSec: CHICKEN_SEC, fryerPortions: FRYER_PORTIONS, fryers: 1, sodaFillSec: SODA_FILL_SEC,
     ovenBakeSec: OVEN_BAKE_SEC, ovenBurnSec: OVEN_BURN_SEC, patienceMult: 1, tipMult: 1,
     customerSlots: CUSTOMER_SLOTS, plates: 1, sodaCups: 1, ovens: 1, pizzaBoards: 1, iceMachines: 1, openSec: OPEN_SEC,
+    spawnMult: 1, vipBonus: 0, comboKeep: 0,
   };
 }
 

@@ -40,6 +40,17 @@ SHEETS = {
     'db6688e1': ['trash_can', 'chicken_raw', 'chicken_fried', 'fryer_chicken'],
     # front-view soda and ice cream machines, facing the camera like the fryer (docs/art-request-04)
     '434829f3': ['soda_machine', 'icecream_machine', 'icecream_machine_double'],
+    # shop decor, five spots of three (docs/art-request-05)
+    'f47011b7': ['lamp_1', 'lamp_2', 'lamp_3'],
+    '88177ada': ['plant_1', 'plant_2', 'plant_3'],
+    '481eda48': ['frame_1', 'frame_2', 'frame_3'],
+    '48ef5301': ['neon_1', 'neon_2', 'neon_3'],
+    'ea30eaae': ['counter_1', 'counter_2', 'counter_3'],
+    # regular customers, three moods each (docs/art-request-05)
+    '7cbfaa55': ['regular_1_happy', 'regular_1_ok', 'regular_1_angry'],
+    '83d0c54a': ['regular_2_happy', 'regular_2_ok', 'regular_2_angry'],
+    '2691ac10': ['regular_3_happy', 'regular_3_ok', 'regular_3_angry'],
+    '1f996b95': ['regular_4_happy', 'regular_4_ok', 'regular_4_angry'],
 }
 # Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
 # The body box (what the game sizes to) is the first key's own size.
@@ -47,7 +58,7 @@ GROUPS = [
     ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
     ['pizza_base', 'pizza_burnt'],
     ['cone_1', 'cone_2', 'cone_3'],
-] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)]
+] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)] + [[f'regular_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 5)]
 
 MAX_SIDE = {'customer': 420, 'default': 360, 'machine': 420}
 MACHINES = {'fryer_chicken', 'counter_blue', 'counter_yellow', 'counter_wood', 'counter_green', 'counter_steel', 'tray', 'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box', 'oven_double', 'icecream_machine_double'}
@@ -92,6 +103,22 @@ def key_out(im):
     g2 = Image.composite(ImageChops.darker(g, cap), g, spill)
     out = Image.merge('RGBA', (r, g2, b, alpha))
     return out
+
+
+# Sheets whose items touch: cut near these x (source px), at the emptiest column within 90 px.
+CUTS = {'2691ac10': [936, 1851]}
+
+
+def split_at(rgba, guesses):
+    a = rgba.getchannel('A').point(lambda v: 255 if v > 60 else 0)
+    w, h = a.size
+    prof = a.resize((w, 1), Image.BOX)
+    xs = [min(range(g - 90, g + 91), key=lambda x: prof.getpixel((x, 0))) for g in guesses]
+    items = []
+    for x0, x1 in zip([0] + xs, xs + [w]):
+        crop = rgba.crop((x0, 0, x1, h))
+        items.append(crop.crop(crop.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()))
+    return items
 
 
 def split_columns(rgba, min_gap=18, min_w=40):
@@ -167,7 +194,7 @@ def bottom_center_x(img):
 
 
 def max_side(key):
-    if key.startswith('customer'):
+    if key.startswith(('customer', 'regular')):
         return MAX_SIDE['customer']
     return MAX_SIDE['machine'] if key in MACHINES else MAX_SIDE['default']
 
@@ -182,7 +209,7 @@ def main():
             y0, y1 = (int(v) for v in rows.split('-'))
             src = src.crop((0, y0, src.width, y1))
         rgba = key_out(src)
-        items = split_columns(rgba)
+        items = split_at(rgba, CUTS[prefix]) if prefix in CUTS else split_columns(rgba)
         if len(items) != len(keys):
             sys.exit(f'{prefix}: found {len(items)} items, expected {len(keys)} ({[i.size for i in items]})')
         for key, img in zip(keys, items):

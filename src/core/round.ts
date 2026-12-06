@@ -96,9 +96,9 @@ function trySpawn(s: RoundState, events: RoundEvent[]): void {
   if (s.nextSpawnIn > EPS) return;
   const slot = s.slots.indexOf(null);
   if (slot < 0) return; // wait until someone leaves
-  const customer = createCustomer(s.nextCustomerId++, s.spec, s.rng, s.stats.patienceMult);
+  const customer = createCustomer(s.nextCustomerId++, s.spec, s.rng, s.stats.patienceMult, s.stats.vipBonus);
   s.slots[slot] = customer;
-  s.nextSpawnIn = s.spec.spawnIntervalSec * (0.75 + 0.5 * s.rng());
+  s.nextSpawnIn = s.spec.spawnIntervalSec * s.stats.spawnMult * (0.75 + 0.5 * s.rng());
   events.push({ type: 'arrive', slot, customer });
 }
 
@@ -117,7 +117,7 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
     c.patienceLeft = Math.max(0, c.patienceLeft - dt);
     if (c.patienceLeft <= EPS) {
       s.slots[slot] = null;
-      s.combo = 0;
+      s.combo = Math.floor(s.combo * s.stats.comboKeep);
       events.push({ type: 'leave', slot, customerId: c.id });
     }
   });

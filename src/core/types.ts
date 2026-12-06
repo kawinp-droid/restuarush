@@ -37,6 +37,12 @@ export interface KitchenStats {
   iceMachines: number;
   /** Length of an open-shop (endless) round. */
   openSec: number;
+  /** Time between customers is multiplied by this (shop lamps make it smaller). */
+  spawnMult: number;
+  /** Extra chance a customer is a VIP, once VIPs come at all (neon signs). */
+  vipBonus: number;
+  /** Share of the combo kept when a customer walks out (counter decor). */
+  comboKeep: number;
 }
 
 export type Stars = 0 | 1 | 2 | 3;

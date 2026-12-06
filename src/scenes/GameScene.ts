@@ -11,6 +11,7 @@ import {
 } from '../core/stations';
 import type { MenuId, OrderItem, PizzaTopping, Topping } from '../core/types';
 import { kitchenStats } from '../core/upgrades';
+import { applyDecor } from '../core/decor';
 import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
 import { highestUnlockedLevel, recordEndless, recordRound } from '../core/save';
@@ -95,7 +96,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   protected stats() {
-    return kitchenStats(getSave().upgrades);
+    const save = getSave();
+    return applyDecor(kitchenStats(save.upgrades), save.decor.equipped);
   }
 
   create(): void {
@@ -412,6 +414,25 @@ export class GameScene extends Phaser.Scene {
     // counter is drawn above customers so their bodies tuck behind it
     strip('counter', COUNTER_Y, KITCHEN_Y - COUNTER_Y + 10, 20);
     strip('bg_kitchen', KITCHEN_Y + 8, H - KITCHEN_Y - 8, 1);
+    this.drawDecor();
+  }
+
+  /** The shop decor that is up: lamps and pictures on the wall, a plant and a trinket on the counter. */
+  private drawDecor(): void {
+    const { left: L, right: R } = edges(this);
+    const on = getSave().decor.equipped;
+    const put = (key: string | undefined, x: number, y: number, w: number, h: number, originY: number, depth: number) => {
+      if (key && this.textures.exists(key)) fit(this.add.image(x, y, key).setOrigin(0.5, originY), w, h).setDepth(depth);
+    };
+    // lamps hang from the ceiling between the windows
+    put(on.lamp, 452, HUD_H - 4, 74, 128, 0, 2);
+    put(on.lamp, 840, HUD_H - 4, 74, 128, 0, 2);
+    // the picture and the neon sign cover the two wall posters
+    put(on.frame, 0, 178, 118, 150, 0.5, 2);
+    put(on.neon, W - 2, 178, 128, 128, 0.5, 2);
+    // the plant and the trinket stand on the counter at the two ends
+    put(on.plant, L + 66, COUNTER_Y + 14, 104, 120, 1, 21);
+    put(on.counter, R - 62, COUNTER_Y + 14, 86, 86, 1, 21);
   }
 
   private drawHud(): void {
