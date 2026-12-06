@@ -49,7 +49,12 @@ function showWall(required: string): void {
     wall.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
   }
   document.body.appendChild(wall);
-  // fetch the new version now so reopening the app picks it up
+  // fetch the new version now: once it takes over, the page reloads into it (see startVersionGate)
+  updateWorker();
+}
+
+/** Ask the service worker to look for a new version of the game. */
+function updateWorker(): void {
   void navigator.serviceWorker?.getRegistration().then((reg) => reg?.update()).catch(() => undefined);
 }
 
@@ -62,8 +67,23 @@ async function check(): Promise<void> {
 
 /** Check on launch and each time the app comes back to the front. */
 export function startVersionGate(): void {
+  // A new version's service worker takes over by itself but leaves this page on the old code:
+  // reload into the new one at once instead of waiting for the next launch.
+  // (Not on the very first install, when there was no old worker.)
+  const sw = navigator.serviceWorker;
+  if (sw) {
+    const hadWorker = !!sw.controller;
+    let reloading = false;
+    sw.addEventListener('controllerchange', () => {
+      if (!hadWorker || reloading) return;
+      reloading = true;
+      location.reload();
+    });
+  }
   void check();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void check();
+    if (document.visibilityState !== 'visible') return;
+    updateWorker();
+    void check();
   });
 }
