@@ -1,11 +1,10 @@
 import { isOutdated } from '../core/version';
 import { t } from '../i18n';
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 
 /**
- * Version gate: Supabase holds the version everyone must be on (table app_version, row id 1).
- * A copy older than that is covered by a wall telling the player to close and reopen the app,
- * which loads the new version. No answer (offline, table missing) never blocks play.
+ * Version gate: every build publishes version.json next to the game, so the live site always says
+ * which version is current. A copy older than that is covered by a wall telling the player to close
+ * and reopen the app, which loads the new version. No answer (offline, dev server) never blocks play.
  */
 const TIMEOUT_MS = 8000;
 /** Coming back to the app checks again, but not more often than this. */
@@ -18,15 +17,11 @@ async function requiredVersion(): Promise<string | null> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/app_version?select=version&id=eq.1`, {
-      headers: { apikey: SUPABASE_ANON_KEY },
-      cache: 'no-store',
-      signal: abort.signal,
-    });
+    // the query string keeps any cache from answering with an old copy
+    const r = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, { cache: 'no-store', signal: abort.signal });
     if (!r.ok) return null;
-    const rows: unknown = await r.json();
-    const v = Array.isArray(rows) ? (rows[0] as { version?: unknown } | undefined)?.version : undefined;
-    return typeof v === 'string' ? v : null;
+    const body = (await r.json()) as { version?: unknown } | null;
+    return typeof body?.version === 'string' ? body.version : null;
   } catch {
     return null;
   } finally {
@@ -59,7 +54,7 @@ function showWall(required: string): void {
 }
 
 async function check(): Promise<void> {
-  if (wall || SUPABASE_URL === '' || Date.now() - lastCheck < RECHECK_MS) return;
+  if (wall || Date.now() - lastCheck < RECHECK_MS) return;
   lastCheck = Date.now();
   const required = await requiredVersion();
   if (required && isOutdated(__VERSION__, required)) showWall(required.trim());

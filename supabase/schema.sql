@@ -46,13 +46,3 @@ create policy "update own shop" on public.shops
   for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 
 -- no delete policy: rows cannot be deleted from the game
-
--- ---- Version gate ----
--- The version every player must be on. A game older than this shows "close the app and open it again".
--- After each release:  update public.app_version set version = '0.2.1' where id = 1;
-create table if not exists public.app_version (id int primary key, version text not null);
-grant select on public.app_version to anon, authenticated;
-alter table public.app_version enable row level security;
-drop policy if exists "version is public" on public.app_version;
-create policy "version is public" on public.app_version for select using (true);
-insert into public.app_version select 1, '0.2.0' on conflict do nothing;

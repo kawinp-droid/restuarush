@@ -12,6 +12,13 @@ export default defineConfig({
   // shown on the start screen so a phone can tell which version it is running; bump package.json on each release
   define: { __VERSION__: JSON.stringify(VERSION) },
   plugins: [
+    // the live site's current version, read by the game to tell an old copy to update (src/net/versionGate.ts)
+    {
+      name: 'version-json',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: VERSION }) });
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
