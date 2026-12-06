@@ -47,6 +47,10 @@ SHEETS = {
     '48ef5301': ['neon_1', 'neon_2', 'neon_3'],
     'ea30eaae': ['counter_1', 'counter_2', 'counter_3'],
     '2782ad63': ['delivery_bag', 'delivery_bag_full'],
+    # pizza steps and shop icons (docs/art-request-08); p3raw01 is 74135c43 with the smoke wisps painted out
+    'p3raw01': ['pizza_raw_dough', 'pizza_raw_sauce', 'pizza_raw_cheese'],
+    'd3753725': ['tray_sauce', 'tray_cheese'],
+    'cd9508e3': ['shop_tipjar', 'shop_sofa'],
     # helper turnaround sheets: front only, except the server who walks (front, back, right, left)
     'd821da20': ['helper_server', 'helper_server_back', 'helper_server_right', 'helper_server_left'],
     'e49341b6': ['helper_fries', None, None, None],
@@ -61,6 +65,8 @@ SHEETS = {
 # The body box (what the game sizes to) is the first key's own size.
 GROUPS = [
     ['delivery_bag', 'delivery_bag_full'],
+    ['pizza_raw_dough', 'pizza_raw_sauce', 'pizza_raw_cheese'],
+    ['tray_sauce', 'tray_cheese'],
     ['helper_server', 'helper_server_back', 'helper_server_right', 'helper_server_left'],
     ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
     ['pizza_base', 'pizza_burnt'],
