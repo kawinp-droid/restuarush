@@ -35,6 +35,10 @@ SHEETS = {
     # station counters, trays and bins (docs/art-request-02); a two-row sheet: 'prefix@y0-y1' cuts one row
     'e25e6478@0-780': ['counter_blue', 'counter_yellow', 'counter_wood', 'counter_green'],
     'e25e6478@780-1536': [None, 'counter_steel', 'tray', 'ingredient_bin'],  # the second mint counter is a spare
+    # one tray per ingredient, silver trash can, fried chicken (docs/art-request-03); the top strip is a faded reflection
+    '4e083068@360-1300': ['tray_bun', 'tray_lettuce', 'tray_tomato', 'tray_onion', 'tray_patty'],
+    '2ac50be3@360-1300': ['tray_dough', 'tray_pepperoni', 'tray_mushroom', 'tray_potato', 'tray_chicken'],
+    'db6688e1': ['trash_can', 'chicken_raw', 'chicken_fried', 'fryer_chicken'],
 }
 # Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
 # The body box (what the game sizes to) is the first key's own size.
@@ -45,7 +49,7 @@ GROUPS = [
 ] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)]
 
 MAX_SIDE = {'customer': 420, 'default': 360, 'machine': 420}
-MACHINES = {'counter_blue', 'counter_yellow', 'counter_wood', 'counter_green', 'counter_steel', 'tray', 'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box', 'oven_double', 'icecream_machine_double'}
+MACHINES = {'fryer_chicken', 'counter_blue', 'counter_yellow', 'counter_wood', 'counter_green', 'counter_steel', 'tray', 'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box', 'oven_double', 'icecream_machine_double'}
 
 BACKGROUNDS = {
     # key: (file prefix, crop box in source px, output width)

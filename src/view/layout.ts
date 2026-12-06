@@ -16,7 +16,7 @@ export const CUSTOMER_HIT_W = 300; // body + bubble, measured from body center -
 
 // The kitchen is five stations left to right, each a column: drinks + ice cream, fryer, pizza, burgers, grill.
 // Within a column the food that is ready sits above, the machine in the middle, raw ingredients at the bottom.
-export const ROW_C_Y = 656; // raw ingredient tiles
+export const ROW_C_Y = 648; // raw ingredient tiles
 export const ROW_D_Y = ROW_C_Y;
 
 // 1. Drinks (top) and ice cream (bottom): machine on the left, what it makes beside it
@@ -51,7 +51,7 @@ export const TOMATO_X = 900;
 export const ONION_X = 1004;
 const BURGER_X = 848;
 export const plateAt = (n: number): Pt[] => {
-  if (n > 2) return [{ x: BURGER_X - 69, y: 440 }, { x: BURGER_X + 69, y: 440 }, { x: BURGER_X - 69, y: 566 }, { x: BURGER_X + 69, y: 566 }].slice(0, n);
+  if (n > 2) return [{ x: BURGER_X - 69, y: 430 }, { x: BURGER_X + 69, y: 430 }, { x: BURGER_X - 69, y: 552 }, { x: BURGER_X + 69, y: 552 }].slice(0, n);
   return n > 1 ? [{ x: BURGER_X - 77, y: 500 }, { x: BURGER_X + 77, y: 500 }] : [{ x: BURGER_X, y: 500 }];
 };
 /** Plate art box, burger width and where its bottom bun sits, and the drop/drag area above and below the plate's centre. */

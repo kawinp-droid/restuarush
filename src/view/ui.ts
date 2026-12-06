@@ -97,7 +97,26 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
 }
 
 /** Square tappable kitchen tile with an icon. */
+/** The tray picture that stands for each ingredient source. */
+const INGREDIENT_TRAY: Record<string, string> = {
+  bun_top: 'tray_bun', lettuce_layer: 'tray_lettuce', tomato_layer: 'tray_tomato', onion_layer: 'tray_onion',
+  patty_box: 'tray_patty', dough: 'tray_dough', pepperoni: 'tray_pepperoni', mushroom: 'tray_mushroom',
+  potato: 'tray_potato', chicken_raw: 'tray_chicken', trash: 'trash_can',
+};
+
 export function tile(scene: Phaser.Scene, x: number, y: number, key: string, onTap: () => void, size = 96, iconScale = 0.72, fill = 0xf4f1ff): Phaser.GameObjects.Container {
+  // its own tray of that ingredient (docs/art-request-03): one picture, taller than wide
+  const trayKey = INGREDIENT_TRAY[key];
+  if (trayKey && scene.textures.exists(trayKey)) {
+    const img = scene.add.image(0, 0, trayKey);
+    const h = size * 1.36;
+    img.setScale(Math.min(h / img.height, size / img.width));
+    const c = scene.add.container(x, y, [img]).setSize(img.displayWidth, img.displayHeight);
+    c.setInteractive({ useHandCursor: true });
+    c.on('pointerdown', () => pressPop(scene, c, 0.92));
+    c.on('pointerup', onTap);
+    return c;
+  }
   // an ingredient bin picture when there is one (docs/art-request-02), else a drawn card
   if (scene.textures.exists('ingredient_bin')) {
     const bin = scene.add.image(0, 0, 'ingredient_bin');

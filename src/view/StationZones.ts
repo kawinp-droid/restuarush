@@ -9,17 +9,19 @@ interface Zone {
   color: number;
   /** Counter picture (docs/art-request-02). */
   art: string;
-  /** Inset trays the food and ingredients sit on. */
+  /** Inset trays the food sits on. */
   trays: Box[];
+  /** The row of ingredient trays (each its own picture), covered while the station is locked. */
+  bins?: Box;
 }
 
 /** Five stations, each its own counter block in its own colour, with trays for what sits on it. */
 export const ZONES: Zone[] = [
   { block: [6, 336, 200, 378], color: 0x8fcfee, art: 'counter_blue', trays: [[16, 346, 180, 150], [16, 506, 180, 198]] }, // drinks + ice cream
-  { block: [212, 336, 124, 378], color: 0xf0bf55, art: 'counter_yellow', trays: [[220, 346, 108, 92], [220, 606, 108, 100]] }, // fryer + trash
-  { block: [342, 336, 300, 378], color: 0xd99a62, art: 'counter_wood', trays: [[350, 346, 284, 246], [350, 602, 284, 104]] }, // pizza
-  { block: [648, 336, 406, 378], color: 0x92d6a4, art: 'counter_green', trays: [[656, 346, 390, 246], [656, 602, 390, 104]] }, // burgers
-  { block: [1060, 336, 214, 378], color: 0x9a94b8, art: 'counter_steel', trays: [[1068, 368, 198, 208], [1068, 606, 198, 100]] }, // grill
+  { block: [212, 336, 124, 378], color: 0xf0bf55, art: 'counter_yellow', trays: [[220, 346, 108, 92]], bins: [220, 596, 108, 116] }, // fryer + trash
+  { block: [342, 336, 300, 378], color: 0xd99a62, art: 'counter_wood', trays: [[350, 346, 284, 234]], bins: [350, 596, 284, 116] }, // pizza
+  { block: [648, 336, 406, 378], color: 0x92d6a4, art: 'counter_green', trays: [[656, 346, 390, 234]], bins: [656, 596, 390, 116] }, // burgers
+  { block: [1060, 336, 214, 378], color: 0x9a94b8, art: 'counter_steel', trays: [[1068, 368, 198, 208]], bins: [1068, 596, 198, 116] }, // grill
 ];
 
 const R = 18;
@@ -41,7 +43,8 @@ function tray(g: Phaser.GameObjects.Graphics, [x, y, w, h]: Box, c: number): voi
 
 /** Centre and size of tray `i` of zone `z`, for covering it (e.g. while locked). */
 export function trayRect(z: number, i: number): { x: number; y: number; w: number; h: number } {
-  const [x, y, w, h] = ZONES[z].trays[i];
+  const z0 = ZONES[z];
+  const [x, y, w, h] = i < z0.trays.length ? z0.trays[i] : z0.bins!;
   return { x: x + w / 2, y: y + h / 2, w, h };
 }
 
