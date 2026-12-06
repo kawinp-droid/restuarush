@@ -1,7 +1,7 @@
 import { createPizzaPrep, createPlate, type PizzaPrep, type Plate } from './assembly';
 import { EPS, MAX_DT, ROUND_SECONDS } from './config';
 import { createCustomer, createDelivery, createRegular, type Customer } from './customers';
-import { customerPayout, itemPrice, starsFor } from './economy';
+import { customerPayout, itemPrice, pizzaExtra, starsFor } from './economy';
 import { helperWork, helpersTick, type HelperSpot, type HelperWork } from './helpers';
 import { getLevelSpec, type LevelSpec } from './levels';
 import type { RoundTally } from './missions';
@@ -186,10 +186,15 @@ export function serve(s: RoundState, slot: number, item: OrderItem): { result: S
   return { result: 'completed', events: [pay(s, slot, c, c.patienceLeft / c.patienceMax)] };
 }
 
+/** Coins an item sells for above its base price here: the secret recipe, and sauce and cheese on pizza. */
+export function itemBonus(s: RoundState, it: OrderItem): number {
+  return (s.stats.recipe[it.kind] ?? 0) + (it.kind === 'pizza' ? pizzaExtra(s.spec.pizzaSteps) : 0);
+}
+
 /** The customer in `slot` pays and leaves. */
 function pay(s: RoundState, slot: number, c: Customer, patienceFrac: number): RoundEvent {
   s.combo += 1;
-  const coins = customerPayout(c.order.items, patienceFrac, s.combo, s.stats.tipMult * c.tipMult, (it) => s.stats.recipe[it.kind] ?? 0);
+  const coins = customerPayout(c.order.items, patienceFrac, s.combo, s.stats.tipMult * c.tipMult, (it) => itemBonus(s, it));
   s.coins += coins;
   s.tally.customers += 1;
   s.tally.coins = s.coins;

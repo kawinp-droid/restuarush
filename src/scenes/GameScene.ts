@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { centerView, edges, FULL } from '../view/screen';
 import { musicJingle, playMusic, setMusicTempo, stopMusic } from '../music';
 import { fit } from '../view/art';
-import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddTopping, type PizzaPrep } from '../core/assembly';
+import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping, type PizzaPrep } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
 import { createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
 import {
@@ -33,11 +33,11 @@ import { OvenView } from '../view/OvenView';
 import { SodaView } from '../view/SodaView';
 import { drawStationZones, trayRect } from '../view/StationZones';
 import {
-  BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, CHICKEN_X, DOUGH_X, friedAt, fryerAt, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X,
-  kw, kx, layoutKitchen, ovenAt, PATTY_BOX_X, POTATO_X, PEPPERONI_X, boardAt, plateAt, ROW_C_Y, ROW_D_Y, SODA, TILE, TRASH, W,
+  BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, CHICKEN_X, friedAt, fryerAt, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X,
+  kw, kx, layoutKitchen, ovenAt, PATTY_BOX_X, POTATO_X, boardAt, plateAt, ROW_C_Y, ROW_D_Y, SODA, TILE, TRASH, W,
 } from '../view/layout';
 import {
-  currentStep, pendingTutorials, practiceTick, TUTORIALS, tutorialRound, type TutAct, type TutorialId, type TutSpot, type TutStep,
+  currentStep, pendingTutorials, practiceTick, TUTORIALS, tutorialRound, tutorialsLearned, type TutAct, type TutorialId, type TutSpot, type TutStep,
 } from '../core/tutorial';
 import { TutorialView } from '../view/TutorialView';
 import { burst, button, COLORS, shade, text, tile, TXT } from '../view/ui';
@@ -236,7 +236,7 @@ export class GameScene extends Phaser.Scene {
         return this.dropServe(t, { kind: 'icecream', scoops: cone }, () => iceTake(this.s.ices[i]));
       },
     });
-    this.ovenV = new OvenView(this, () => this.s.pizzaPreps, this.s.ovens, stats, {
+    this.ovenV = new OvenView(this, () => this.s.pizzaPreps, this.s.ovens, stats, this.s.spec.pizzaSteps, {
       targets,
       prepTargets: () => this.s.pizzaPreps.map((_, i) => ({ id: `prep${i}`, bounds: () => this.ovenV.prepBounds(i) })),
       onTileTap: (tl) => this.dragHint(tl),
@@ -250,7 +250,16 @@ export class GameScene extends Phaser.Scene {
       onToppingDrop: (tp: PizzaTopping, t) => {
         const prep = this.prepAt(t);
         if (!has('pizza') || !this.may(tp === 'pepperoni' ? tp : null) || !prep) return false;
-        if (prepAddTopping(prep, tp)) { sfx('tap'); return true; }
+        if (prepAddTopping(prep, tp, this.s.spec.pizzaSteps)) { sfx('tap'); return true; }
+        sfx('reject');
+        shake(this, this.ovenV.prepCs[Number(t.id.slice(4))]);
+        return false;
+      },
+      onLayerDrop: (layer, t) => {
+        const prep = this.prepAt(t);
+        if (!has('pizza') || !this.may(layer) || !prep) return false;
+        const steps = this.s.spec.pizzaSteps;
+        if (layer === 'sauce' ? prepAddSauce(prep, steps) : prepAddCheese(prep, steps)) { sfx('tap'); return true; }
         sfx('reject');
         shake(this, this.ovenV.prepCs[Number(t.id.slice(4))]);
         return false;
@@ -261,9 +270,9 @@ export class GameScene extends Phaser.Scene {
         const prep = this.s.pizzaPreps[i];
         // a baked pizza resting on the board goes to a customer
         if (prep.baked && t.id.startsWith('c')) return this.dropServe(t, { kind: 'pizza', toppings: prep.toppings }, () => prepTake(prep));
-        if (t.id.startsWith('oven') && ovenInsert(this.s.ovens[Number(t.id.slice(4))], this.s.pizzaPreps[i])) { sfx('sizzle'); return true; }
+        if (t.id.startsWith('oven') && ovenInsert(this.s.ovens[Number(t.id.slice(4))], this.s.pizzaPreps[i], this.s.spec.pizzaSteps)) { sfx('sizzle'); return true; }
         if (t.id.startsWith('c')) this.rejectAt(t);
-        else sfx('reject');
+        else { sfx('reject'); shake(this, this.ovenV.prepCs[i]); }
         return false;
       },
       onPizzaDrop: (i, t) => {
@@ -383,7 +392,9 @@ export class GameScene extends Phaser.Scene {
   private endTutorial(): void {
     if (!this.tut) return;
     const id = this.tut.id;
-    updateSave((sv) => ({ ...sv, tutorials: sv.tutorials.includes(id) ? sv.tutorials : [...sv.tutorials, id] }));
+    // the sauce lesson at a cheese level teaches both steps
+    const learned = tutorialsLearned(id, this.s.spec);
+    updateSave((sv) => ({ ...sv, tutorials: [...sv.tutorials, ...learned.filter((l) => !sv.tutorials.includes(l))] }));
     this.tut = null;
     this.scene.restart(this.data0);
   }
@@ -408,8 +419,7 @@ export class GameScene extends Phaser.Scene {
       case 'soda': return SODA;
       case 'cup0': return nth(cupAt(this.s.sodas.length), 0);
       case 'cup1': return nth(cupAt(this.s.sodas.length), 1);
-      case 'dough': return { x: DOUGH_X, y: ROW_D_Y };
-      case 'pepperoni': return { x: PEPPERONI_X, y: ROW_D_Y };
+      case 'dough': case 'sauce': case 'cheese': case 'pepperoni': return { x: this.ovenV.tiles[p].x, y: ROW_D_Y };
       case 'prep': return nth(boardAt(this.s.pizzaPreps.length), 0);
       case 'prep1': return nth(boardAt(this.s.pizzaPreps.length), 1);
       case 'oven0': return nth(ovenAt(this.s.ovens.length), 0);

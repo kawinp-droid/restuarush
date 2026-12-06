@@ -4,7 +4,7 @@ import { createRound, tick } from '../../src/core/round';
 import { defaultSave, loadSave, SAVE_KEY } from '../../src/core/save';
 import { grillPlace } from '../../src/core/stations';
 import {
-  currentStep, pendingTutorials, practiceTick, seenFromProgress, TUTORIAL_IDS, tutorialRound, TUTORIALS,
+  currentStep, pendingTutorials, practiceTick, seenFromProgress, TUTORIAL_IDS, tutorialRound, TUTORIALS, tutorialsLearned,
 } from '../../src/core/tutorial';
 import { baseKitchenStats, kitchenStats } from '../../src/core/upgrades';
 
@@ -106,4 +106,27 @@ test('the second pizza board gets its own short tutorial', () => {
   const seen = ['burger', 'fries', 'soda', 'pizza', 'icecream', 'special'];
   expect(pendingTutorials(seen, getLevelSpec(16), kitchenStats({ pizza2: 1 }))).toEqual(['pizza2']);
   expect(TUTORIALS.pizza2.steps[0].at).toBe('prep1');
+});
+
+test('the sauce tutorial comes before the first fresh-dough level, once, and covers cheese when cheese is there too', () => {
+  const before = pendingTutorials(['burger', 'fries', 'soda', 'pizza', 'icecream', 'chicken', 'special'], getLevelSpec(29), baseKitchenStats());
+  expect(before).toEqual([]);
+  const seen = ['burger', 'fries', 'soda', 'pizza', 'icecream', 'chicken', 'special'];
+  expect(pendingTutorials(seen, getLevelSpec(30), baseKitchenStats())).toEqual(['sauce']);
+  expect(pendingTutorials([...seen, 'sauce'], getLevelSpec(30), baseKitchenStats())).toEqual([]);
+  expect(pendingTutorials([...seen, 'sauce'], getLevelSpec(35), baseKitchenStats())).toEqual(['cheese']);
+  expect(tutorialsLearned('sauce', getLevelSpec(30))).toEqual(['sauce']);
+  expect(tutorialsLearned('sauce', getLevelSpec(36))).toEqual(['sauce', 'cheese']);
+  expect(tutorialsLearned('fries', getLevelSpec(36))).toEqual(['fries']);
+});
+
+test('the sauce practice round walks dough, sauce, topping, oven, serve', () => {
+  const s = tutorialRound('sauce', 30, baseKitchenStats(), 1, getLevelSpec(30));
+  const steps = TUTORIALS.sauce.steps.map((x) => x.allow);
+  expect(steps).toEqual(['dough', 'sauce', 'cheese', 'pepperoni', 'prep', 'pizza']);
+  expect(currentStep(TUTORIALS.sauce, s)?.allow).toBe('dough');
+  s.pizzaPreps[0].hasBase = true;
+  expect(currentStep(TUTORIALS.sauce, s)?.allow).toBe('sauce');
+  s.pizzaPreps[0].sauce = true;
+  expect(currentStep(TUTORIALS.sauce, s)?.allow).toBe('pepperoni'); // no cheese at level 30
 });

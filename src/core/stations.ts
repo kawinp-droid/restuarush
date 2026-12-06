@@ -1,6 +1,6 @@
-import { createPizzaPrep, type PizzaPrep } from './assembly';
+import { createPizzaPrep, prepReady, type PizzaPrep } from './assembly';
 import { EPS, ICE_SCOOP_SEC } from './config';
-import type { FryFood, KitchenStats, OrderItem, PizzaTopping } from './types';
+import { NO_PIZZA_STEPS, type FryFood, type KitchenStats, type OrderItem, type PizzaSteps, type PizzaTopping } from './types';
 
 export type GrillPhase = 'empty' | 'side1' | 'needFlip' | 'side2' | 'done' | 'burnt';
 /** t = seconds spent in the current phase. */
@@ -124,8 +124,8 @@ export function sodaTick(s: Soda, dt: number, stats: KitchenStats): void {
 export interface Oven { phase: 'empty' | 'baking' | 'done' | 'burnt'; t: number; toppings: PizzaTopping[] }
 export const createOven = (): Oven => ({ phase: 'empty', t: 0, toppings: [] });
 
-export function ovenInsert(o: Oven, p: PizzaPrep): boolean {
-  if (o.phase !== 'empty' || !p.hasBase || p.baked) return false;
+export function ovenInsert(o: Oven, p: PizzaPrep, steps: PizzaSteps = NO_PIZZA_STEPS): boolean {
+  if (o.phase !== 'empty' || !prepReady(p, steps) || p.baked) return false;
   o.phase = 'baking';
   o.t = 0;
   o.toppings = p.toppings;

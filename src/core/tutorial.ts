@@ -14,7 +14,9 @@ import { kitchenStats, type UpgradeId } from './upgrades';
  */
 const FOODS = ['burger', 'fries', 'soda', 'pizza', 'icecream', 'chicken'] as const;
 const EQUIPMENT = ['grill', 'plate2', 'soda2', 'oven2', 'pizza2', 'ice2', 'fryer2', 'counter'] as const;
-export const TUTORIAL_IDS = [...FOODS, 'special', ...EQUIPMENT] as const;
+/** Fresh-dough pizza: sauce from level 30, cheese from 35. */
+const PIZZA_STEPS = ['sauce', 'cheese'] as const;
+export const TUTORIAL_IDS = [...FOODS, 'special', ...PIZZA_STEPS, ...EQUIPMENT] as const;
 export type TutorialId = (typeof TUTORIAL_IDS)[number];
 
 export const isTutorialId = (v: unknown): v is TutorialId => (TUTORIAL_IDS as readonly unknown[]).includes(v);
@@ -22,12 +24,12 @@ export const isTutorialId = (v: unknown): v is TutorialId => (TUTORIAL_IDS as re
 /** What the player may touch during a step. */
 export type TutAct =
   | 'pattyBox' | 'grill' | 'bun' | 'lettuce' | 'plate' | 'selectPlate' | 'potato' | 'chickenTray' | 'fries' | 'soda' | 'cup'
-  | 'dough' | 'pepperoni' | 'prep' | 'pizza' | 'ice' | 'cone';
+  | 'dough' | 'sauce' | 'cheese' | 'pepperoni' | 'prep' | 'pizza' | 'ice' | 'cone';
 
 /** Places on screen the hand can point at; the scene turns them into coordinates. */
 export type TutSpot =
   | 'pattyBox' | 'grillPatty' | 'grill' | 'grill0' | 'bun' | 'lettuce' | 'plate0' | 'plate1' | 'potato' | 'chickenTray' | 'fryer' | 'fryer1' | 'fries' | 'soda'
-  | 'cup0' | 'cup1' | 'dough' | 'pepperoni' | 'prep' | 'prep1' | 'oven0' | 'oven1' | 'ice' | 'cone0' | 'cone1'
+  | 'cup0' | 'cup1' | 'dough' | 'sauce' | 'cheese' | 'pepperoni' | 'prep' | 'prep1' | 'oven0' | 'oven1' | 'ice' | 'cone0' | 'cone1'
   | 'customer0' | 'customer1' | 'counter';
 
 export interface TutStep {
@@ -57,7 +59,22 @@ const plate = (s: RoundState) => s.plates[0];
 const ovenBusy = (s: RoundState) => s.ovens.some((o) => o.phase !== 'empty');
 const ok = (text: string, at: TutSpot): TutStep => ({ text, at, allow: null });
 
+/** The whole fresh-dough pizza, practised on one customer: dough, sauce, cheese (when the level has it), topping, oven, serve. */
+const FRESH_PIZZA: TutStep[] = [
+    { text: 'tut.pizza.dough', at: 'dough', to: 'prep', allow: 'dough', done: (s) => s.pizzaPreps[0].hasBase || ovenBusy(s) },
+    { text: 'tut.sauce.sauce', at: 'sauce', to: 'prep', allow: 'sauce', done: (s) => s.pizzaPreps[0].sauce || ovenBusy(s) },
+    {
+      text: 'tut.sauce.cheese', at: 'cheese', to: 'prep', allow: 'cheese',
+      done: (s) => !s.spec.pizzaSteps.cheese || s.pizzaPreps[0].cheese || ovenBusy(s),
+    },
+    { text: 'tut.pizza.topping', at: 'pepperoni', to: 'prep', allow: 'pepperoni', done: (s) => s.pizzaPreps[0].toppings.includes('pepperoni') || ovenBusy(s) },
+    { text: 'tut.pizza.oven', at: 'prep', to: 'oven0', allow: 'prep', done: ovenBusy },
+    { text: 'tut.pizza.serve', waitText: 'tut.pizza.wait', at: 'oven0', to: 'customer0', allow: 'pizza', ready: (s) => s.ovens.some((o) => o.phase === 'done') },
+  ];
+
 export const TUTORIALS: Record<TutorialId, Tutorial> = {
+  sauce: { title: 'intro.sauce.title', customers: [{ items: [{ kind: 'pizza', toppings: ['pepperoni'] }] }], steps: FRESH_PIZZA },
+  cheese: { title: 'intro.cheese.title', customers: [{ items: [{ kind: 'pizza', toppings: ['pepperoni'] }] }], steps: FRESH_PIZZA },
   burger: {
     title: 'intro.howTo.title',
     customers: [{ items: [{ kind: 'burger', toppings: ['lettuce'] }] }],
@@ -142,10 +159,16 @@ export function pendingTutorials(seen: readonly string[], spec: LevelSpec, stats
     burger: spec.menu.includes('burger'), fries: spec.menu.includes('fries'), soda: spec.menu.includes('soda'),
     pizza: spec.menu.includes('pizza'), icecream: spec.menu.includes('icecream'), chicken: spec.menu.includes('chicken'),
     special: spec.specialChance > 0,
+    sauce: spec.menu.includes('pizza') && spec.pizzaSteps.sauce, cheese: spec.menu.includes('pizza') && spec.pizzaSteps.cheese,
     grill: stats.grillSlots > GRILL_SLOTS, plate2: stats.plates > 1, soda2: stats.sodaCups > 1,
     oven2: stats.ovens > 1, pizza2: stats.pizzaBoards > 1, ice2: stats.iceMachines > 1, fryer2: stats.fryers > 1, counter: stats.customerSlots > CUSTOMER_SLOTS,
   };
   return TUTORIAL_IDS.filter((id) => has[id] && !seen.includes(id));
+}
+
+/** Tutorials a finished practice round counts as seen: the sauce round also teaches cheese where cheese is on. */
+export function tutorialsLearned(id: TutorialId, spec: LevelSpec): TutorialId[] {
+  return id === 'sauce' && spec.pizzaSteps.cheese ? ['sauce', 'cheese'] : [id];
 }
 
 /** For saves from before tutorials: what the player has clearly already learned. */

@@ -61,6 +61,17 @@ export const boardAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(485), y: 412 }, { 
 export let DOUGH_X = 474;
 export let PEPPERONI_X = 564;
 export let MUSHROOM_X = 654;
+/**
+ * Where the pizza ingredient trays stand when there are `n` of them (3 to 5), and how big each is.
+ * Sauce and cheese join the row in later levels, so the trays narrow to fit the pizza block (404-724).
+ */
+export const pizzaTiles = (n: number): { xs: number[]; size: number } => {
+  if (n <= 3) return { xs: [DOUGH_X, PEPPERONI_X, MUSHROOM_X], size: TILE };
+  const step = n > 4 ? 64 : 80;
+  const mid = 564;
+  const xs = Array.from({ length: n }, (_, i) => kx(mid + (i - (n - 1) / 2) * step));
+  return { xs, size: Math.min(TILE, kw(step) - 6) };
+};
 /** Two ovens are one two-deck oven picture; each pizza sits on its deck's floor. */
 export let OVEN_DOUBLE = { x: 644, y: 462, w: 160, h: 240 };
 export const ovenAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(644), y: 452 }, { x: kx(644), y: 532 }] : [{ x: kx(644), y: 456 }]);

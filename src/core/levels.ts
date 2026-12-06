@@ -1,9 +1,10 @@
 import {
   MENU_ORDER, MENU_UNLOCK, PATIENCE_MIN, PATIENCE_START, PATIENCE_STEP, PRICES, ROUND_SECONDS,
   SPAWN_MIN, SPAWN_PER_EXTRA_ITEM, SPAWN_START, SPAWN_STEP, SPECIAL_CHANCE_MAX, SPECIAL_CHANCE_START, SPECIAL_CHANCE_STEP,
-  SPECIAL_FROM_LEVEL, TARGET_RATIO,
+  PIZZA_CHEESE_FROM, PIZZA_SAUCE_FROM, SPECIAL_FROM_LEVEL, TARGET_RATIO,
 } from './config';
-import type { MenuId } from './types';
+import { pizzaExtra } from './economy';
+import type { MenuId, PizzaSteps } from './types';
 
 export interface LevelSpec {
   level: number;
@@ -14,6 +15,8 @@ export interface LevelSpec {
   maxToppings: number;
   menu: MenuId[];
   specialChance: number;
+  /** Fresh-dough steps every pizza needs here. */
+  pizzaSteps: PizzaSteps;
 }
 
 const round5 = (n: number) => Math.round(n / 5) * 5;
@@ -32,12 +35,13 @@ function maxToppingsFor(level: number): number {
   return 1;
 }
 
-function avgValue(id: MenuId, maxToppings: number): number {
+function avgValue(id: MenuId, maxToppings: number, steps: PizzaSteps): number {
   switch (id) {
     case 'burger': return PRICES.burger + PRICES.burgerTopping * (maxToppings / 2);
     case 'fries': return PRICES.fries;
     case 'soda': return PRICES.soda;
-    case 'pizza': return PRICES.pizza + PRICES.pizzaTopping * 0.5;
+    // sauce and cheese are on every pizza, so they count toward the target (secret recipes do not)
+    case 'pizza': return PRICES.pizza + PRICES.pizzaTopping * 0.5 + pizzaExtra(steps);
     case 'icecream': return PRICES.icecreamPerScoop * 2;
     case 'chicken': return PRICES.chicken;
   }
@@ -70,8 +74,9 @@ function computeSpec(level: number): LevelSpec {
   const specialChance = level < SPECIAL_FROM_LEVEL
     ? 0
     : Math.min(SPECIAL_CHANCE_MAX, SPECIAL_CHANCE_START + SPECIAL_CHANCE_STEP * (level - SPECIAL_FROM_LEVEL));
-  const avgItem = menu.reduce((s, id) => s + avgValue(id, maxToppings), 0) / menu.length;
+  const pizzaSteps: PizzaSteps = { sauce: level >= PIZZA_SAUCE_FROM, cheese: level >= PIZZA_CHEESE_FROM };
+  const avgItem = menu.reduce((s, id) => s + avgValue(id, maxToppings, pizzaSteps), 0) / menu.length;
   const avgOrder = avgItem * (1 + maxItemsPerOrder) / 2;
   const targetCoins = round5(TARGET_RATIO * (ROUND_SECONDS / spawnIntervalSec) * avgOrder);
-  return { level, targetCoins, patienceSec, spawnIntervalSec, maxItemsPerOrder, maxToppings, menu, specialChance };
+  return { level, targetCoins, patienceSec, spawnIntervalSec, maxItemsPerOrder, maxToppings, menu, specialChance, pizzaSteps };
 }

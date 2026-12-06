@@ -1,5 +1,5 @@
 import { COMBO_MAX_BONUS_STEPS, COMBO_STEP, PRICES, STAR_RATIOS, TIP_RATE } from './config';
-import type { OrderItem, Stars } from './types';
+import type { OrderItem, PizzaSteps, Stars } from './types';
 
 export function itemPrice(item: OrderItem): number {
   switch (item.kind) {
@@ -16,6 +16,11 @@ export function itemPrice(item: OrderItem): number {
     case 'icecream':
       return PRICES.icecreamPerScoop * item.scoops;
   }
+}
+
+/** What sauce and cheese add to a pizza's price at a level that needs them. */
+export function pizzaExtra(steps: PizzaSteps): number {
+  return (steps.sauce ? PRICES.pizzaSauce : 0) + (steps.cheese ? PRICES.pizzaCheese : 0);
 }
 
 export function tipFor(basePrice: number, patienceFraction: number, tipMult: number): number {

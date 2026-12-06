@@ -1,5 +1,9 @@
 export type Topping = 'lettuce' | 'tomato' | 'onion';
 export type PizzaTopping = 'pepperoni' | 'mushroom';
+/** Which fresh-dough steps every pizza needs at a level. */
+export interface PizzaSteps { sauce: boolean; cheese: boolean }
+export const NO_PIZZA_STEPS: PizzaSteps = { sauce: false, cheese: false };
+
 export type MenuId = 'burger' | 'fries' | 'soda' | 'pizza' | 'icecream' | 'chicken';
 /** What a fryer can fry. */
 export type FryFood = 'fries' | 'chicken';

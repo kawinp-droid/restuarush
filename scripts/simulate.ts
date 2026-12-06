@@ -5,7 +5,7 @@
  */
 declare const process: { argv: string[]; env: Record<string, string | undefined> };
 
-import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddTopping } from '../src/core/assembly';
+import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping } from '../src/core/assembly';
 import { itemsMatch } from '../src/core/order';
 import { createRound, serve, tick, type RoundState } from '../src/core/round';
 import { buyUpgrade, defaultSave, highestUnlockedLevel, recordRound, type SaveData } from '../src/core/save';
@@ -84,10 +84,13 @@ function act(s: RoundState): number {
   const pz = wants('pizza')[0]?.item;
   if (pz && pz.kind === 'pizza' && s.ovens[0].phase === 'empty') {
     const prep = s.pizzaPreps[0];
+    const steps = s.spec.pizzaSteps;
     if (!prep.hasBase) { prepAddBase(prep); return ACTION_SEC; }
+    if (steps.sauce && !prep.sauce) { prepAddSauce(prep, steps); return ACTION_SEC; }
+    if (steps.cheese && !prep.cheese) { prepAddCheese(prep, steps); return ACTION_SEC; }
     const missing = pz.toppings.find((tp) => !prep.toppings.includes(tp));
-    if (missing) { prepAddTopping(prep, missing); return ACTION_SEC; }
-    ovenInsert(s.ovens[0], prep); s.pizzaPreps[0] = createPizzaPrep(); return ACTION_SEC;
+    if (missing) { prepAddTopping(prep, missing, steps); return ACTION_SEC; }
+    ovenInsert(s.ovens[0], prep, steps); s.pizzaPreps[0] = createPizzaPrep(); return ACTION_SEC;
   }
   const ic = wants('icecream')[0]?.item;
   if (ic && ic.kind === 'icecream' && s.ices[0].cone === 0) {

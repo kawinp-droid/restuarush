@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import type { PizzaPrep } from '../core/assembly';
 import type { Oven } from '../core/stations';
-import type { KitchenStats, PizzaTopping } from '../core/types';
+import type { KitchenStats, PizzaSteps, PizzaTopping } from '../core/types';
 import { makeDraggable, makeSource, type DropTarget } from './drag';
 import { pizzaImage } from './items';
 import { fit } from './art';
-import { BOARD_R, boardAt, DOUGH_X, MUSHROOM_X, OVEN_DOUBLE, ovenAt, ovenSize, PEPPERONI_X, ROW_D_Y, TILE } from './layout';
+import { BOARD_R, boardAt, OVEN_DOUBLE, ovenAt, ovenSize, pizzaTiles, ROW_D_Y } from './layout';
 import { bar, COLORS, tile } from './ui';
 
 export interface OvenHandlers {
@@ -13,6 +13,8 @@ export interface OvenHandlers {
   onDoughDrop: (t: DropTarget) => boolean;
   /** A topping pulled from its tile and dropped on `t` (a pizza board, `prep<i>`). */
   onToppingDrop: (tp: PizzaTopping, t: DropTarget) => boolean;
+  /** Sauce or cheese pulled from its tray and dropped on `t` (from levels 30 and 35). */
+  onLayerDrop: (layer: 'sauce' | 'cheese', t: DropTarget) => boolean;
   /** A tile was tapped instead of dragged. */
   onTileTap: (tile: Phaser.GameObjects.Container) => void;
   prepTargets: () => DropTarget[];
@@ -36,7 +38,7 @@ export class OvenView {
   private size = ovenSize(1);
   readonly tiles: Record<string, Phaser.GameObjects.Container> = {};
 
-  constructor(private scene: Phaser.Scene, private getPreps: () => PizzaPrep[], private ovens: Oven[], private stats: KitchenStats, h: OvenHandlers) {
+  constructor(private scene: Phaser.Scene, private getPreps: () => PizzaPrep[], private ovens: Oven[], private stats: KitchenStats, private steps: PizzaSteps, h: OvenHandlers) {
     const r = BOARD_R;
     const rx = r * 1.14, ry = r * 0.8;
     const board = scene.add.graphics().setDepth(29);
@@ -73,16 +75,30 @@ export class OvenView {
       this.outKeys.push('');
     });
 
-    const source = (name: string, x: number, size: number, onDrop: (t: DropTarget) => boolean) => {
-      const t = tile(scene, x, ROW_D_Y, name, () => undefined, TILE).setDepth(30);
+    // dough, then sauce and cheese when the level asks for them, then the toppings
+    const row: { name: string; ghost: string; size: number; onDrop: (t: DropTarget) => boolean }[] = [
+      { name: 'dough', ghost: 'pizza_raw_dough', size: 90, onDrop: h.onDoughDrop },
+      ...(steps.sauce ? [{ name: 'sauce', ghost: 'tray_sauce', size: 64, onDrop: (t: DropTarget) => h.onLayerDrop('sauce', t) }] : []),
+      ...(steps.cheese ? [{ name: 'cheese', ghost: 'tray_cheese', size: 64, onDrop: (t: DropTarget) => h.onLayerDrop('cheese', t) }] : []),
+      { name: 'pepperoni', ghost: 'pepperoni', size: 52, onDrop: (t: DropTarget) => h.onToppingDrop('pepperoni', t) },
+      { name: 'mushroom', ghost: 'mushroom', size: 56, onDrop: (t: DropTarget) => h.onToppingDrop('mushroom', t) },
+    ];
+    const { xs, size: tileSize } = pizzaTiles(row.length);
+    row.forEach(({ name, ghost, size, onDrop }, i) => {
+      const t = tile(scene, xs[i], ROW_D_Y, name, () => undefined, tileSize).setDepth(30);
       makeSource(scene, t, {
-        ghost: (gx, gy) => fit(scene.add.image(gx, gy, name), size, size), targets: h.prepTargets, onDrop, onTap: () => h.onTileTap(t),
+        ghost: (gx, gy) => fit(scene.add.image(gx, gy, scene.textures.exists(ghost) ? ghost : name), size, size), targets: h.prepTargets, onDrop, onTap: () => h.onTileTap(t),
       });
       this.tiles[name] = t;
-    };
-    source('dough', DOUGH_X, 90, h.onDoughDrop);
-    source('pepperoni', PEPPERONI_X, 52, (t) => h.onToppingDrop('pepperoni', t));
-    source('mushroom', MUSHROOM_X, 56, (t) => h.onToppingDrop('mushroom', t));
+    });
+  }
+
+  /** The pizza picture under the toppings: baked, or raw at the step it has reached. */
+  private baseKey(p: PizzaPrep): string {
+    if (p.baked) return 'pizza_base';
+    // a level without the sauce step: the dough comes ready with sauce and cheese, still raw
+    if (!this.steps.sauce) return 'pizza_raw_cheese';
+    return p.cheese ? 'pizza_raw_cheese' : p.sauce ? 'pizza_raw_sauce' : 'pizza_raw_dough';
   }
 
   /** Pizza board `i`, where dough and toppings are dropped. */
@@ -100,11 +116,11 @@ export class OvenView {
 
   sync(): void {
     this.getPreps().forEach((p, i) => {
-      const key = `${p.hasBase}|${p.baked}|${p.toppings.join()}`;
+      const key = `${p.hasBase}|${p.sauce}|${p.cheese}|${p.baked}|${p.toppings.join()}`;
       if (key === this.prepKeys[i]) return;
       this.prepKeys[i] = key;
       this.prepImgs[i]?.destroy();
-      const img = p.hasBase ? pizzaImage(this.scene, BOARD_R * 1.6, p.toppings) : null;
+      const img = p.hasBase ? pizzaImage(this.scene, BOARD_R * 1.6, p.toppings, 1, this.baseKey(p)) : null;
       this.prepImgs[i] = img;
       if (img) this.prepCs[i].add(img);
     });

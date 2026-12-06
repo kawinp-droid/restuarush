@@ -13,7 +13,10 @@ export const SPECIAL_FROM_LEVEL = 10;
 export const LEVEL_CAP: number | null = null;
 
 // ---- Economy ----
-export const PRICES = { burger: 10, burgerTopping: 2, fries: 6, soda: 5, pizza: 14, pizzaTopping: 3, icecreamPerScoop: 4, chicken: 12 };
+export const PRICES = { burger: 10, burgerTopping: 2, fries: 6, soda: 5, pizza: 14, pizzaTopping: 3, icecreamPerScoop: 4, chicken: 12, pizzaSauce: 3, pizzaCheese: 3 };
+/** Fresh-dough pizza: levels from which the player spreads sauce, then cheese, on every pizza. */
+export const PIZZA_SAUCE_FROM = 30;
+export const PIZZA_CHEESE_FROM = 35;
 export const TIP_RATE = 0.5;
 export const COMBO_STEP = 0.1;
 export const COMBO_MAX_BONUS_STEPS = 10;

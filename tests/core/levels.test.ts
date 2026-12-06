@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
 import { getLevelSpec } from '../../src/core/levels';
+import { pizzaExtra } from '../../src/core/economy';
+import { createOrder } from '../../src/core/order';
+import { createRound, serve } from '../../src/core/round';
+import { baseStats } from './helpers';
 
 test('level 1 values', () => {
   expect(getLevelSpec(1)).toMatchObject({
@@ -39,4 +43,24 @@ test('special chance starts at level 10 and caps at 0.35', () => {
 
 test('target never decreases', () => {
   for (let l = 1; l < 60; l++) expect(getLevelSpec(l + 1).targetCoins).toBeGreaterThanOrEqual(getLevelSpec(l).targetCoins);
+});
+
+test('fresh-dough pizza: sauce from level 30, cheese from 35', () => {
+  expect(getLevelSpec(29).pizzaSteps).toEqual({ sauce: false, cheese: false });
+  expect(getLevelSpec(30).pizzaSteps).toEqual({ sauce: true, cheese: false });
+  expect(getLevelSpec(35).pizzaSteps).toEqual({ sauce: true, cheese: true });
+});
+
+test('sauce and cheese raise what a pizza sells for, 3 each', () => {
+  expect(pizzaExtra({ sauce: false, cheese: false })).toBe(0);
+  expect(pizzaExtra({ sauce: true, cheese: false })).toBe(3);
+  expect(pizzaExtra({ sauce: true, cheese: true })).toBe(6);
+  const pays = (level: number) => {
+    const s = createRound(level, baseStats, 1);
+    s.nextSpawnIn = 999;
+    s.slots[0] = { id: 1, type: 'normal', order: createOrder([{ kind: 'pizza', toppings: [] }]), patienceMax: 10, patienceLeft: 10, tipMult: 1 };
+    serve(s, 0, { kind: 'pizza', toppings: [] });
+    return s.coins;
+  };
+  expect(pays(35) - pays(29)).toBeGreaterThanOrEqual(6);
 });

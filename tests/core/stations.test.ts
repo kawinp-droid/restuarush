@@ -120,7 +120,7 @@ import {
   createIceCream, createOven, createSoda, iceAddScoop, iceMachinePress, sodaPress, iceHoldEnd, iceHoldStart, iceTake, iceTick,
   ovenInsert, ovenTake, ovenTick, ovenTrash, sodaStart, sodaTake, sodaTick,
 } from '../../src/core/stations';
-import { createPizzaPrep, prepAddBase, prepAddTopping } from '../../src/core/assembly';
+import { createPizzaPrep, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping } from '../../src/core/assembly';
 import { prepRest, prepTake } from '../../src/core/stations';
 
 describe('soda', () => {
@@ -301,4 +301,39 @@ test('a patty dropped on a grill spot cooks there, or on the first free spot whe
   expect(grillPlaceAt(g, 2)).toBe(0);
   expect(grillPlaceAt(g, 9)).toBe(1);
   expect(grillPlaceAt(g, 0)).toBe(-1);
+});
+
+describe('fresh-dough pizza steps', () => {
+  const SAUCE = { sauce: true, cheese: false };
+  const BOTH = { sauce: true, cheese: true };
+  test('below level 30 a pizza needs only dough', () => {
+    const p = createPizzaPrep();
+    prepAddBase(p);
+    expect(prepAddSauce(p, { sauce: false, cheese: false })).toBe(false); // no sauce step yet
+    expect(ovenInsert(createOven(), p)).toBe(true);
+  });
+  test('from level 30 sauce goes on before toppings and the oven', () => {
+    const p = createPizzaPrep();
+    expect(prepAddSauce(p, SAUCE)).toBe(false); // no dough
+    prepAddBase(p);
+    expect(prepAddTopping(p, 'pepperoni', SAUCE)).toBe(false);
+    expect(ovenInsert(createOven(), p, SAUCE)).toBe(false);
+    expect(prepAddSauce(p, SAUCE)).toBe(true);
+    expect(prepAddSauce(p, SAUCE)).toBe(false);
+    expect(prepAddTopping(p, 'pepperoni', SAUCE)).toBe(true);
+    expect(ovenInsert(createOven(), p, SAUCE)).toBe(true);
+  });
+  test('from level 35 cheese comes after sauce and before toppings', () => {
+    const p = createPizzaPrep();
+    prepAddBase(p);
+    expect(prepAddCheese(p, BOTH)).toBe(false); // sauce first
+    prepAddSauce(p, BOTH);
+    expect(prepAddTopping(p, 'mushroom', BOTH)).toBe(false); // cheese first
+    expect(ovenInsert(createOven(), p, BOTH)).toBe(false);
+    expect(prepAddCheese(p, BOTH)).toBe(true);
+    expect(prepAddCheese(p, BOTH)).toBe(false);
+    expect(prepAddTopping(p, 'mushroom', BOTH)).toBe(true);
+    expect(prepAddSauce(p, BOTH)).toBe(false); // too late for sauce
+    expect(ovenInsert(createOven(), p, BOTH)).toBe(true);
+  });
 });

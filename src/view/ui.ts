@@ -100,7 +100,7 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
 /** The tray picture that stands for each ingredient source. */
 const INGREDIENT_TRAY: Record<string, string> = {
   bun_top: 'tray_bun', lettuce_layer: 'tray_lettuce', tomato_layer: 'tray_tomato', onion_layer: 'tray_onion',
-  patty_box: 'tray_patty', dough: 'tray_dough', pepperoni: 'tray_pepperoni', mushroom: 'tray_mushroom',
+  patty_box: 'tray_patty', dough: 'tray_dough', sauce: 'tray_sauce', cheese: 'tray_cheese', pepperoni: 'tray_pepperoni', mushroom: 'tray_mushroom',
   potato: 'tray_potato', chicken_raw: 'tray_chicken', trash: 'trash_can',
 };
 
