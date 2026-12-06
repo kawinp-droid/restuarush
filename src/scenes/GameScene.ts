@@ -17,6 +17,8 @@ import { getSave, updateSave } from '../saveStore';
 import { highestUnlockedLevel, recordEndless, recordRound } from '../core/save';
 import { addProgress, dayKey, refreshDaily } from '../core/missions';
 import { endlessSpec } from '../core/endless';
+import { addFriendship, friendLevel, type FriendReward } from '../core/regulars';
+import type { Customer } from '../core/customers';
 import { sfx, unlockAudio } from '../audio';
 import { AssemblyView } from '../view/AssemblyView';
 import { CustomerView } from '../view/CustomerView';
@@ -111,9 +113,9 @@ export class GameScene extends Phaser.Scene {
       const spec = endlessSpec(save.endless.rounds, highestUnlockedLevel(save));
       this.level = spec.level;
       this.endlessRound = save.endless.rounds + 1;
-      this.s = createRound(spec.level, stats, seed, { spec, seconds: stats.openSec, scored: false });
+      this.s = createRound(spec.level, stats, seed, { spec, seconds: stats.openSec, scored: false, friends: save.friends });
     } else {
-      this.s = createRound(this.level, stats, seed);
+      this.s = createRound(this.level, stats, seed, { friends: save.friends });
     }
     // Something new in this kitchen: teach it with a practice round first.
     const pending = pendingTutorials(save.tutorials, this.s.spec, stats);
@@ -271,7 +273,7 @@ export class GameScene extends Phaser.Scene {
     this.cdText = text(this, W / 2, H / 2, '', 160, '#ffffff', true).setStroke('#2a1430', 16).setDepth(150).setVisible(false);
     this.lastNum = text(this, W / 2, H / 2 + 40, '', 220, '#ffffff', true).setDepth(45).setAlpha(0).setStroke('#2a1430', 14);
     // practice customers are already standing at the counter
-    this.s.slots.forEach((c, i) => { if (c) this.customers[i] = new CustomerView(this, this.xs[i], c); });
+    this.s.slots.forEach((c, i) => { if (c) this.customers[i] = this.customerView(i, c); });
     this.syncAll();
     if (this.tut) {
       this.tut.view = new TutorialView(this, () => this.endTutorial(), () => { if (this.tut) this.tut.acked++; });
@@ -627,13 +629,18 @@ export class GameScene extends Phaser.Scene {
     for (const e of events) {
       switch (e.type) {
         case 'arrive':
-          this.customers[e.slot]?.root.destroy();
-          this.customers[e.slot] = new CustomerView(this, this.xs[e.slot], e.customer);
+          this.customers[e.slot]?.destroy();
+          this.customers[e.slot] = this.customerView(e.slot, e.customer);
+          break;
+        case 'rider':
+          this.customers[e.slot]?.riderArrive();
+          sfx('ready');
           break;
         case 'leave':
           this.customers[e.slot]?.leaveAngry();
           this.customers[e.slot] = null;
           sfx('angry');
+          if (e.fine) this.fineFly(this.xs[e.slot], 200, e.fine);
           break;
         case 'paid': {
           const v = this.customers[e.slot];
@@ -650,6 +657,17 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private customerView(slot: number, c: Customer): CustomerView {
+    return new CustomerView(this, this.xs[slot], c, c.regular ? friendLevel(this.s.friends[c.regular] ?? 0) : 0);
+  }
+
+  /** The rider left without his bag: the fine drops off the coin count in red. */
+  private fineFly(x: number, y: number, fine: number): void {
+    const t = text(this, x, y, `-${fine}`, 44, TXT.bad, true).setStroke('#2a1430', 8).setDepth(70);
+    this.tweens.add({ targets: t, y: y + 50, alpha: 0, duration: 1100, ease: 'Cubic.In', onComplete: () => t.destroy() });
+    this.pop(this.coinText, 1.3);
+  }
+
   private coinFly(x: number, y: number, coins: number): void {
     sfx('coin');
     const t = text(this, x, y, `+${coins}`, 44, '#ffd23f', true).setStroke('#2a1430', 8).setDepth(70);
@@ -663,12 +681,18 @@ export class GameScene extends Phaser.Scene {
     // Save right away: the app may be closed or evicted while the banner shows.
     const endless = this.mode === 'endless';
     let missionsDone = 0;
+    let friendsUp: FriendReward[] = [];
     updateSave((sv) => {
       // this round counts toward today's missions (a new day starts fresh ones first)
       const before = refreshDaily(sv.daily, dayKey(new Date()), highestUnlockedLevel(sv));
       const daily = addProgress(before, { ...this.s.tally, coins });
       missionsDone = daily.missions.filter((m, i) => m.progress >= m.target && before.missions[i].progress < m.target).length;
-      return { ...(endless ? recordEndless(sv, coins) : recordRound(sv, this.level, coins, stars)), daily, syncPending: true };
+      // regulars served this round grow closer; each new heart pays its reward
+      const f = addFriendship(sv.friends, this.s.tally.regulars);
+      friendsUp = f.rewards;
+      const recorded = endless ? recordEndless(sv, coins) : recordRound(sv, this.level, coins, stars);
+      const bonus = f.rewards.reduce((n, r) => n + r.coins, 0);
+      return { ...recorded, coins: recorded.coins + bonus, daily, friends: f.friends, syncPending: true };
     });
     void syncShop();
     this.syncAll();
@@ -681,7 +705,7 @@ export class GameScene extends Phaser.Scene {
     this.input.enabled = false;
     this.time.delayedCall(1300, () => {
       this.input.enabled = true;
-      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone } : { mode: 'challenge', level: this.level, coins, stars, missionsDone });
+      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp });
     });
   }
 

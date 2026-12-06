@@ -1,5 +1,6 @@
 import { MENU_UNLOCK } from './config';
 import { createRng, type Rng } from './rng';
+import type { Friends } from './regulars';
 import type { MenuId } from './types';
 
 /** Daily missions: three a day, doable but long (many rounds), each paying coins once. */
@@ -24,6 +25,8 @@ export interface RoundTally {
   customers: number;
   coins: number;
   items: Partial<Record<MenuId, number>>;
+  /** Regulars (and rider pick-ups) served, for friendship. */
+  regulars: Friends;
 }
 
 const GOALS: Record<MissionKind, { target: number; reward: number }> = {
@@ -71,7 +74,7 @@ export function refreshDaily(d: DailyMissions | null, day: string, level: number
   return d && d.day === day ? d : createDailyMissions(day, level);
 }
 
-export function addProgress(d: DailyMissions, t: RoundTally): DailyMissions {
+export function addProgress(d: DailyMissions, t: Omit<RoundTally, 'regulars'>): DailyMissions {
   const gain = (k: MissionKind): number => {
     if (k === 'customers') return t.customers;
     if (k === 'coins') return t.coins;

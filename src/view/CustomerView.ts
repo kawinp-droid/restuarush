@@ -5,6 +5,8 @@ import { fit, RASTER } from './art';
 import { itemIcon } from './items';
 import { orderSlots } from '../core/order';
 import { bar, COLORS, text } from './ui';
+import { regularDef } from '../core/regulars';
+import { t } from '../i18n';
 
 const BUBBLE_X = 64;
 
@@ -14,6 +16,9 @@ const ICON = 90;
 interface BubbleLayout { bw: number; bh: number; at(i: number): { cx: number; cy: number } }
 
 const VIP_RED = 0xe0283a;
+/** The rider's jacket green: frames a delivery ticket. */
+const RIDER_GREEN = 0x2fa84f;
+const FRIEND_PINK = 0xff5fa2;
 
 /** How far each stacked copy of a drink or ice cream peeks out. */
 const STACK_DX = 10;
@@ -45,13 +50,20 @@ export class CustomerView {
   private bubbleW = 0;
   private faceKey = 'face_happy';
   private moodPrefix: string | null;
+  private bodyC: Phaser.GameObjects.Container;
+  /** Delivery only: the bag on the counter, and the rider's countdown. */
+  private bag: Phaser.GameObjects.Container | null = null;
+  private eta: Phaser.GameObjects.Text | null = null;
+  private arriveMax = 0;
 
-  constructor(private scene: Phaser.Scene, readonly x: number, readonly customer: Customer) {
+  /** `friend`: hearts with this regular (0-3), shown on their tag. */
+  constructor(private scene: Phaser.Scene, readonly x: number, readonly customer: Customer, friend = 0) {
     const big = customer.type === 'bigOrder';
     const bodyW = big ? 146 : 128;
     const n = (customer.id % 5) + 1;
     // AI art has one picture per mood; the SVG fallback is a body plus a face overlay
-    this.moodPrefix = RASTER[`customer_${n}_happy`] ? `customer_${n}_` : null;
+    const art = customer.regular ? regularDef(customer.regular).art : `customer_${n}`;
+    this.moodPrefix = RASTER[`${art}_happy`] ? `${art}_` : null;
     this.body = scene.add.image(0, 0, this.moodPrefix ? `${this.moodPrefix}happy` : `customer_${n}`);
     if (this.moodPrefix) fit(this.body, bodyW + 12, big ? 176 : 164);
     else this.body.setDisplaySize(bodyW, bodyW * (140 / 120));
@@ -62,7 +74,22 @@ export class CustomerView {
     if (customer.type === 'impatient') {
       parts.push(fit(scene.add.image(this.body.displayWidth * 0.36, -this.body.displayHeight * 0.3, 'sweat'), 26, 30));
     }
+    if (customer.regular) {
+      // a regular's tag: a heart per friendship level
+      const tag = scene.add.graphics().fillStyle(COLORS.ink, 1).fillRoundedRect(-40, -13, 80, 28, 12);
+      tag.fillStyle(FRIEND_PINK, 1).fillRoundedRect(-38, -11, 76, 24, 10);
+      const hearts = text(scene, 0, 1, '♥'.repeat(friend) + '♡'.repeat(3 - friend), 18, '#ffffff', true).setOrigin(0.5);
+      parts.push(scene.add.container(0, -this.body.displayHeight * 0.5 + 4, [tag, hearts]));
+    }
     const bodyC = scene.add.container(0, CUSTOMER_Y, parts);
+    this.bodyC = bodyC;
+    const delivery = customer.delivery;
+    if (delivery && delivery.arriveIn > 0) {
+      // only the ticket and the bag for now: the rider comes later
+      bodyC.setVisible(false);
+      this.arriveMax = delivery.arriveIn;
+      this.bag = this.makeBag(x);
+    }
 
     // Order bubble to the right of the customer, tail pointing at them.
     const items = customer.order.items;
@@ -71,8 +98,8 @@ export class CustomerView {
     const { bw, bh } = L;
     // VIP (the impatient customer): a thick red frame says "serve me first"
     const vip = customer.type === 'impatient';
-    const frame = vip ? VIP_RED : COLORS.ink;
-    const fw = vip ? 6 : 3;
+    const frame = vip ? VIP_RED : delivery ? RIDER_GREEN : COLORS.ink;
+    const fw = vip || delivery ? 6 : 3;
     this.bubbleBottom = bh;
     this.bubbleW = bw;
     const bub = scene.add.graphics();
@@ -82,12 +109,15 @@ export class CustomerView {
     bub.fillTriangle(0, ty - 15 - fw, 0, ty + 15 + fw, -20 - fw, ty + 4);
     bub.fillStyle(0xffffff, 1).fillRoundedRect(0, 0, bw, bh, 18);
     bub.fillTriangle(2, ty - 11, 2, ty + 11, -15, ty + 4);
-    bub.fillStyle(vip ? 0xffe1e3 : 0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
+    bub.fillStyle(vip ? 0xffe1e3 : delivery ? 0xdcf5e2 : 0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
     const bubbleParts: Phaser.GameObjects.GameObject[] = [bub];
     if (vip) {
       // on the bottom edge: the top bar would hide a tag above the bubble
       const tag = scene.add.graphics().fillStyle(VIP_RED, 1).fillRoundedRect(bw / 2 - 28, bh - 14, 56, 22, 9);
       bubbleParts.push(tag, text(scene, bw / 2, bh - 3, 'VIP', 18, '#ffffff', true).setOrigin(0.5));
+    } else if (delivery) {
+      const tag = scene.add.graphics().fillStyle(RIDER_GREEN, 1).fillRoundedRect(bw / 2 - 60, bh - 14, 120, 24, 10);
+      bubbleParts.push(tag, text(scene, bw / 2, bh - 2, t('rider.tag'), 17, '#ffffff', true).setOrigin(0.5));
     }
     this.icons = items.map(() => null as unknown as Phaser.GameObjects.Container);
     this.slots.forEach((slot, si) => {
@@ -111,13 +141,43 @@ export class CustomerView {
     const bubbleC = scene.add.container(BUBBLE_X, BUBBLE_TOP, bubbleParts);
 
     this.barG = scene.add.graphics();
-    this.root = scene.add.container(x, 0, [bodyC, bubbleC, this.barG]);
+    const rootParts: Phaser.GameObjects.GameObject[] = [bodyC, bubbleC, this.barG];
+    this.root = scene.add.container(x, 0, rootParts);
     this.root.setDepth(10);
     // Body sits behind the counter (counter drawn at depth 20).
     this.root.setAlpha(0);
     this.root.y = 30;
     scene.tweens.add({ targets: this.root, alpha: 1, y: 0, duration: 260, ease: 'Back.Out' });
+    if (this.bag) scene.tweens.add({ targets: this.bag, alpha: 1, duration: 260 });
     this.sync();
+  }
+
+  /** A paper takeaway bag standing on the counter in front of the slot. */
+  private makeBag(x: number): Phaser.GameObjects.Container {
+    const g = this.scene.add.graphics();
+    const w = 64, h = 70;
+    g.fillStyle(0x000000, 0.25).fillEllipse(0, 2, w + 16, 12);
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2 - 3, -h - 3, w + 6, h + 6, 8);
+    g.fillStyle(0xc98a4b, 1).fillRoundedRect(-w / 2, -h, w, h, 6);
+    g.fillStyle(0xb07436, 1).fillRect(-w / 2, -h, w, 12);
+    g.lineStyle(4, COLORS.ink, 1).strokeEllipse(0, -h, 30, 26);
+    g.fillStyle(RIDER_GREEN, 1).fillCircle(0, -h / 2 + 4, 15);
+    g.fillStyle(0xffffff, 1).fillCircle(0, -h / 2 + 4, 6);
+    // where the rider will stand: how long until he comes
+    this.eta = text(this.scene, 0, -h - 40, '', 24, '#ffffff', true).setOrigin(0.5).setStroke('#2a1430', 6);
+    return this.scene.add.container(x, COUNTER_Y + 16, [g, this.eta]).setDepth(21).setAlpha(0);
+  }
+
+  /** The rider for this delivery has come: he steps up behind the bag. */
+  riderArrive(): void {
+    this.eta?.setVisible(false);
+    this.bodyC.setVisible(true).setAlpha(0).setY(CUSTOMER_Y + 30);
+    this.scene.tweens.add({ targets: this.bodyC, alpha: 1, y: CUSTOMER_Y, duration: 260, ease: 'Back.Out' });
+  }
+
+  destroy(): void {
+    this.root.destroy();
+    this.bag?.destroy();
   }
 
   bounds(): Phaser.Geom.Rectangle {
@@ -134,10 +194,17 @@ export class CustomerView {
       this.checks[si].setVisible(left === 0);
       this.counts[si].setText(`×${left}`).setVisible(left > 1);
     });
+    this.barG.clear();
+    const bx = BUBBLE_X + this.bubbleW / 2, by = BUBBLE_TOP + this.bubbleBottom + 14, bw = Math.max(84, this.bubbleW - 20);
+    if (c.delivery && c.delivery.arriveIn > 0) {
+      // before the rider: a blue bar runs down to his arrival
+      bar(this.barG, bx, by, bw, 10, c.delivery.arriveIn / this.arriveMax, COLORS.sky);
+      this.eta?.setText(t('rider.coming', { n: Math.ceil(c.delivery.arriveIn) }));
+      return;
+    }
     const frac = c.patienceLeft / c.patienceMax;
     const color = frac > 0.5 ? COLORS.lettuce : frac > 0.25 ? COLORS.mustard : COLORS.tomato;
-    this.barG.clear();
-    bar(this.barG, BUBBLE_X + this.bubbleW / 2, BUBBLE_TOP + this.bubbleBottom + 14, Math.max(84, this.bubbleW - 20), 10, frac, color);
+    bar(this.barG, bx, by, bw, 10, frac, color);
     const key = frac > 0.5 ? 'face_happy' : frac > 0.25 ? 'face_ok' : 'face_angry';
     if (key !== this.faceKey) this.setMood(key);
   }
@@ -156,10 +223,13 @@ export class CustomerView {
   leaveAngry(): void {
     this.setMood('face_angry');
     this.scene.tweens.add({ targets: this.root, alpha: 0, y: this.root.y + 40, duration: 400, onComplete: () => this.root.destroy() });
+    // the rider rides off without it: the bag goes to waste
+    if (this.bag) this.scene.tweens.add({ targets: this.bag, alpha: 0, angle: -20, duration: 400, onComplete: () => this.bag?.destroy() });
   }
 
   leaveHappy(): void {
     this.setMood('face_happy');
     this.scene.tweens.add({ targets: this.root, alpha: 0, y: this.root.y - 30, duration: 350, delay: 150, onComplete: () => this.root.destroy() });
+    if (this.bag) this.scene.tweens.add({ targets: this.bag, alpha: 0, y: this.bag.y - 50, duration: 350, delay: 150, onComplete: () => this.bag?.destroy() });
   }
 }

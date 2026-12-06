@@ -1,10 +1,11 @@
 import { createPizzaPrep, createPlate, type PizzaPrep, type Plate } from './assembly';
 import { EPS, MAX_DT, ROUND_SECONDS } from './config';
-import { createCustomer, type Customer } from './customers';
-import { customerPayout, starsFor } from './economy';
+import { createCustomer, createDelivery, createRegular, type Customer } from './customers';
+import { customerPayout, itemPrice, starsFor } from './economy';
 import { getLevelSpec, type LevelSpec } from './levels';
 import type { RoundTally } from './missions';
 import { isComplete, tryServe } from './order';
+import { DELIVERY_CHANCE, DELIVERY_FINE, DELIVERY_FROM_LEVEL, friendLevel, pickRegular, type Friends, type RegularId } from './regulars';
 import { createRng, type Rng } from './rng';
 import {
   createFryer, createGrill, createIceCream, createOven, createSoda, fryerTick, grillTick, iceTick, ovenTick, sodaTick,
@@ -14,7 +15,10 @@ import type { KitchenStats, OrderItem, Stars } from './types';
 
 export type RoundEvent =
   | { type: 'arrive'; slot: number; customer: Customer }
-  | { type: 'leave'; slot: number; customerId: number }
+  /** `fine`: what a rider leaving without his bag cost the shop. */
+  | { type: 'leave'; slot: number; customerId: number; fine?: number }
+  /** The rider for the delivery ticket in this slot has arrived. */
+  | { type: 'rider'; slot: number }
   | { type: 'paid'; slot: number; customerId: number; coins: number; combo: number }
   | { type: 'end'; coins: number; stars: Stars };
 
@@ -45,9 +49,11 @@ export interface RoundState {
   scored: boolean;
   /** Customers served and what they ate, for the daily missions. */
   tally: RoundTally;
+  /** Friendship points with each regular (closer friends tip more). */
+  friends: Friends;
 }
 
-export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean }
+export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends }
 
 const many = <T>(n: number, make: () => T): T[] => Array.from({ length: Math.max(1, n) }, make);
 
@@ -76,7 +82,8 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     ices: many(stats.iceMachines, createIceCream),
     roundSec: seconds,
     scored: opts.scored ?? true,
-    tally: { customers: 0, coins: 0, items: {} },
+    tally: { customers: 0, coins: 0, items: {}, regulars: {} },
+    friends: opts.friends ?? {},
   };
 }
 
@@ -92,11 +99,25 @@ export function selectPlate(s: RoundState, i: number): boolean {
   return true;
 }
 
+/** Who comes next: sometimes a delivery ticket (one at a time), sometimes a regular, else a new face. */
+function newArrival(s: RoundState): Customer {
+  const id = s.nextCustomerId++;
+  const here = s.slots.filter((c): c is Customer => c !== null);
+  const level = (r: RegularId) => friendLevel(s.friends[r] ?? 0);
+  const pm = s.stats.patienceMult;
+  if (s.spec.level >= DELIVERY_FROM_LEVEL && !here.some((c) => c.delivery) && s.rng() < DELIVERY_CHANCE) {
+    return createDelivery(id, s.spec, s.rng, pm, level('rider'));
+  }
+  const who = pickRegular(s.spec, s.rng, here.flatMap((c) => (c.regular ? [c.regular] : [])));
+  if (who) return createRegular(id, who, s.spec, s.rng, pm, level(who));
+  return createCustomer(id, s.spec, s.rng, pm, s.stats.vipBonus);
+}
+
 function trySpawn(s: RoundState, events: RoundEvent[]): void {
   if (s.nextSpawnIn > EPS) return;
   const slot = s.slots.indexOf(null);
   if (slot < 0) return; // wait until someone leaves
-  const customer = createCustomer(s.nextCustomerId++, s.spec, s.rng, s.stats.patienceMult, s.stats.vipBonus);
+  const customer = newArrival(s);
   s.slots[slot] = customer;
   s.nextSpawnIn = s.spec.spawnIntervalSec * s.stats.spawnMult * (0.75 + 0.5 * s.rng());
   events.push({ type: 'arrive', slot, customer });
@@ -114,11 +135,24 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   for (const m of s.ices) iceTick(m, dt);
   s.slots.forEach((c, slot) => {
     if (!c) return;
+    if (c.delivery && c.delivery.arriveIn > 0) {
+      c.delivery.arriveIn = Math.max(0, c.delivery.arriveIn - dt);
+      if (c.delivery.arriveIn > EPS) return;
+      c.delivery.arriveIn = 0;
+      events.push({ type: 'rider', slot });
+      // a bag packed in time goes straight out, with the full tip
+      if (isComplete(c.order)) events.push(pay(s, slot, c, 1));
+      return;
+    }
     c.patienceLeft = Math.max(0, c.patienceLeft - dt);
     if (c.patienceLeft <= EPS) {
       s.slots[slot] = null;
       s.combo = Math.floor(s.combo * s.stats.comboKeep);
-      events.push({ type: 'leave', slot, customerId: c.id });
+      if (c.delivery) {
+        const fine = Math.round(c.order.items.reduce((n, it) => n + itemPrice(it), 0) * DELIVERY_FINE);
+        s.coins = Math.max(0, s.coins - fine);
+        events.push({ type: 'leave', slot, customerId: c.id, fine });
+      } else events.push({ type: 'leave', slot, customerId: c.id });
     }
   });
   s.nextSpawnIn -= dt;
@@ -135,13 +169,20 @@ export type ServeResult = 'rejected' | 'accepted' | 'completed';
 export function serve(s: RoundState, slot: number, item: OrderItem): { result: ServeResult; events: RoundEvent[] } {
   const c = s.slots[slot];
   if (s.ended || !c || !tryServe(c.order, item)) return { result: 'rejected', events: [] };
-  if (!isComplete(c.order)) return { result: 'accepted', events: [] };
+  // a packed delivery bag waits on the counter for the rider
+  if (!isComplete(c.order) || (c.delivery && c.delivery.arriveIn > 0)) return { result: 'accepted', events: [] };
+  return { result: 'completed', events: [pay(s, slot, c, c.patienceLeft / c.patienceMax)] };
+}
+
+/** The customer in `slot` pays and leaves. */
+function pay(s: RoundState, slot: number, c: Customer, patienceFrac: number): RoundEvent {
   s.combo += 1;
-  const coins = customerPayout(c.order.items, c.patienceLeft / c.patienceMax, s.combo, s.stats.tipMult * c.tipMult);
+  const coins = customerPayout(c.order.items, patienceFrac, s.combo, s.stats.tipMult * c.tipMult);
   s.coins += coins;
   s.tally.customers += 1;
   s.tally.coins = s.coins;
   for (const it of c.order.items) s.tally.items[it.kind] = (s.tally.items[it.kind] ?? 0) + 1;
+  if (c.regular) s.tally.regulars[c.regular] = (s.tally.regulars[c.regular] ?? 0) + 1;
   s.slots[slot] = null;
-  return { result: 'completed', events: [{ type: 'paid', slot, customerId: c.id, coins, combo: s.combo }] };
+  return { type: 'paid', slot, customerId: c.id, coins, combo: s.combo };
 }

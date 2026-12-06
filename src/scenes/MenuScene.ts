@@ -42,11 +42,12 @@ export class MenuScene extends Phaser.Scene {
     button(this, 955, 532, t('common.ranking'), () => this.scene.start('Ranking'), { w: 205, h: 84, size: 34, fill: COLORS.sky });
     // daily missions, with a red count of rewards waiting to be claimed
     const daily = updateSave((d) => ({ ...d, daily: refreshDaily(d.daily, dayKey(new Date()), highestUnlockedLevel(d)) })).daily;
-    const missions = button(this, 200, 652, t('menu.missions'), () => this.scene.start('Missions'), { w: 250, h: 80, size: 30, fill: COLORS.indigo });
-    button(this, 470, 652, t('menu.decor'), () => this.scene.start('Decor'), { w: 250, h: 80, size: 30, fill: COLORS.tomato });
+    const missions = button(this, 110, 652, t('menu.missions'), () => this.scene.start('Missions'), { w: 196, h: 80, size: 27, fill: COLORS.indigo });
+    button(this, 318, 652, t('menu.decor'), () => this.scene.start('Decor'), { w: 196, h: 80, size: 27, fill: COLORS.tomato });
+    button(this, 526, 652, t('menu.friends'), () => this.scene.start('Friends'), { w: 196, h: 80, size: 27, fill: 0x9b6bff });
     const ready = claimable(daily);
     if (ready > 0) {
-      const bx = missions.x + 112, by = missions.y - 36;
+      const bx = missions.x + 88, by = missions.y - 36;
       this.add.graphics().fillStyle(COLORS.ink, 1).fillCircle(bx, by, 25).fillStyle(COLORS.tomato, 1).fillCircle(bx, by, 21);
       text(this, bx, by, String(ready), 28, TXT.main, true);
       this.tweens.add({ targets: missions, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });

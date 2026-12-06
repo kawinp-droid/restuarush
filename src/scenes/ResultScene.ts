@@ -8,9 +8,10 @@ import { sfx } from '../audio';
 import { getSave } from '../saveStore';
 import { W } from '../view/layout';
 import { burst, button, COLORS, nightBg, panel, text } from '../view/ui';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
+import type { FriendReward } from '../core/regulars';
 
-export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number }
+export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[] }
 
 export class ResultScene extends Phaser.Scene {
   constructor() {
@@ -26,6 +27,15 @@ export class ResultScene extends Phaser.Scene {
     if (data.mode === 'endless') this.endless(coins);
     else this.challenge(data, save.coins);
     if (data.missionsDone) this.missionsBanner(data.missionsDone);
+    if (data.friendsUp?.length) this.friendsBanner(data.friendsUp, data.missionsDone ? 58 : 30);
+  }
+
+  /** A regular reached a new heart: their name and the coins it paid (already added). */
+  private friendsBanner(ups: FriendReward[], y: number): void {
+    const line = ups.map((r) => t('result.friendUp', { name: t(`regular.${r.id}` as TextKey), coins: r.coins })).join('   ');
+    const b = text(this, W / 2, y, line, 26, '#ff9ccc', true).setScale(0.3);
+    this.tweens.add({ targets: b, scale: 1, duration: 300, delay: 700, ease: 'Back.Out' });
+    this.time.delayedCall(700, () => sfx('coin'));
   }
 
   /** Above the panel: daily missions this round finished, to claim on the home screen. */

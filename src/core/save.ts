@@ -1,6 +1,7 @@
 import { LEVEL_CAP } from './config';
 import { defaultDecor, parseDecor, type DecorState } from './decor';
 import { parseDaily, type DailyMissions } from './missions';
+import { parseFriends, type Friends } from './regulars';
 import type { Stars } from './types';
 import { isTutorialId, seenFromProgress, type TutorialId } from './tutorial';
 import { refundAboveMax, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
@@ -26,6 +27,8 @@ export interface SaveData {
   daily: DailyMissions | null;
   /** Shop decor bought and put up (core/decor). */
   decor: DecorState;
+  /** Friendship points with each regular (core/regulars). */
+  friends: Friends;
 }
 
 export const SAVE_KEY = 'restuarush.save';
@@ -33,7 +36,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], daily: null, decor: defaultDecor(),
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], daily: null, decor: defaultDecor(), friends: {},
   };
 }
 
@@ -78,6 +81,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   if (typeof raw.syncPending === 'boolean') out.syncPending = raw.syncPending;
   out.daily = parseDaily(raw.daily);
   out.decor = parseDecor(raw.decor);
+  out.friends = parseFriends(raw.friends);
   // saves from before tutorials: skip what the player has already got past
   out.tutorials = Array.isArray(raw.tutorials) ? [...new Set(raw.tutorials.filter(isTutorialId))] : seenFromProgress(out);
   return out;

@@ -95,7 +95,7 @@ test('the save keeps the daily missions', () => {
 
 test('a round counts the customers it served and what they ate', () => {
   const s = createRound(26, baseStats, 1);
-  expect(s.tally).toEqual({ customers: 0, coins: 0, items: {} });
+  expect(s.tally).toEqual({ customers: 0, coins: 0, items: {}, regulars: {} });
   const c = createCustomer(99, getLevelSpec(26), createRng(3), 1);
   c.order = { items: [{ kind: 'fries' }, { kind: 'fries' }, { kind: 'soda' }], served: [false, false, false] } as typeof c.order;
   s.slots[0] = c;
