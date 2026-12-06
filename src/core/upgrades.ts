@@ -19,7 +19,7 @@ export interface UpgradeDef {
 export const UPGRADES: UpgradeDef[] = [
   { id: 'grillSpeed', maxLevel: 5, baseCost: 50, requires: null,
     apply: (s, l) => { s.grillCookSec *= 0.85 ** l; } },
-  { id: 'grillSlots', maxLevel: 4, baseCost: 150, requires: null,
+  { id: 'grillSlots', maxLevel: 2, baseCost: 150, requires: null,
     apply: (s, l) => { s.grillSlots += l; } },
   { id: 'grillBurn', maxLevel: 3, baseCost: 60, requires: null,
     apply: (s, l) => { s.grillBurnSec += 1.5 * l; } },
@@ -56,6 +56,13 @@ const round5 = (n: number) => Math.round(n / 5) * 5;
 export function upgradeCost(def: UpgradeDef, currentLevel: number): number | null {
   if (currentLevel >= def.maxLevel) return null;
   return round5(def.baseCost * UPGRADE_COST_GROWTH ** currentLevel);
+}
+
+/** Coins paid for the levels of `def` above its max: a save from before the max was lowered gets them back. */
+export function refundAboveMax(def: UpgradeDef, level: number): number {
+  let coins = 0;
+  for (let l = def.maxLevel; l < level; l++) coins += round5(def.baseCost * UPGRADE_COST_GROWTH ** l);
+  return coins;
 }
 
 export function isUpgradeVisible(def: UpgradeDef, highestUnlockedLevel: number): boolean {

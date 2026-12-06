@@ -15,6 +15,7 @@ export class IceCreamView {
   }) {
     // the second cone upgrade swaps in a two-nozzle machine
     const machine = fit(scene.add.image(ICE.x, ICE.y, ices.length > 1 ? 'icecream_machine_double' : 'icecream_machine'), 124, 136).setDepth(30);
+    machine.setFlipX(true); // nozzles face right, like the soda machine, toward the cones
     machine.setInteractive({ useHandCursor: true });
     // Only the finger that started the hold can end it (a second thumb tapping elsewhere must not).
     const finger = createPointerOwner();

@@ -135,3 +135,9 @@ test('language defaults to Thai, keeps a valid choice and ignores junk', () => {
 test('randomShopName can use another prefix', () => {
   expect(randomShopName(() => 0.5, 'Tasty Shop')).toMatch(/^Tasty Shop #\d{4}$/);
 });
+
+test('levels above an upgrade max are refunded: a 6-slot grill becomes 4 and pays back 385 + 615', () => {
+  const s = loadSave(store(JSON.stringify({ version: 2, coins: 100, upgrades: { grillSlots: 4, plate2: 1 } })));
+  expect(s.upgrades).toEqual({ grillSlots: 2, plate2: 1 });
+  expect(s.coins).toBe(100 + 385 + 615);
+});

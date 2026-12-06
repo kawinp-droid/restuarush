@@ -1,7 +1,7 @@
 import { LEVEL_CAP } from './config';
 import type { Stars } from './types';
 import { isTutorialId, seenFromProgress, type TutorialId } from './tutorial';
-import { UPGRADE_IDS, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
+import { refundAboveMax, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
 
 export interface EndlessStats { rounds: number; totalEarned: number; bestRound: number }
 
@@ -46,9 +46,11 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   if (!isObj(raw) || (raw.version !== 1 && raw.version !== 2)) return out;
   if (isCount(raw.coins)) out.coins = raw.coins;
   if (isObj(raw.upgrades)) {
-    for (const id of UPGRADE_IDS) {
-      const v = raw.upgrades[id];
-      if (isCount(v) && v > 0) out.upgrades[id] = v;
+    for (const u of UPGRADES) {
+      const v = raw.upgrades[u.id];
+      if (!isCount(v) || v <= 0) continue;
+      out.upgrades[u.id] = Math.min(v, u.maxLevel);
+      out.coins += refundAboveMax(u, v);
     }
   }
   if (isObj(raw.stars)) {

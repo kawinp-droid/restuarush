@@ -19,7 +19,7 @@ export const ZONES: Zone[] = [
   { block: [212, 336, 124, 378], color: 0xf0bf55, art: 'counter_yellow', trays: [[220, 346, 108, 92], [220, 606, 108, 100]] }, // fryer + trash
   { block: [342, 336, 300, 378], color: 0xd99a62, art: 'counter_wood', trays: [[350, 346, 284, 246], [350, 602, 284, 104]] }, // pizza
   { block: [648, 336, 406, 378], color: 0x92d6a4, art: 'counter_green', trays: [[656, 346, 390, 246], [656, 602, 390, 104]] }, // burgers
-  { block: [1060, 336, 214, 378], color: 0x9a94b8, art: 'counter_steel', trays: [[1068, 334, 198, 272], [1068, 606, 198, 100]] }, // grill
+  { block: [1060, 336, 214, 378], color: 0x9a94b8, art: 'counter_steel', trays: [[1068, 368, 198, 208], [1068, 606, 198, 100]] }, // grill
 ];
 
 const R = 18;

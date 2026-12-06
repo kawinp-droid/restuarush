@@ -357,7 +357,7 @@ export class GameScene extends Phaser.Scene {
     switch (p) {
       case 'pattyBox': return { x: PATTY_BOX_X, y: ROW_C_Y };
       case 'grillPatty': return GrillView.pos(Math.max(0, this.s.grill.slots.findIndex((g) => g.phase !== 'empty')));
-      case 'grill': return { x: GRILL.x0 + ((GRILL.cols - 1) * GRILL.step) / 2, y: GRILL.y0 + GRILL.step };
+      case 'grill': return { x: GRILL.x0 + ((GRILL.cols - 1) * GRILL.step) / 2, y: GRILL.y0 + ((GRILL.max / GRILL.cols - 1) * GRILL.step) / 2 };
       case 'grill0': return GrillView.pos(0);
       case 'bun': return { x: BUN_X, y: ROW_C_Y };
       case 'lettuce': return { x: LETTUCE_X, y: ROW_C_Y };

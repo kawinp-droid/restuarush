@@ -21,7 +21,7 @@ test('upgrade effects', () => {
 });
 
 test('levels above max are clamped', () => {
-  expect(kitchenStats({ grillSlots: 9 }).grillSlots).toBe(6);
+  expect(kitchenStats({ grillSlots: 9 }).grillSlots).toBe(4);
 });
 
 test('cost grows x1.6 rounded to 5, null when maxed', () => {
@@ -38,10 +38,11 @@ test('station upgrades hidden until the menu unlocks', () => {
 });
 
 
-test('grill grows to 6 slots over 4 levels', () => {
-  expect(kitchenStats({ grillSlots: 4 }).grillSlots).toBe(6);
-  expect(def('grillSlots').maxLevel).toBe(4);
-  expect(upgradeCost(def('grillSlots'), 2)).toBe(Math.round((150 * 1.6 ** 2) / 5) * 5);
+test('grill grows to 4 slots over 2 levels', () => {
+  expect(kitchenStats({ grillSlots: 2 }).grillSlots).toBe(4);
+  expect(kitchenStats({ grillSlots: 4 }).grillSlots).toBe(4);
+  expect(def('grillSlots').maxLevel).toBe(2);
+  expect([0, 1, 2].map((l) => upgradeCost(def('grillSlots'), l))).toEqual([150, 240, null]);
 });
 
 test('second stations double the station count', () => {

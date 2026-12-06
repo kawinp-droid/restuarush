@@ -60,8 +60,8 @@ export const plateSize = (n: number) => {
   return n > 1 ? { w: 150, h: 64, burger: 104, up: 100, down: 50, burgerY: -6 } : { w: 220, h: 88, burger: 130, up: 100, down: 50, burgerY: -6 };
 };
 
-// 5. Grill: 2 x 3 slots, the patty box below
-export const GRILL = { x0: 1124, y0: 384, step: 92, cell: 86, cols: 2, max: 6 };
+// 5. Grill: 2 x 2 slots, the patty box below
+export const GRILL = { x0: 1124, y0: 426, step: 92, cell: 86, cols: 2, max: 4 };
 export const PATTY_BOX_X = 1171;
 
 /** Ingredient bins sit inside their station's tray. */
