@@ -54,6 +54,7 @@ export class CustomerView {
   /** Delivery only: the bag on the counter, and the rider's countdown. */
   private bag: Phaser.GameObjects.Container | null = null;
   private eta: Phaser.GameObjects.Text | null = null;
+  private bagImg: Phaser.GameObjects.Image | null = null;
   private arriveMax = 0;
 
   /** `friend`: hearts with this regular (0-3), shown on their tag. */
@@ -154,18 +155,12 @@ export class CustomerView {
 
   /** A paper takeaway bag standing on the counter in front of the slot. */
   private makeBag(x: number): Phaser.GameObjects.Container {
-    const g = this.scene.add.graphics();
-    const w = 64, h = 70;
-    g.fillStyle(0x000000, 0.25).fillEllipse(0, 2, w + 16, 12);
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2 - 3, -h - 3, w + 6, h + 6, 8);
-    g.fillStyle(0xc98a4b, 1).fillRoundedRect(-w / 2, -h, w, h, 6);
-    g.fillStyle(0xb07436, 1).fillRect(-w / 2, -h, w, 12);
-    g.lineStyle(4, COLORS.ink, 1).strokeEllipse(0, -h, 30, 26);
-    g.fillStyle(RIDER_GREEN, 1).fillCircle(0, -h / 2 + 4, 15);
-    g.fillStyle(0xffffff, 1).fillCircle(0, -h / 2 + 4, 6);
+    const shadow = this.scene.add.graphics().fillStyle(0x000000, 0.25).fillEllipse(0, 2, 84, 12);
+    // open bag while packing; it closes (delivery_bag_full) once the order is complete
+    this.bagImg = fit(this.scene.add.image(0, 0, 'delivery_bag'), 74, 100).setOrigin(0.5, 1);
     // where the rider will stand: how long until he comes
-    this.eta = text(this.scene, 0, -h - 40, '', 24, '#ffffff', true).setOrigin(0.5).setStroke('#2a1430', 6);
-    return this.scene.add.container(x, COUNTER_Y + 16, [g, this.eta]).setDepth(21).setAlpha(0);
+    this.eta = text(this.scene, 0, -this.bagImg.displayHeight - 22, '', 24, '#ffffff', true).setOrigin(0.5).setStroke('#2a1430', 6);
+    return this.scene.add.container(x, COUNTER_Y + 16, [shadow, this.bagImg, this.eta]).setDepth(21).setAlpha(0);
   }
 
   /** The rider for this delivery has come: he steps up behind the bag. */
@@ -194,6 +189,10 @@ export class CustomerView {
       this.checks[si].setVisible(left === 0);
       this.counts[si].setText(`×${left}`).setVisible(left > 1);
     });
+    if (this.bagImg && c.order.served.every(Boolean) && this.bagImg.texture.key !== 'delivery_bag_full') {
+      this.bagImg.setTexture('delivery_bag_full');
+      fit(this.bagImg, 74, 100).setOrigin(0.5, 1);
+    }
     this.barG.clear();
     const bx = BUBBLE_X + this.bubbleW / 2, by = BUBBLE_TOP + this.bubbleBottom + 14, bw = Math.max(84, this.bubbleW - 20);
     if (c.delivery && c.delivery.arriveIn > 0) {

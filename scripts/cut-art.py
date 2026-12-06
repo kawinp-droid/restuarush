@@ -46,6 +46,7 @@ SHEETS = {
     '481eda48': ['frame_1', 'frame_2', 'frame_3'],
     '48ef5301': ['neon_1', 'neon_2', 'neon_3'],
     'ea30eaae': ['counter_1', 'counter_2', 'counter_3'],
+    '2782ad63': ['delivery_bag', 'delivery_bag_full'],
     # regular customers, three moods each (docs/art-request-05)
     '7cbfaa55': ['regular_1_happy', 'regular_1_ok', 'regular_1_angry'],
     '83d0c54a': ['regular_2_happy', 'regular_2_ok', 'regular_2_angry'],
@@ -55,6 +56,7 @@ SHEETS = {
 # Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
 # The body box (what the game sizes to) is the first key's own size.
 GROUPS = [
+    ['delivery_bag', 'delivery_bag_full'],
     ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
     ['pizza_base', 'pizza_burnt'],
     ['cone_1', 'cone_2', 'cone_3'],

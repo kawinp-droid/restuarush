@@ -19,6 +19,8 @@ import { addProgress, dayKey, refreshDaily } from '../core/missions';
 import { endlessSpec } from '../core/endless';
 import { addFriendship, friendLevel, type FriendReward } from '../core/regulars';
 import type { Customer } from '../core/customers';
+import { hiredToday, type HelperSpot } from '../core/helpers';
+import { RASTER } from '../view/art';
 import { sfx, unlockAudio } from '../audio';
 import { AssemblyView } from '../view/AssemblyView';
 import { CustomerView } from '../view/CustomerView';
@@ -109,13 +111,14 @@ export class GameScene extends Phaser.Scene {
     const stats = this.stats();
     const seed = (Date.now() ^ (this.level * 7919)) >>> 0;
     const save = getSave();
+    const helpers = hiredToday(save.helpers, dayKey(new Date()));
     if (this.mode === 'endless') {
       const spec = endlessSpec(save.endless.rounds, highestUnlockedLevel(save));
       this.level = spec.level;
       this.endlessRound = save.endless.rounds + 1;
-      this.s = createRound(spec.level, stats, seed, { spec, seconds: stats.openSec, scored: false, friends: save.friends });
+      this.s = createRound(spec.level, stats, seed, { spec, seconds: stats.openSec, scored: false, friends: save.friends, helpers });
     } else {
-      this.s = createRound(this.level, stats, seed, { friends: save.friends });
+      this.s = createRound(this.level, stats, seed, { friends: save.friends, helpers });
     }
     // Something new in this kitchen: teach it with a practice round first.
     const pending = pendingTutorials(save.tutorials, this.s.spec, stats);
@@ -270,6 +273,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.lockStations();
+    this.drawHelpers();
     this.cdText = text(this, W / 2, H / 2, '', 160, '#ffffff', true).setStroke('#2a1430', 16).setDepth(150).setVisible(false);
     this.lastNum = text(this, W / 2, H / 2 + 40, '', 220, '#ffffff', true).setDepth(45).setAlpha(0).setStroke('#2a1430', 14);
     // practice customers are already standing at the counter
@@ -487,6 +491,22 @@ export class GameScene extends Phaser.Scene {
     if (!has('pizza')) {
       this.lockedOverlay(kx(564), 464, kw(304), 244, MENU_UNLOCK.pizza); // the board and the oven
       cover(2, 1, MENU_UNLOCK.pizza, false);
+    }
+  }
+
+  /** A tag on each station a hired helper is keeping stocked this round. */
+  private drawHelpers(): void {
+    const where: Record<HelperSpot, { x: number; y: number }> = {
+      soda: (() => { const r = trayRect(0, 0); return { x: r.x + r.w / 2 - 34, y: r.y - r.h / 2 + 22 }; })(),
+      icecream: (() => { const r = trayRect(0, 1); return { x: r.x + r.w / 2 - 34, y: r.y - r.h / 2 + 22 }; })(),
+      fries: (() => { const r = trayRect(1, 0); return { x: r.x + r.w / 2 - 34, y: r.y - r.h / 2 + 22 }; })(),
+    };
+    for (const { spot } of this.s.helpers) {
+      const { x, y } = where[spot];
+      const face = RASTER[`helper_${spot}`] ? fit(this.add.image(0, -30, `helper_${spot}`), 56, 56) : null;
+      const g = this.add.graphics().fillStyle(COLORS.ink, 1).fillRoundedRect(-36, -13, 72, 26, 11).fillStyle(0xff5fa2, 1).fillRoundedRect(-34, -11, 68, 22, 9);
+      const label = text(this, 0, 0, t('helper.badge'), 16, '#ffffff', true).setOrigin(0.5);
+      this.add.container(x, y, face ? [face, g, label] : [g, label]).setDepth(58);
     }
   }
 

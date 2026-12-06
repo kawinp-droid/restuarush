@@ -2,6 +2,7 @@ import { createPizzaPrep, createPlate, type PizzaPrep, type Plate } from './asse
 import { EPS, MAX_DT, ROUND_SECONDS } from './config';
 import { createCustomer, createDelivery, createRegular, type Customer } from './customers';
 import { customerPayout, itemPrice, starsFor } from './economy';
+import { helpersTick, type HelperSpot, type HelperWork } from './helpers';
 import { getLevelSpec, type LevelSpec } from './levels';
 import type { RoundTally } from './missions';
 import { isComplete, tryServe } from './order';
@@ -51,9 +52,11 @@ export interface RoundState {
   tally: RoundTally;
   /** Friendship points with each regular (closer friends tip more). */
   friends: Friends;
+  /** Helpers working this round (hired for the day). */
+  helpers: HelperWork[];
 }
 
-export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends }
+export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: HelperSpot[] }
 
 const many = <T>(n: number, make: () => T): T[] => Array.from({ length: Math.max(1, n) }, make);
 
@@ -84,6 +87,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     scored: opts.scored ?? true,
     tally: { customers: 0, coins: 0, items: {}, regulars: {} },
     friends: opts.friends ?? {},
+    helpers: (opts.helpers ?? []).map((spot) => ({ spot, wait: 0 })),
   };
 }
 
@@ -133,6 +137,7 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   for (const x of s.sodas) sodaTick(x, dt, s.stats);
   for (const o of s.ovens) ovenTick(o, dt, s.stats);
   for (const m of s.ices) iceTick(m, dt);
+  helpersTick(s, dt);
   s.slots.forEach((c, slot) => {
     if (!c) return;
     if (c.delivery && c.delivery.arriveIn > 0) {
