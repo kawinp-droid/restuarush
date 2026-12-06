@@ -13,7 +13,7 @@ import { t, type TextKey } from '../i18n';
 const ROW_TOP = 168;
 const ROW_H = 108;
 
-/** Five decor spots, three pieces each: buy a piece to put it up, tap an owned one to swap it in. */
+/** Five decor spots, three pieces each (six pictures): buy a piece to put it up, tap an owned one to swap it in. */
 export class DecorScene extends Phaser.Scene {
   constructor() {
     super('Decor');
@@ -39,26 +39,34 @@ export class DecorScene extends Phaser.Scene {
     const x0 = W / 2 - 600;
     text(this, x0, y - 18, t(`decor.${spot}` as TextKey), 30, TXT.main, true).setOrigin(0, 0.5);
     text(this, x0, y + 22, t(`decor.${spot}.effect` as TextKey), 22, TXT.soft).setOrigin(0, 0.5);
-    DECOR.filter((d) => d.spot === spot).forEach((d, i) => this.card(d, W / 2 - 120 + i * 300, y));
+    const pieces = DECOR.filter((d) => d.spot === spot);
+    // a row of six (the pictures) uses half-width cards in the same space as three
+    if (pieces.length > 3) pieces.forEach((d, i) => this.card(d, W / 2 - 195 + i * 150, y, true));
+    else pieces.forEach((d, i) => this.card(d, W / 2 - 120 + i * 300, y));
   }
 
-  private card(d: DecorDef, x: number, y: number): void {
+  private card(d: DecorDef, x: number, y: number, small = false): void {
     const save = getSave();
     const owned = save.decor.owned.includes(d.id);
     const on = save.decor.equipped[d.spot] === d.id;
     const afford = save.coins >= d.cost;
-    const w = 280, h = 96;
+    const w = small ? 138 : 280, h = 96;
     const g = this.add.graphics();
     const fill = on ? COLORS.lettuce : owned ? COLORS.indigo : COLORS.panel;
     g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 20);
     g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
     g.lineStyle(2, shade(fill, 1.5), 1).strokeRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 15);
-    const pic = fit(this.add.image(-w / 2 + 50, 0, d.id), 80, 80);
-    const amount = text(this, 34, -20, effectLabel(d), 24, on ? TXT.main : TXT.gold, true);
+    // a half-width card: picture on the left, effect and price stacked on the right, a little smaller
+    const tx = small ? 30 : 34, picX = small ? -w / 2 + 34 : -w / 2 + 50, picS = small ? 64 : 80, fs = small ? 21 : 26;
+    const pic = fit(this.add.image(picX, 0, d.id), picS, small ? 84 : 80);
+    const amount = text(this, tx, -20, effectLabel(d), small ? 21 : 24, on ? TXT.main : TXT.gold, true);
     const parts: Phaser.GameObjects.GameObject[] = [g, pic, amount];
-    if (on) parts.push(text(this, 34, 20, t('decor.on'), 26, TXT.main, true));
-    else if (owned) parts.push(text(this, 34, 20, t('decor.use'), 26, TXT.main, true));
-    else {
+    if (on) parts.push(text(this, tx, 20, t('decor.on'), fs, TXT.main, true));
+    else if (owned) parts.push(text(this, tx, 20, t('decor.use'), fs, TXT.main, true));
+    else if (small) {
+      parts.push(this.add.image(tx - 31, 20, 'coin').setDisplaySize(20, 20));
+      parts.push(text(this, tx + 5, 20, String(d.cost), 19, afford ? TXT.gold : TXT.bad, true));
+    } else {
       parts.push(this.add.image(4, 20, 'coin').setDisplaySize(30, 30));
       parts.push(text(this, 50, 20, String(d.cost), 26, afford ? TXT.gold : TXT.bad, true));
     }

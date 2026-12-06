@@ -44,6 +44,8 @@ SHEETS = {
     'f47011b7': ['lamp_1', 'lamp_2', 'lamp_3'],
     '88177ada': ['plant_1', 'plant_2', 'plant_3'],
     '481eda48': ['frame_1', 'frame_2', 'frame_3'],
+    # the owners' own pictures, sent in chat 2026-12-07
+    'b8f8103e': ['frame_4', 'frame_5', 'frame_6'],
     '48ef5301': ['neon_1', 'neon_2', 'neon_3'],
     'ea30eaae': ['counter_1', 'counter_2', 'counter_3'],
     '2782ad63': ['delivery_bag', 'delivery_bag_full'],

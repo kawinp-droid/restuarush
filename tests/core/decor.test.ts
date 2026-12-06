@@ -8,10 +8,10 @@ import { defaultSave, loadSave, SAVE_KEY } from '../../src/core/save';
 import { baseKitchenStats } from '../../src/core/upgrades';
 import { baseStats } from './helpers';
 
-test('five spots, three pieces each, dearer pieces do more', () => {
+test('five spots, three pieces each (six pictures), dearer pieces do more', () => {
   expect(DECOR_SPOTS).toEqual(['lamp', 'plant', 'frame', 'neon', 'counter']);
   for (const spot of DECOR_SPOTS) {
-    const items = DECOR.filter((d) => d.spot === spot);
+    const items = DECOR.filter((d) => d.spot === spot).slice(0, 3);
     expect(items.map((d) => d.id)).toEqual([`${spot}_1`, `${spot}_2`, `${spot}_3`]);
     expect(items[0].cost).toBeLessThan(items[1].cost);
     expect(items[1].cost).toBeLessThan(items[2].cost);
@@ -91,4 +91,13 @@ test('neon signs bring more VIPs, but only once VIPs come at all', () => {
   };
   expect(vips(26, 0.3)).toBeGreaterThan(vips(26, 0) + 60);
   expect(vips(2, 0.3)).toBe(0);
+});
+
+test('three more pictures, dearer and with bigger tips', () => {
+  const extra = DECOR.filter((d) => ['frame_4', 'frame_5', 'frame_6'].includes(d.id));
+  expect(extra.map((d) => [d.id, d.spot, d.cost, d.power])).toEqual([
+    ['frame_4', 'frame', 1200, 0.4], ['frame_5', 'frame', 1800, 0.5], ['frame_6', 'frame', 2600, 0.6],
+  ]);
+  expect(DECOR.filter((d) => d.spot === 'lamp')).toHaveLength(3);
+  expect(parseDecor({ owned: ['frame_5'], equipped: { frame: 'frame_5' } }).equipped.frame).toBe('frame_5');
 });

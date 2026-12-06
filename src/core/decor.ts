@@ -1,9 +1,9 @@
 import type { KitchenStats } from './types';
 
-/** Shop decor: five spots on the wall, three pieces each; one piece per spot is up at a time. */
+/** Shop decor: five spots on the wall, three pieces each (pictures have six); one piece per spot is up at a time. */
 export const DECOR_SPOTS = ['lamp', 'plant', 'frame', 'neon', 'counter'] as const;
 export type DecorSpot = (typeof DECOR_SPOTS)[number];
-export type DecorId = `${DecorSpot}_${1 | 2 | 3}`;
+export type DecorId = `${DecorSpot}_${1 | 2 | 3}` | `frame_${4 | 5 | 6}`;
 
 export interface DecorDef {
   id: DecorId;
@@ -13,18 +13,18 @@ export interface DecorDef {
   power: number;
 }
 
-const COSTS = [120, 300, 700];
+const COSTS = [120, 300, 700, 1200, 1800, 2600];
 /** Per spot, the power of pieces 1..3. */
 const POWER: Record<DecorSpot, number[]> = {
   lamp: [0.06, 0.12, 0.18], // customers arrive this much sooner
   plant: [0.06, 0.12, 0.18], // customers wait this much longer
-  frame: [0.1, 0.2, 0.3], // tips grow by this much
+  frame: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], // tips grow by this much; 4-6 are the owner's own pictures
   neon: [0.04, 0.08, 0.12], // chance a customer is a VIP, once VIPs come at all
   counter: [0.25, 0.5, 0.75], // share of the combo kept when a customer walks out
 };
 
 export const DECOR: DecorDef[] = DECOR_SPOTS.flatMap((spot) =>
-  [0, 1, 2].map((i) => ({ id: `${spot}_${i + 1}` as DecorId, spot, cost: COSTS[i], power: POWER[spot][i] })));
+  POWER[spot].map((_, i) => ({ id: `${spot}_${i + 1}` as DecorId, spot, cost: COSTS[i], power: POWER[spot][i] })));
 
 export const decorDef = (id: DecorId): DecorDef => DECOR.find((d) => d.id === id)!;
 
