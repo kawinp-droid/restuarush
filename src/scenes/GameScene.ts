@@ -14,6 +14,7 @@ import { kitchenStats } from '../core/upgrades';
 import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
 import { highestUnlockedLevel, recordEndless, recordRound } from '../core/save';
+import { addProgress, dayKey, refreshDaily } from '../core/missions';
 import { endlessSpec } from '../core/endless';
 import { sfx, unlockAudio } from '../audio';
 import { AssemblyView } from '../view/AssemblyView';
@@ -640,7 +641,14 @@ export class GameScene extends Phaser.Scene {
     this.finished = true;
     // Save right away: the app may be closed or evicted while the banner shows.
     const endless = this.mode === 'endless';
-    updateSave((sv) => ({ ...(endless ? recordEndless(sv, coins) : recordRound(sv, this.level, coins, stars)), syncPending: true }));
+    let missionsDone = 0;
+    updateSave((sv) => {
+      // this round counts toward today's missions (a new day starts fresh ones first)
+      const before = refreshDaily(sv.daily, dayKey(new Date()), highestUnlockedLevel(sv));
+      const daily = addProgress(before, { ...this.s.tally, coins });
+      missionsDone = daily.missions.filter((m, i) => m.progress >= m.target && before.missions[i].progress < m.target).length;
+      return { ...(endless ? recordEndless(sv, coins) : recordRound(sv, this.level, coins, stars)), daily, syncPending: true };
+    });
     void syncShop();
     this.syncAll();
     stopMusic();
@@ -652,7 +660,7 @@ export class GameScene extends Phaser.Scene {
     this.input.enabled = false;
     this.time.delayedCall(1300, () => {
       this.input.enabled = true;
-      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0 } : { mode: 'challenge', level: this.level, coins, stars });
+      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone } : { mode: 'challenge', level: this.level, coins, stars, missionsDone });
     });
   }
 

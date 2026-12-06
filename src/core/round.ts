@@ -3,6 +3,7 @@ import { EPS, MAX_DT, ROUND_SECONDS } from './config';
 import { createCustomer, type Customer } from './customers';
 import { customerPayout, starsFor } from './economy';
 import { getLevelSpec, type LevelSpec } from './levels';
+import type { RoundTally } from './missions';
 import { isComplete, tryServe } from './order';
 import { createRng, type Rng } from './rng';
 import {
@@ -42,6 +43,8 @@ export interface RoundState {
   roundSec: number;
   /** Challenge rounds earn stars; open-shop rounds do not. */
   scored: boolean;
+  /** Customers served and what they ate, for the daily missions. */
+  tally: RoundTally;
 }
 
 export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean }
@@ -73,6 +76,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     ices: many(stats.iceMachines, createIceCream),
     roundSec: seconds,
     scored: opts.scored ?? true,
+    tally: { customers: 0, coins: 0, items: {} },
   };
 }
 
@@ -135,6 +139,9 @@ export function serve(s: RoundState, slot: number, item: OrderItem): { result: S
   s.combo += 1;
   const coins = customerPayout(c.order.items, c.patienceLeft / c.patienceMax, s.combo, s.stats.tipMult * c.tipMult);
   s.coins += coins;
+  s.tally.customers += 1;
+  s.tally.coins = s.coins;
+  for (const it of c.order.items) s.tally.items[it.kind] = (s.tally.items[it.kind] ?? 0) + 1;
   s.slots[slot] = null;
   return { result: 'completed', events: [{ type: 'paid', slot, customerId: c.id, coins, combo: s.combo }] };
 }

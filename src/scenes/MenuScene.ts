@@ -5,6 +5,8 @@ import { setMuted } from '../audio';
 import { askShopName } from '../install/nameDialog';
 import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
+import { claimable, dayKey, refreshDaily } from '../core/missions';
+import { highestUnlockedLevel } from '../core/save';
 import { burgerStack } from '../view/items';
 import { button, COLORS, INK, nightBg, text, TXT } from '../view/ui';
 import { getLang, setLang, t } from '../i18n';
@@ -38,6 +40,16 @@ export class MenuScene extends Phaser.Scene {
     button(this, 850, 420, t('menu.openShop'), () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 96, size: 46, fill: COLORS.lettuce });
     button(this, 745, 532, t('common.upgrades'), () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 84, size: 34, fill: COLORS.mustard });
     button(this, 955, 532, t('common.ranking'), () => this.scene.start('Ranking'), { w: 205, h: 84, size: 34, fill: COLORS.sky });
+    // daily missions, with a red count of rewards waiting to be claimed
+    const daily = updateSave((d) => ({ ...d, daily: refreshDaily(d.daily, dayKey(new Date()), highestUnlockedLevel(d)) })).daily;
+    const missions = button(this, 330, 652, t('menu.missions'), () => this.scene.start('Missions'), { w: 330, h: 80, size: 34, fill: COLORS.indigo });
+    const ready = claimable(daily);
+    if (ready > 0) {
+      const bx = missions.x + 150, by = missions.y - 36;
+      this.add.graphics().fillStyle(COLORS.ink, 1).fillCircle(bx, by, 25).fillStyle(COLORS.tomato, 1).fillCircle(bx, by, 21);
+      text(this, bx, by, String(ready), 28, TXT.main, true);
+      this.tweens.add({ targets: missions, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
     const sound = button(this, 745, 636, t(save.muted ? 'menu.soundOff' : 'menu.soundOn'), () => {
       const s = updateSave((d) => ({ ...d, muted: !d.muted }));
       setMuted(s.muted);

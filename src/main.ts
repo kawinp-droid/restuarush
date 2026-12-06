@@ -10,6 +10,7 @@ import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
 import { LevelMapScene } from './scenes/LevelMapScene';
 import { ResultScene } from './scenes/ResultScene';
+import { MissionsScene } from './scenes/MissionsScene';
 import { RankingScene } from './scenes/RankingScene';
 import { ShopScene } from './scenes/ShopScene';
 import { setLang, t } from './i18n';
@@ -28,7 +29,7 @@ const game = new Phaser.Game({
   backgroundColor: '#1a1430',
   scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene],
+  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene],
 });
 
 // iOS (home-screen app especially) settles the safe-area insets and the viewport after rotating or

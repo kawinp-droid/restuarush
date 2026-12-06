@@ -1,4 +1,5 @@
 import { LEVEL_CAP } from './config';
+import { parseDaily, type DailyMissions } from './missions';
 import type { Stars } from './types';
 import { isTutorialId, seenFromProgress, type TutorialId } from './tutorial';
 import { refundAboveMax, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
@@ -20,6 +21,8 @@ export interface SaveData {
   lang: 'th' | 'en';
   /** Tutorials already shown (see core/tutorial). */
   tutorials: TutorialId[];
+  /** Today's missions (core/missions); null until first made. */
+  daily: DailyMissions | null;
 }
 
 export const SAVE_KEY = 'restuarush.save';
@@ -27,7 +30,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [],
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], daily: null,
   };
 }
 
@@ -70,6 +73,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
     }
   }
   if (typeof raw.syncPending === 'boolean') out.syncPending = raw.syncPending;
+  out.daily = parseDaily(raw.daily);
   // saves from before tutorials: skip what the player has already got past
   out.tutorials = Array.isArray(raw.tutorials) ? [...new Set(raw.tutorials.filter(isTutorialId))] : seenFromProgress(out);
   return out;

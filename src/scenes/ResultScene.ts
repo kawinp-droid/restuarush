@@ -10,7 +10,7 @@ import { W } from '../view/layout';
 import { burst, button, COLORS, nightBg, panel, text } from '../view/ui';
 import { t } from '../i18n';
 
-export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars }
+export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number }
 
 export class ResultScene extends Phaser.Scene {
   constructor() {
@@ -20,10 +20,22 @@ export class ResultScene extends Phaser.Scene {
   create(data: ResultData): void {
     playMusic('menu');
     centerView(this);
-    const { level, coins, stars } = data;
+    const { coins } = data;
     // Display only: GameScene already saved this round when time ran out.
     const save = getSave();
-    if (data.mode === 'endless') return this.endless(coins);
+    if (data.mode === 'endless') this.endless(coins);
+    else this.challenge(data, save.coins);
+    if (data.missionsDone) this.missionsBanner(data.missionsDone);
+  }
+
+  /** Above the panel: daily missions this round finished, to claim on the home screen. */
+  private missionsBanner(n: number): void {
+    const b = text(this, W / 2, 30, t('result.missionsDone', { n }), 28, '#ffd23f', true).setScale(0.3);
+    this.tweens.add({ targets: b, scale: 1, duration: 300, delay: 500, ease: 'Back.Out' });
+  }
+
+  private challenge(data: ResultData, wallet: number): void {
+    const { level, coins, stars } = data;
     const target = getLevelSpec(level).targetCoins;
     const passed = stars > 0;
 
@@ -48,7 +60,7 @@ export class ResultScene extends Phaser.Scene {
 
     this.add.image(W / 2 - 130, 412, 'coin').setDisplaySize(56, 56);
     text(this, W / 2 + 20, 412, t('result.earned', { n: coins }), 40, '#ffffff', true);
-    text(this, W / 2, 470, t('result.goalTotal', { target, total: save.coins }), 28, '#c9bdf0');
+    text(this, W / 2, 470, t('result.goalTotal', { target, total: wallet }), 28, '#c9bdf0');
     if (!passed) text(this, W / 2, 512, t('result.keepCoins'), 24, '#c9bdf0');
 
     const canNext = passed && (LEVEL_CAP === null || level < LEVEL_CAP);
