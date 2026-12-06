@@ -84,3 +84,20 @@ test('the special tutorial shows one impatient and one big-order customer', () =
 test('createRound is unchanged by the tutorial module', () => {
   expect(createRound(1, baseKitchenStats(), 1).slots.every((c) => c === null)).toBe(true);
 });
+
+test('fried chicken gets a tutorial at level 21, the second fryer once bought', () => {
+  const seen = ['burger', 'fries', 'soda', 'pizza', 'icecream', 'special'];
+  expect(pendingTutorials(seen, getLevelSpec(21), kitchenStats({ fryer2: 1 }))).toEqual(['chicken', 'fryer2']);
+});
+
+test('the fries tutorial drags potatoes into the fryer; the chicken one drags chicken', () => {
+  const fries = TUTORIALS.fries.steps[0];
+  expect([fries.at, fries.to, fries.allow]).toEqual(['potato', 'fryer', 'potato']);
+  const chicken = TUTORIALS.chicken.steps[0];
+  expect([chicken.at, chicken.to, chicken.allow]).toEqual(['chickenTray', 'fryer', 'chickenTray']);
+  const s = tutorialRound('chicken', 21, baseKitchenStats(), 1);
+  expect(currentStep(TUTORIALS.chicken, s)).toBe(chicken);
+  s.fryers[0].phase = 'frying';
+  s.fryers[0].food = 'chicken';
+  expect(currentStep(TUTORIALS.chicken, s)?.at).toBe('fries');
+});

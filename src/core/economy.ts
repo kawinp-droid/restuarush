@@ -11,6 +11,8 @@ export function itemPrice(item: OrderItem): number {
       return PRICES.soda;
     case 'pizza':
       return PRICES.pizza + (item.topping ? PRICES.pizzaTopping : 0);
+    case 'chicken':
+      return PRICES.chicken;
     case 'icecream':
       return PRICES.icecreamPerScoop * item.scoops;
   }

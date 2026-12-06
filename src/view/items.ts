@@ -81,5 +81,7 @@ export function itemIcon(scene: Phaser.Scene, item: OrderItem, size: number): Ph
       return scene.add.container(0, 0, [pizzaImage(scene, size * 0.98, item.topping, 1.45)]);
     case 'icecream':
       return scene.add.container(0, 0, [fitWhole(scene.add.image(0, 0, `cone_${item.scoops}`), size * 0.8, size)]);
+    case 'chicken':
+      return scene.add.container(0, 0, [fit(scene.add.image(0, 0, 'chicken_fried'), size * 0.95, size * 0.95)]);
   }
 }

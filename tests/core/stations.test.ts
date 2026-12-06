@@ -85,8 +85,8 @@ describe('grill', () => {
 describe('fryer', () => {
   test('fries after fryerSec with stats portions; never burn', () => {
     const f = createFryer();
-    expect(fryerStart(f, baseStats)).toBe(true);
-    expect(fryerStart(f, baseStats)).toBe(false);
+    expect(fryerStart(f, 'fries')).toBe(true);
+    expect(fryerStart(f, 'chicken')).toBe(false);
     fryerTick(f, 4.9, baseStats);
     expect(f.phase).toBe('frying');
     fryerTick(f, 0.2, baseStats);
@@ -98,12 +98,21 @@ describe('fryer', () => {
   test('taking portions empties the fryer', () => {
     const f = createFryer();
     expect(fryerTakePortion(f)).toBe(false);
-    fryerStart(f, baseStats);
+    fryerStart(f, 'fries');
     fryerTick(f, 5, baseStats);
     expect(fryerTakePortion(f)).toBe(true);
     expect(fryerTakePortion(f)).toBe(true);
     expect(f.phase).toBe('empty');
     expect(fryerTakePortion(f)).toBe(false);
+  });
+
+  test('chicken takes chickenSec and the fryer remembers what it fried', () => {
+    const f = createFryer();
+    expect(fryerStart(f, 'chicken')).toBe(true);
+    fryerTick(f, 7.9, baseStats);
+    expect(f.phase).toBe('frying');
+    fryerTick(f, 0.2, baseStats);
+    expect(f).toMatchObject({ phase: 'ready', food: 'chicken', portions: 2 });
   });
 });
 

@@ -26,8 +26,8 @@ import { OvenView } from '../view/OvenView';
 import { SodaView } from '../view/SodaView';
 import { drawStationZones, trayRect } from '../view/StationZones';
 import {
-  BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, DOUGH_X, FRIES_READY, FRYER, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X,
-  ovenAt, PATTY_BOX_X, PEPPERONI_X, PIZZA_PREP, plateAt, ROW_C_Y, ROW_D_Y, SODA, TILE, TRASH, W,
+  BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, CHICKEN_X, DOUGH_X, friedAt, fryerAt, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X,
+  ovenAt, PATTY_BOX_X, POTATO_X, PEPPERONI_X, PIZZA_PREP, plateAt, ROW_C_Y, ROW_D_Y, SODA, TILE, TRASH, W,
 } from '../view/layout';
 import {
   currentStep, pendingTutorials, practiceTick, TUTORIALS, tutorialRound, type TutAct, type TutorialId, type TutSpot, type TutStep,
@@ -147,12 +147,22 @@ export class GameScene extends Phaser.Scene {
         return true;
       },
     });
-    this.fryerV = new FryerView(this, this.s.fryer, stats, {
+    this.fryerV = new FryerView(this, this.s.fryers, stats, {
       targets,
-      onTapFryer: () => {
-        if (this.may('fryer') && this.s.spec.menu.includes('fries') && fryerStart(this.s.fryer, stats)) sfx('sizzle');
+      fryerTargets: () => this.s.fryers.map((_, i) => ({ id: `fryer${i}`, bounds: () => this.fryerV.fryerBounds(i) })),
+      onTileTap: (tl) => this.dragHint(tl),
+      onRawDrop: (food, t) => {
+        const menu = food === 'fries' ? 'fries' : 'chicken';
+        if (!this.may(food === 'fries' ? 'potato' : 'chickenTray') || !this.s.spec.menu.includes(menu) || !t.id.startsWith('fryer')) return false;
+        const f = this.s.fryers[Number(t.id.slice(5))];
+        if (f && fryerStart(f, food)) { sfx('sizzle'); return true; }
+        sfx('reject');
+        return false;
       },
-      onFriesDrop: (t) => this.may('fries') && this.dropServe(t, { kind: 'fries' }, () => fryerTakePortion(this.s.fryer)),
+      onFriedDrop: (i, t) => {
+        const f = this.s.fryers[i];
+        return this.may('fries') && this.dropServe(t, { kind: f.food }, () => fryerTakePortion(f));
+      },
     });
     this.asmV = new AssemblyView(this, () => this.s.plates, () => this.s.activePlate, {
       targets,
@@ -363,8 +373,11 @@ export class GameScene extends Phaser.Scene {
       case 'lettuce': return { x: LETTUCE_X, y: ROW_C_Y };
       case 'plate0': return nth(plateAt(this.s.plates.length), 0);
       case 'plate1': return nth(plateAt(this.s.plates.length), 1);
-      case 'fryer': return FRYER;
-      case 'fries': return FRIES_READY;
+      case 'potato': return { x: POTATO_X, y: ROW_C_Y };
+      case 'chickenTray': return { x: CHICKEN_X, y: ROW_C_Y };
+      case 'fryer': return nth(fryerAt(this.s.fryers.length), 0);
+      case 'fryer1': return nth(fryerAt(this.s.fryers.length), 1);
+      case 'fries': return nth(friedAt(this.s.fryers.length), 0);
       case 'soda': return SODA;
       case 'cup0': return nth(cupAt(this.s.sodas.length), 0);
       case 'cup1': return nth(cupAt(this.s.sodas.length), 1);
@@ -436,7 +449,11 @@ export class GameScene extends Phaser.Scene {
     };
     if (!has('soda')) cover(0, 0, MENU_UNLOCK.soda);
     if (!has('icecream')) cover(0, 1, MENU_UNLOCK.icecream);
-    if (!has('fries')) cover(1, 0, MENU_UNLOCK.fries, true, 254); // the fries tray and the fryer under it
+    if (!has('fries')) {
+      cover(1, 0, MENU_UNLOCK.fries, true, 254); // the fried-food tray and the fryers under it
+      this.lockedOverlay(POTATO_X, ROW_C_Y, 82, 118, MENU_UNLOCK.fries, false);
+    }
+    if (!has('chicken')) this.lockedOverlay(CHICKEN_X, ROW_C_Y, 82, 118, MENU_UNLOCK.chicken, false);
     if (!has('pizza')) {
       cover(2, 0, MENU_UNLOCK.pizza);
       cover(2, 1, MENU_UNLOCK.pizza, false);

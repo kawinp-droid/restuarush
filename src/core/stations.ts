@@ -1,6 +1,6 @@
 import type { PizzaPrep } from './assembly';
 import { EPS, ICE_SCOOP_SEC } from './config';
-import type { KitchenStats, OrderItem, PizzaTopping } from './types';
+import type { FryFood, KitchenStats, OrderItem, PizzaTopping } from './types';
 
 export type GrillPhase = 'empty' | 'side1' | 'needFlip' | 'side2' | 'done' | 'burnt';
 /** t = seconds spent in the current phase. */
@@ -61,15 +61,17 @@ export function grillTick(g: Grill, dt: number, stats: KitchenStats): void {
   }
 }
 
-export interface Fryer { phase: 'empty' | 'frying' | 'ready'; t: number; portions: number }
+/** One fryer: it fries one food at a time, a batch of `stats.fryerPortions`. */
+export interface Fryer { phase: 'empty' | 'frying' | 'ready'; t: number; portions: number; food: FryFood }
 
 export function createFryer(): Fryer {
-  return { phase: 'empty', t: 0, portions: 0 };
+  return { phase: 'empty', t: 0, portions: 0, food: 'fries' };
 }
 
-export function fryerStart(f: Fryer, _stats: KitchenStats): boolean {
+export function fryerStart(f: Fryer, food: FryFood): boolean {
   if (f.phase !== 'empty') return false;
   f.phase = 'frying';
+  f.food = food;
   f.t = 0;
   return true;
 }
@@ -84,7 +86,7 @@ export function fryerTakePortion(f: Fryer): boolean {
 export function fryerTick(f: Fryer, dt: number, stats: KitchenStats): void {
   if (f.phase !== 'frying') return;
   f.t += dt;
-  if (f.t >= stats.fryerSec - EPS) {
+  if (f.t >= (f.food === 'chicken' ? stats.chickenSec : stats.fryerSec) - EPS) {
     f.phase = 'ready';
     f.t = 0;
     f.portions = stats.fryerPortions;

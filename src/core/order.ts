@@ -38,7 +38,9 @@ export function isComplete(order: Order): boolean {
  * ice cream or the same fries stack in one slot (a big order still fits the 2 x 2 grid).
  */
 /** Items that stack in the bubble when ordered more than once. */
-export const STACKS: OrderItem['kind'][] = ['soda', 'fries', 'icecream'];
+export const STACKS: OrderItem['kind'][] = ['soda', 'fries', 'icecream', 'chicken'];
+/** What a big order is made of. */
+export const BIG_ORDER_MENU: OrderItem['kind'][] = ['soda', 'fries', 'icecream'];
 /** The bubble's 2 x 2 grid. */
 export const MAX_SLOTS = 4;
 

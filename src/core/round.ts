@@ -29,7 +29,7 @@ export interface RoundState {
   combo: number;
   ended: boolean;
   grill: Grill;
-  fryer: Fryer;
+  fryers: Fryer[];
   plates: Plate[];
   /** Plate that ingredient taps and grill patties go to. */
   activePlate: number;
@@ -63,7 +63,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     combo: 0,
     ended: false,
     grill: createGrill(stats.grillSlots),
-    fryer: createFryer(),
+    fryers: many(stats.fryers, createFryer),
     plates: many(stats.plates, createPlate),
     activePlate: 0,
     sodas: many(stats.sodaCups, createSoda),
@@ -103,7 +103,7 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   const events: RoundEvent[] = [];
   s.timeLeft = Math.max(0, s.timeLeft - dt);
   grillTick(s.grill, dt, s.stats);
-  fryerTick(s.fryer, dt, s.stats);
+  for (const f of s.fryers) fryerTick(f, dt, s.stats);
   for (const x of s.sodas) sodaTick(x, dt, s.stats);
   for (const o of s.ovens) ovenTick(o, dt, s.stats);
   for (const m of s.ices) iceTick(m, dt);

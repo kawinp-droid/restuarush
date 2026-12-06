@@ -103,3 +103,16 @@ test('big orders are only drinks, fries and ice cream', () => {
   }
   expect(kinds).toEqual(new Set(['soda', 'fries', 'icecream']));
 });
+
+test('fried chicken is on the menu from level 21, stacks like fries, and never comes in a big order', () => {
+  expect(getLevelSpec(20).menu).not.toContain('chicken');
+  expect(getLevelSpec(21).menu).toContain('chicken');
+  expect(orderSlots([{ kind: 'chicken' }, { kind: 'fries' }, { kind: 'chicken' }])).toEqual([[0, 2], [1]]);
+  const rng = createRng(51);
+  let seen = false;
+  for (let i = 0; i < 400; i++) {
+    seen ||= generateOrderItems(getLevelSpec(25), rng, 'normal').some((it) => it.kind === 'chicken');
+    for (const it of generateOrderItems(getLevelSpec(25), rng, 'bigOrder')) expect(it.kind).not.toBe('chicken');
+  }
+  expect(seen).toBe(true);
+});

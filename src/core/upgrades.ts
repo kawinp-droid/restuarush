@@ -1,12 +1,12 @@
 import {
-  CUSTOMER_SLOTS, FRYER_PORTIONS, OPEN_SEC, OPEN_SEC_STEP, FRYER_SEC, GRILL_BURN_SEC, GRILL_COOK_SEC, GRILL_SLOTS, MENU_UNLOCK,
+  CUSTOMER_SLOTS, CHICKEN_SEC, FRYER_PORTIONS, OPEN_SEC, OPEN_SEC_STEP, FRYER_SEC, GRILL_BURN_SEC, GRILL_COOK_SEC, GRILL_SLOTS, MENU_UNLOCK,
   OVEN_BAKE_SEC, OVEN_BURN_SEC, SODA_FILL_SEC, UPGRADE_COST_GROWTH,
 } from './config';
 import type { KitchenStats, MenuId } from './types';
 
 export type UpgradeId =
   | 'grillSpeed' | 'grillSlots' | 'grillBurn' | 'fryerSpeed' | 'fryerPortions' | 'decor' | 'sign'
-  | 'sodaSpeed' | 'ovenSpeed' | 'counter' | 'plate2' | 'soda2' | 'oven2' | 'ice2' | 'openHours';
+  | 'sodaSpeed' | 'ovenSpeed' | 'counter' | 'plate2' | 'soda2' | 'oven2' | 'ice2' | 'fryer2' | 'openHours';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -24,8 +24,8 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'grillBurn', maxLevel: 3, baseCost: 60, requires: null,
     apply: (s, l) => { s.grillBurnSec += 1.5 * l; } },
   { id: 'fryerSpeed', maxLevel: 4, baseCost: 60, requires: 'fries',
-    apply: (s, l) => { s.fryerSec *= 0.85 ** l; } },
-  { id: 'fryerPortions', maxLevel: 2, baseCost: 120, requires: 'fries',
+    apply: (s, l) => { s.fryerSec *= 0.85 ** l; s.chickenSec *= 0.85 ** l; } },
+  { id: 'fryerPortions', maxLevel: 3, baseCost: 120, requires: 'fries',
     apply: (s, l) => { s.fryerPortions += l; } },
   { id: 'decor', maxLevel: 5, baseCost: 70, requires: null,
     apply: (s, l) => { s.patienceMult += 0.1 * l; } },
@@ -45,6 +45,8 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s, l) => { s.ovens += l; } },
   { id: 'ice2', maxLevel: 1, baseCost: 300, requires: 'icecream',
     apply: (s, l) => { s.iceMachines += l; } },
+  { id: 'fryer2', maxLevel: 1, baseCost: 250, requires: 'fries',
+    apply: (s, l) => { s.fryers += l; } },
   { id: 'openHours', maxLevel: 3, baseCost: 150, requires: null,
     apply: (s, l) => { s.openSec += OPEN_SEC_STEP * l; } },
 ];
@@ -72,7 +74,7 @@ export function isUpgradeVisible(def: UpgradeDef, highestUnlockedLevel: number):
 export function baseKitchenStats(): KitchenStats {
   return {
     grillCookSec: GRILL_COOK_SEC, grillSlots: GRILL_SLOTS, grillBurnSec: GRILL_BURN_SEC,
-    fryerSec: FRYER_SEC, fryerPortions: FRYER_PORTIONS, sodaFillSec: SODA_FILL_SEC,
+    fryerSec: FRYER_SEC, chickenSec: CHICKEN_SEC, fryerPortions: FRYER_PORTIONS, fryers: 1, sodaFillSec: SODA_FILL_SEC,
     ovenBakeSec: OVEN_BAKE_SEC, ovenBurnSec: OVEN_BURN_SEC, patienceMult: 1, tipMult: 1,
     customerSlots: CUSTOMER_SLOTS, plates: 1, sodaCups: 1, ovens: 1, iceMachines: 1, openSec: OPEN_SEC,
   };

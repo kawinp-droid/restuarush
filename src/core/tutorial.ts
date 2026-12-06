@@ -12,8 +12,8 @@ import { kitchenStats, type UpgradeId } from './upgrades';
  * for the first time, the round waits while a hand points at what to tap or drag, step by step,
  * and the player serves one practice customer. Each tutorial is shown once (save.tutorials).
  */
-const FOODS = ['burger', 'fries', 'soda', 'pizza', 'icecream'] as const;
-const EQUIPMENT = ['grill', 'plate2', 'soda2', 'oven2', 'ice2', 'counter'] as const;
+const FOODS = ['burger', 'fries', 'soda', 'pizza', 'icecream', 'chicken'] as const;
+const EQUIPMENT = ['grill', 'plate2', 'soda2', 'oven2', 'ice2', 'fryer2', 'counter'] as const;
 export const TUTORIAL_IDS = [...FOODS, 'special', ...EQUIPMENT] as const;
 export type TutorialId = (typeof TUTORIAL_IDS)[number];
 
@@ -21,12 +21,12 @@ export const isTutorialId = (v: unknown): v is TutorialId => (TUTORIAL_IDS as re
 
 /** What the player may touch during a step. */
 export type TutAct =
-  | 'pattyBox' | 'grill' | 'bun' | 'lettuce' | 'plate' | 'selectPlate' | 'fryer' | 'fries' | 'soda' | 'cup'
+  | 'pattyBox' | 'grill' | 'bun' | 'lettuce' | 'plate' | 'selectPlate' | 'potato' | 'chickenTray' | 'fries' | 'soda' | 'cup'
   | 'dough' | 'pepperoni' | 'prep' | 'pizza' | 'ice' | 'cone';
 
 /** Places on screen the hand can point at; the scene turns them into coordinates. */
 export type TutSpot =
-  | 'pattyBox' | 'grillPatty' | 'grill' | 'grill0' | 'bun' | 'lettuce' | 'plate0' | 'plate1' | 'fryer' | 'fries' | 'soda'
+  | 'pattyBox' | 'grillPatty' | 'grill' | 'grill0' | 'bun' | 'lettuce' | 'plate0' | 'plate1' | 'potato' | 'chickenTray' | 'fryer' | 'fryer1' | 'fries' | 'soda'
   | 'cup0' | 'cup1' | 'dough' | 'pepperoni' | 'prep' | 'oven0' | 'oven1' | 'ice' | 'cone0' | 'cone1'
   | 'customer0' | 'customer1' | 'counter';
 
@@ -74,8 +74,16 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
     title: 'intro.fries.title',
     customers: [{ items: [{ kind: 'fries' }] }],
     steps: [
-      { text: 'tut.fries.tap', at: 'fryer', allow: 'fryer', done: (s) => s.fryer.phase !== 'empty' },
-      { text: 'tut.fries.serve', waitText: 'tut.fries.wait', at: 'fries', to: 'customer0', allow: 'fries', ready: (s) => s.fryer.phase === 'ready' },
+      { text: 'tut.fries.drop', at: 'potato', to: 'fryer', allow: 'potato', done: (s) => s.fryers[0].phase !== 'empty' },
+      { text: 'tut.fries.serve', waitText: 'tut.fries.wait', at: 'fries', to: 'customer0', allow: 'fries', ready: (s) => s.fryers[0].phase === 'ready' },
+    ],
+  },
+  chicken: {
+    title: 'intro.chicken.title',
+    customers: [{ items: [{ kind: 'chicken' }] }],
+    steps: [
+      { text: 'tut.chicken.drop', at: 'chickenTray', to: 'fryer', allow: 'chickenTray', done: (s) => s.fryers[0].phase !== 'empty' },
+      { text: 'tut.chicken.serve', waitText: 'tut.chicken.wait', at: 'fries', to: 'customer0', allow: 'fries', ready: (s) => s.fryers[0].phase === 'ready' },
     ],
   },
   soda: {
@@ -123,6 +131,7 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
   soda2: { title: 'tut.soda2.title', customers: [], steps: [ok('tut.soda2.body', 'cup1')] },
   oven2: { title: 'tut.oven2.title', customers: [], steps: [ok('tut.oven2.body', 'oven1')] },
   ice2: { title: 'tut.ice2.title', customers: [], steps: [ok('tut.ice2.body', 'cone1')] },
+  fryer2: { title: 'tut.fryer2.title', customers: [], steps: [ok('tut.fryer2.body', 'fryer1')] },
   counter: { title: 'tut.counter.title', customers: [], steps: [ok('tut.counter.body', 'counter')] },
 };
 
@@ -130,10 +139,10 @@ export const TUTORIALS: Record<TutorialId, Tutorial> = {
 export function pendingTutorials(seen: readonly string[], spec: LevelSpec, stats: KitchenStats): TutorialId[] {
   const has: Record<TutorialId, boolean> = {
     burger: spec.menu.includes('burger'), fries: spec.menu.includes('fries'), soda: spec.menu.includes('soda'),
-    pizza: spec.menu.includes('pizza'), icecream: spec.menu.includes('icecream'),
+    pizza: spec.menu.includes('pizza'), icecream: spec.menu.includes('icecream'), chicken: spec.menu.includes('chicken'),
     special: spec.specialChance > 0,
     grill: stats.grillSlots > GRILL_SLOTS, plate2: stats.plates > 1, soda2: stats.sodaCups > 1,
-    oven2: stats.ovens > 1, ice2: stats.iceMachines > 1, counter: stats.customerSlots > CUSTOMER_SLOTS,
+    oven2: stats.ovens > 1, ice2: stats.iceMachines > 1, fryer2: stats.fryers > 1, counter: stats.customerSlots > CUSTOMER_SLOTS,
   };
   return TUTORIAL_IDS.filter((id) => has[id] && !seen.includes(id));
 }
@@ -183,7 +192,7 @@ export function practiceTick(s: RoundState, dt: number): void {
   const calm: KitchenStats = { ...s.stats, grillBurnSec: Infinity, ovenBurnSec: Infinity };
   const d = Math.max(0, dt);
   grillTick(s.grill, d, calm);
-  fryerTick(s.fryer, d, calm);
+  for (const f of s.fryers) fryerTick(f, d, calm);
   for (const x of s.sodas) sodaTick(x, d, calm);
   for (const o of s.ovens) ovenTick(o, d, calm);
   for (const m of s.ices) iceTick(m, d);

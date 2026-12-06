@@ -54,7 +54,7 @@ function act(s: RoundState): number {
   // 2. serve whatever is ready
   const burger = plateToItem(s.plates[0]);
   if (burger && tryServeAny(s, burger, () => { s.plates[0] = createPlate(); })) return ACTION_SEC;
-  if (s.fryer.phase === 'ready' && tryServeAny(s, { kind: 'fries' }, () => fryerTakePortion(s.fryer))) return ACTION_SEC;
+  for (const f of s.fryers) if (f.phase === 'ready' && tryServeAny(s, { kind: f.food }, () => fryerTakePortion(f))) return ACTION_SEC;
   if (s.sodas[0].phase === 'full' && tryServeAny(s, { kind: 'soda' }, () => sodaTake(s.sodas[0]))) return ACTION_SEC;
   if (s.ices[0].cone > 0) {
     const item = { kind: 'icecream' as const, scoops: s.ices[0].cone as 1 | 2 | 3 };
@@ -76,7 +76,10 @@ function act(s: RoundState): number {
     if (missing) { plateAdd(p, missing); return ACTION_SEC; }
   }
   const wants = (k: OrderItem['kind']) => need.filter((x) => x.item.kind === k);
-  if (wants('fries').length && s.fryer.phase === 'empty' && fryerStart(s.fryer, s.stats)) return ACTION_SEC;
+  for (const food of ['fries', 'chicken'] as const) {
+    const idle = s.fryers.find((f) => f.phase === 'empty');
+    if (wants(food).length && !s.fryers.some((f) => f.phase !== 'empty' && f.food === food) && idle && fryerStart(idle, food)) return ACTION_SEC;
+  }
   if (wants('soda').length && sodaStart(s.sodas[0])) return ACTION_SEC;
   const pz = wants('pizza')[0]?.item;
   if (pz && pz.kind === 'pizza' && s.ovens[0].phase === 'empty') {

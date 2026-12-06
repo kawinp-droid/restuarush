@@ -39,6 +39,7 @@ function avgValue(id: MenuId, maxToppings: number): number {
     case 'soda': return PRICES.soda;
     case 'pizza': return PRICES.pizza + PRICES.pizzaTopping * 0.5;
     case 'icecream': return PRICES.icecreamPerScoop * 2;
+    case 'chicken': return PRICES.chicken;
   }
 }
 

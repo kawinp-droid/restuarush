@@ -43,3 +43,7 @@ test('stars thresholds 1x, 1.5x, 2x target', () => {
   expect(starsFor(45, 30)).toBe(2);
   expect(starsFor(60, 30)).toBe(3);
 });
+
+test('fried chicken sells for 12', () => {
+  expect(itemPrice({ kind: 'chicken' })).toBe(12);
+});

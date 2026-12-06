@@ -78,3 +78,19 @@ test('plates grow to 4 over 3 levels: 250, 400, 640 coins', () => {
   expect(kitchenStats({ plate2: 3 }).plates).toBe(4);
   expect([0, 1, 2, 3].map((l) => upgradeCost(def('plate2'), l))).toEqual([250, 400, 640, null]);
 });
+
+test('a second fryer, and portions grow over 3 levels', () => {
+  expect(kitchenStats({}).fryers).toBe(1);
+  expect(kitchenStats({ fryer2: 1 }).fryers).toBe(2);
+  expect(def('fryerPortions').maxLevel).toBe(3);
+  expect(kitchenStats({ fryerPortions: 3 }).fryerPortions).toBe(5);
+  expect(upgradeCost(def('fryer2'), 0)).toBe(250);
+  expect(isUpgradeVisible(def('fryer2'), 3)).toBe(false);
+  expect(isUpgradeVisible(def('fryer2'), 4)).toBe(true);
+});
+
+test('fryer speed shortens fries and chicken alike', () => {
+  const s = kitchenStats({ fryerSpeed: 1 });
+  expect(s.fryerSec).toBeCloseTo(5 * 0.85);
+  expect(s.chickenSec).toBeCloseTo(8 * 0.85);
+});

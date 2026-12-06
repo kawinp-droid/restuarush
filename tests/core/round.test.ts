@@ -193,3 +193,8 @@ test('a grilled patty goes to the selected plate, else the other free one', () =
   selectPlate(s, 1);
   expect(plateForPatty(s)).toBe(0);
 });
+
+test('a round has one fryer per owned fryer', () => {
+  expect(createRound(21, { ...baseStats, fryers: 2 }, 1).fryers).toHaveLength(2);
+  expect(createRound(1, baseStats, 1).fryers).toHaveLength(1);
+});
