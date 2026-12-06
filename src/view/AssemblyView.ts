@@ -94,7 +94,7 @@ export class AssemblyView {
       this.keys[i] = key;
       this.stacks[i]?.destroy();
       const st = burgerStack(this.scene, this.size.burger, p);
-      st.y = -6;
+      st.y = this.size.burgerY;
       this.foods[i].add(st);
       this.stacks[i] = st;
     });

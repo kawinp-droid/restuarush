@@ -27,16 +27,16 @@ export const coneAt = (n: number): Pt[] => (n > 1 ? [{ x: 48, y: PRODUCT_Y }, { 
 export const cupAt = (n: number): Pt[] => (n > 1 ? [{ x: 322, y: PRODUCT_Y }, { x: 384, y: PRODUCT_Y }] : [{ x: 352, y: PRODUCT_Y }]);
 /** One plate centred, two side by side, three or four in a 2 x 2 grid. */
 export const plateAt = (n: number): Pt[] => {
-  if (n > 2) return [{ x: 494, y: 418 }, { x: 648, y: 418 }, { x: 494, y: 570 }, { x: 648, y: 570 }].slice(0, n);
+  if (n > 2) return [{ x: 502, y: 440 }, { x: 640, y: 440 }, { x: 502, y: 566 }, { x: 640, y: 566 }].slice(0, n);
   return n > 1 ? [{ x: 494, y: 500 }, { x: 648, y: 500 }] : [{ x: 560, y: 500 }];
 };
 /** Two ovens are one two-deck oven picture; each pizza sits on its deck's floor. */
 export const OVEN_DOUBLE = { x: 924, y: 467, w: 140, h: 199 };
 export const ovenAt = (n: number): Pt[] => (n > 1 ? [{ x: 924, y: 459 }, { x: 924, y: 525 }] : [{ x: 924, y: 456 }]);
-/** Plate art box, burger width, and the drop/drag area above and below the plate's centre. */
+/** Plate art box, burger width and where its bottom bun sits, and the drop/drag area above and below the plate's centre. */
 export const plateSize = (n: number) => {
-  if (n > 2) return { w: 140, h: 50, burger: 86, up: 70, down: 50 };
-  return n > 1 ? { w: 150, h: 64, burger: 104, up: 100, down: 50 } : { w: 220, h: 88, burger: 130, up: 100, down: 50 };
+  if (n > 2) return { w: 134, h: 50, burger: 84, up: 66, down: 48, burgerY: 12 };
+  return n > 1 ? { w: 150, h: 64, burger: 104, up: 100, down: 50, burgerY: -6 } : { w: 220, h: 88, burger: 130, up: 100, down: 50, burgerY: -6 };
 };
 export const ovenSize = (n: number) => (n > 1 ? { w: 140, h: 66, pizza: 54 } : { w: 130, h: 126, pizza: 78 });
 
