@@ -2,7 +2,7 @@ import { LEVEL_CAP } from './config';
 import { defaultDecor, parseDecor, type DecorState } from './decor';
 import { parseDaily, type DailyMissions } from './missions';
 import { parseFriends, type Friends } from './regulars';
-import { parseHelpers, type HelperState } from './helpers';
+import { parseHelperLevels, parseHelpers, type HelperLevels, type HelperState } from './helpers';
 import type { Stars } from './types';
 import { isTutorialId, seenFromProgress, type TutorialId } from './tutorial';
 import { refundAboveMax, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
@@ -32,6 +32,8 @@ export interface SaveData {
   friends: Friends;
   /** Helpers hired today (core/helpers); null until the first hire. */
   helpers: HelperState | null;
+  /** Each helper's level, bought for good. */
+  helperLevels: HelperLevels;
 }
 
 export const SAVE_KEY = 'restuarush.save';
@@ -39,7 +41,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], daily: null, decor: defaultDecor(), friends: {}, helpers: null,
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], daily: null, decor: defaultDecor(), friends: {}, helpers: null, helperLevels: {},
   };
 }
 
@@ -86,6 +88,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.decor = parseDecor(raw.decor);
   out.friends = parseFriends(raw.friends);
   out.helpers = parseHelpers(raw.helpers);
+  out.helperLevels = parseHelperLevels(raw.helperLevels);
   // saves from before tutorials: skip what the player has already got past
   out.tutorials = Array.isArray(raw.tutorials) ? [...new Set(raw.tutorials.filter(isTutorialId))] : seenFromProgress(out);
   return out;

@@ -19,7 +19,7 @@ import { addProgress, dayKey, refreshDaily } from '../core/missions';
 import { endlessSpec } from '../core/endless';
 import { addFriendship, friendLevel, type FriendReward } from '../core/regulars';
 import type { Customer } from '../core/customers';
-import { hiredToday, type HelperSpot } from '../core/helpers';
+import { workingToday, type HelperSpot } from '../core/helpers';
 import { RASTER } from '../view/art';
 import { ServerView } from '../view/ServerView';
 import { sfx, unlockAudio } from '../audio';
@@ -114,7 +114,8 @@ export class GameScene extends Phaser.Scene {
     const stats = this.stats();
     const seed = (Date.now() ^ (this.level * 7919)) >>> 0;
     const save = getSave();
-    const helpers = hiredToday(save.helpers, dayKey(new Date()));
+    // helpers hired today and not resting, each at the level bought for them
+    const helpers = workingToday(save.helpers, dayKey(new Date())).map((spot) => ({ spot, level: save.helperLevels[spot] ?? 0 }));
     if (this.mode === 'endless') {
       const spec = endlessSpec(save.endless.rounds, highestUnlockedLevel(save));
       this.level = spec.level;

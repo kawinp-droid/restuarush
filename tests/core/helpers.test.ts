@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { HELPER_DELAY, HELPER_SPOTS, HELPER_WAGE, hireHelper, hiredToday, parseHelpers, SERVER_WALK_SEC } from '../../src/core/helpers';
+import {
+  HELPER_DELAY, HELPER_SPOTS, HELPER_WAGE, helperDelay, helperUpgradeCost, hireHelper, hiredToday, parseHelperLevels, parseHelpers,
+  SERVER_WALK_SEC, serverWalkSec, togglePause, upgradeHelper, workingToday,
+} from '../../src/core/helpers';
 import { createOrder } from '../../src/core/order';
 import { createRound, tick, type RoundEvent } from '../../src/core/round';
 import { defaultSave } from '../../src/core/save';
@@ -31,13 +34,13 @@ test('no helper before its station opens, or without the coins', () => {
   expect(hireHelper({ ...defaultSave(), coins: 1000 }, 'drinks', DAY, 6)).toBeNull(); // drinks come at level 7
   expect(hireHelper({ ...defaultSave(), coins: 10 }, 'fries', DAY, 20)).toBeNull();
   expect(defaultSave().helpers).toBeNull();
-  expect(parseHelpers({ day: DAY, spots: ['drinks', 'soda', 'drinks'] })).toEqual({ day: DAY, spots: ['drinks'] });
+  expect(parseHelpers({ day: DAY, spots: ['drinks', 'soda', 'drinks'] })).toEqual({ day: DAY, spots: ['drinks'], paused: [] });
   expect(parseHelpers('x')).toBeNull();
 });
 
 /** A round at `level` with no new arrivals and the given waiting orders. */
 function round(level: number, helpers: Spot[], orders: OrderItem[][] = []) {
-  const s = createRound(level, { ...baseStats, iceMachines: 2, fryers: 2 }, 1, { helpers });
+  const s = createRound(level, { ...baseStats, iceMachines: 2, fryers: 2 }, 1, { helpers: helpers.map((spot) => ({ spot, level: 0 })) });
   s.nextSpawnIn = 999;
   orders.forEach((items, i) => {
     const c: Customer = { id: 100 + i, type: 'normal', order: createOrder(items), patienceMax: 999, patienceLeft: 999, tipMult: 1 };
@@ -149,4 +152,51 @@ test('each helper counts the work it did this round, for the result screen', () 
   expect(done.drinks).toBeGreaterThanOrEqual(1); // cups filled
   expect(done.fries).toBe(1); // the one chicken asked for
   expect(done.server).toBe(2); // the drink and the chicken, carried out
+});
+
+test('paused helpers stay hired but do not work today', () => {
+  const hired = hireHelper({ ...defaultSave(), coins: 1000 }, 'drinks', DAY, 20)!;
+  const paused = togglePause(hired, 'drinks', DAY);
+  expect(workingToday(paused.helpers, DAY)).toEqual([]);
+  expect(hiredToday(paused.helpers, DAY)).toEqual(['drinks']);
+  expect(workingToday(togglePause(paused, 'drinks', DAY).helpers, DAY)).toEqual(['drinks']);
+  expect(togglePause(hired, 'server', DAY)).toBe(hired); // not hired: nothing to pause
+  expect(workingToday(paused.helpers, '2026-12-07')).toEqual([]);
+  // hiring someone else keeps the pause; a new day starts with nobody paused
+  const more = hireHelper(paused, 'fries', DAY, 20)!;
+  expect(workingToday(more.helpers, DAY)).toEqual(['fries']);
+  const tomorrow = hireHelper(more, 'drinks', '2026-12-07', 20)!;
+  expect(tomorrow.helpers).toEqual({ day: '2026-12-07', spots: ['drinks'], paused: [] });
+});
+
+test('helper levels speed the work up and cost more each level', () => {
+  expect(helperDelay(0)).toBe(1.5);
+  expect(helperDelay(10)).toBeCloseTo(0.3);
+  expect(serverWalkSec(0)).toBe(SERVER_WALK_SEC);
+  expect(serverWalkSec(10)).toBeCloseTo(0.6);
+  expect(helperUpgradeCost(0)).toBe(150);
+  expect(helperUpgradeCost(9)).toBe(1590);
+  expect(helperUpgradeCost(10)).toBeNull();
+  const save = { ...defaultSave(), coins: 1000 };
+  const up = upgradeHelper(save, 'server', 20)!;
+  expect(up.coins).toBe(850);
+  expect(up.helperLevels.server).toBe(1);
+  expect(upgradeHelper({ ...save, coins: 100 }, 'server', 20)).toBeNull();
+  expect(upgradeHelper({ ...save, helperLevels: { server: 10 } }, 'server', 20)).toBeNull();
+  expect(upgradeHelper(save, 'server', 9)).toBeNull(); // the server comes at level 10
+});
+
+test('a levelled helper starts sooner', () => {
+  const s = createRound(10, baseStats, 1, { helpers: [{ spot: 'drinks', level: 10 }] });
+  s.nextSpawnIn = 999;
+  run(s, 0.4);
+  expect(s.sodas[0].phase).toBe('filling');
+});
+
+test('parseHelpers keeps paused spots only among the hired ones, and old saves load with none paused', () => {
+  expect(parseHelpers({ day: DAY, spots: ['drinks'], paused: ['drinks', 'server', 'x'] })).toEqual({ day: DAY, spots: ['drinks'], paused: ['drinks'] });
+  expect(parseHelpers({ day: DAY, spots: ['fries'] })).toEqual({ day: DAY, spots: ['fries'], paused: [] });
+  expect(parseHelperLevels({ drinks: 3, server: 99, fries: -2, x: 4 })).toEqual({ drinks: 3, server: 10, fries: 0 });
+  expect(parseHelperLevels(null)).toEqual({});
+  expect(defaultSave().helperLevels).toEqual({});
 });

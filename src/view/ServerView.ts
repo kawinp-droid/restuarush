@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { SERVER_WALK_SEC, type Carry, type HelperWork, type PickupFrom } from '../core/helpers';
+import { type Carry, type HelperWork, type PickupFrom } from '../core/helpers';
 import { fit } from './art';
 import { itemIcon } from './items';
 import { COUNTER_Y } from './layout';
@@ -73,7 +73,7 @@ export class ServerView {
     }
     const before = this.x;
     if (c) {
-      const f = Math.min(1, c.t / SERVER_WALK_SEC);
+      const f = Math.min(1, c.t / this.work.walkSec);
       const station = this.stationX[c.from];
       const target = this.slotX[c.slot] ?? station;
       this.x = f < 0.5 ? Phaser.Math.Linear(this.startX, station, f * 2) : Phaser.Math.Linear(station, target, (f - 0.5) * 2);

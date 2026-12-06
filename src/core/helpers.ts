@@ -16,22 +16,75 @@ export type HelperSpot = (typeof HELPER_SPOTS)[number];
 
 /** Coins for one day's work. */
 export const HELPER_WAGE: Record<HelperSpot, number> = { drinks: 120, fries: 150, server: 180 };
-/** A helper is a little slower than the player: it waits this long before starting a job. */
+/** A helper is a little slower than the player: it waits this long before starting a job (level 0). */
 export const HELPER_DELAY = 1.5;
-/** The server's walk to the station and on to the customer. */
+/** The server's walk to the station and on to the customer (level 0). */
 export const SERVER_WALK_SEC = 1.6;
 const SERVER_FROM_LEVEL = 10;
+/** Helpers level up for good, each level a little quicker. */
+export const HELPER_MAX_LEVEL = 10;
+
+/** Seconds a helper at `level` waits before starting a job: 1.5 down to 0.3. */
+export function helperDelay(level: number): number {
+  return HELPER_DELAY - 0.12 * level;
+}
+
+/** The server's walk at `level`: 1.6 down to 0.6 seconds. */
+export function serverWalkSec(level: number): number {
+  return SERVER_WALK_SEC - 0.1 * level;
+}
+
+const round5 = (n: number) => Math.round(n / 5) * 5;
+
+/** Coins for the next level from `level`; null at the top. */
+export function helperUpgradeCost(level: number): number | null {
+  return level >= HELPER_MAX_LEVEL ? null : round5(150 * 1.3 ** level);
+}
+
+/** Each helper's level, 0 when never upgraded. */
+export type HelperLevels = Partial<Record<HelperSpot, number>>;
+
+export function parseHelperLevels(raw: unknown): HelperLevels {
+  const out: HelperLevels = {};
+  if (typeof raw !== 'object' || raw === null) return out;
+  for (const spot of HELPER_SPOTS) {
+    const v = (raw as Record<string, unknown>)[spot];
+    if (typeof v === 'number' && Number.isFinite(v)) out[spot] = Math.max(0, Math.min(HELPER_MAX_LEVEL, Math.floor(v)));
+  }
+  return out;
+}
+
+/** Pay for one more level. Null when the helper is locked, already at the top or too dear. */
+export function upgradeHelper<T extends { coins: number; helperLevels: HelperLevels }>(save: T, spot: HelperSpot, unlockedLevel: number): T | null {
+  const level = save.helperLevels[spot] ?? 0;
+  const cost = helperUpgradeCost(level);
+  if (cost === null || unlockedLevel < helperUnlock(spot) || save.coins < cost) return null;
+  return { ...save, coins: save.coins - cost, helperLevels: { ...save.helperLevels, [spot]: level + 1 } };
+}
 
 /** Level a helper can first be hired at. */
 export function helperUnlock(spot: HelperSpot): number {
   return spot === 'drinks' ? MENU_UNLOCK.soda : spot === 'fries' ? MENU_UNLOCK.fries : SERVER_FROM_LEVEL;
 }
 
-/** Helpers hired on `day` (YYYY-MM-DD); a new day needs hiring again. */
-export interface HelperState { day: string; spots: HelperSpot[] }
+/** Helpers hired on `day` (YYYY-MM-DD), and those of them told to rest; a new day needs hiring again. */
+export interface HelperState { day: string; spots: HelperSpot[]; paused: HelperSpot[] }
 
 export function hiredToday(h: HelperState | null, day: string): HelperSpot[] {
   return h && h.day === day ? h.spots : [];
+}
+
+/** Helpers hired today and not resting: the ones who come to work. */
+export function workingToday(h: HelperState | null, day: string): HelperSpot[] {
+  return h && h.day === day ? h.spots.filter((x) => !h.paused.includes(x)) : [];
+}
+
+/** Rest a helper hired today, or put them back to work. Anyone not hired today: no change. */
+export function togglePause<T extends { helpers: HelperState | null }>(save: T, spot: HelperSpot, day: string): T {
+  const h = save.helpers;
+  if (!h || !hiredToday(h, day).includes(spot)) return save;
+  const paused = h.paused.includes(spot) ? h.paused.filter((x) => x !== spot) : [...h.paused, spot];
+  return { ...save, helpers: { ...h, paused } };
 }
 
 interface WithHelpers { coins: number; helpers: HelperState | null }
@@ -40,25 +93,32 @@ interface WithHelpers { coins: number; helpers: HelperState | null }
 export function hireHelper<T extends WithHelpers>(save: T, spot: HelperSpot, day: string, level: number): T | null {
   const today = hiredToday(save.helpers, day);
   if (today.includes(spot) || level < helperUnlock(spot) || save.coins < HELPER_WAGE[spot]) return null;
-  return { ...save, coins: save.coins - HELPER_WAGE[spot], helpers: { day, spots: [...today, spot] } };
+  const paused = save.helpers && save.helpers.day === day ? save.helpers.paused : [];
+  return { ...save, coins: save.coins - HELPER_WAGE[spot], helpers: { day, spots: [...today, spot], paused } };
 }
 
 export function parseHelpers(raw: unknown): HelperState | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const r = raw as { day?: unknown; spots?: unknown };
+  const r = raw as { day?: unknown; spots?: unknown; paused?: unknown };
   if (typeof r.day !== 'string' || !Array.isArray(r.spots)) return null;
   const spots = [...new Set(r.spots.filter((x): x is HelperSpot => (HELPER_SPOTS as readonly unknown[]).includes(x)))];
-  return { day: r.day, spots };
+  const paused = Array.isArray(r.paused) ? spots.filter((x) => (r.paused as unknown[]).includes(x)) : [];
+  return { day: r.day, spots, paused };
 }
 
 /** Where the server picked a dish up. */
 export type PickupFrom = 'soda' | 'fries' | 'icecream' | 'pizza';
-/** A dish on its way: `t` counts up to SERVER_WALK_SEC. */
+/** A dish on its way: `t` counts up to the server's walkSec. */
 export interface Carry { item: OrderItem; from: PickupFrom; slot: number; t: number }
 
 /** A helper at work in a round: time spent waiting toward its next job, the server's dish, and how
  * much it did (cups filled, cones, portions put in the fryer, dishes carried out). */
-export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null; done: number }
+export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null; done: number; delay: number; walkSec: number }
+
+/** A helper at `level` arriving for a round. */
+export function helperWork(spot: HelperSpot, level: number): HelperWork {
+  return { spot, wait: 0, carry: null, done: 0, delay: helperDelay(level), walkSec: serverWalkSec(level) };
+}
 
 /** Items of `kind` customers still wait for. */
 function wanted(s: RoundState, kind: MenuId): number {
@@ -88,11 +148,11 @@ function conesNeeded(s: RoundState): number[] {
 }
 
 /** `run` does the job and says how many things it made. */
-interface Job { sec: number; run: () => number }
+interface Job { /** Seconds beyond the helper's own delay. */ sec: number; run: () => number }
 
 function sodaJob(s: RoundState): Job | null {
   if (!s.spec.menu.includes('soda') || !s.sodas.some((x) => x.phase === 'empty')) return null;
-  return { sec: HELPER_DELAY, run: () => s.sodas.reduce((n, x) => (x.phase === 'empty' ? (sodaStart(x), n + 1) : n), 0) };
+  return { sec: 0, run: () => s.sodas.reduce((n, x) => (x.phase === 'empty' ? (sodaStart(x), n + 1) : n), 0) };
 }
 
 function iceJob(s: RoundState): Job | null {
@@ -100,7 +160,7 @@ function iceJob(s: RoundState): Job | null {
   const free = s.ices.find((m) => m.cone === 0);
   const scoops = conesNeeded(s)[0];
   if (!free || !scoops) return null;
-  return { sec: HELPER_DELAY + ICE_SCOOP_SEC * (scoops - 1), run: () => { free.cone = scoops as 1 | 2 | 3; return 1; } };
+  return { sec: ICE_SCOOP_SEC * (scoops - 1), run: () => { free.cone = scoops as 1 | 2 | 3; return 1; } };
 }
 
 function fryJob(s: RoundState): Job | null {
@@ -110,7 +170,7 @@ function fryJob(s: RoundState): Job | null {
     wanted(s, 'chicken') > inFryers(s, 'chicken') ? 'chicken' : wanted(s, 'fries') > inFryers(s, 'fries') ? 'fries' : null;
   if (!s.fryers.some((f) => f.phase === 'empty') || !next()) return null;
   return {
-    sec: HELPER_DELAY,
+    sec: 0,
     run: () => {
       let n = 0;
       for (const f of s.fryers) {
@@ -157,7 +217,7 @@ function serverJob(s: RoundState): (Job & { pick: Carry }) | null {
   }
   if (!pick) return null;
   const { dish, slot } = pick;
-  return { sec: HELPER_DELAY, pick: { item: dish.item, from: dish.from, slot, t: 0 }, run: () => { dish.take(); return 0; } };
+  return { sec: 0, pick: { item: dish.item, from: dish.from, slot, t: 0 }, run: () => { dish.take(); return 0; } };
 }
 
 /** Hand `item` over at `slot`; true when it was taken. */
@@ -166,7 +226,7 @@ export type ServeFn = (slot: number, item: OrderItem) => boolean;
 function walk(s: RoundState, h: HelperWork, dt: number, serve: ServeFn): void {
   const c = h.carry!;
   c.t += dt;
-  if (c.t < SERVER_WALK_SEC - EPS) return;
+  if (c.t < h.walkSec - EPS) return;
   h.carry = null;
   // the customer may have left (or been served) on the way: then someone else who wants it
   if (serve(c.slot, c.item)) { h.done++; return; }
@@ -181,7 +241,7 @@ export function helpersTick(s: RoundState, dt: number, serve: ServeFn): void {
     const j = h.spot === 'drinks' ? (sodaJob(s) ?? iceJob(s)) : h.spot === 'fries' ? fryJob(s) : serverJob(s);
     if (!j) { h.wait = 0; continue; }
     h.wait += dt;
-    if (h.wait < j.sec - EPS) continue;
+    if (h.wait < h.delay + j.sec - EPS) continue;
     h.wait = 0;
     h.done += j.run();
     if ('pick' in j) h.carry = j.pick as Carry;

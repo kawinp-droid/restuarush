@@ -2,7 +2,7 @@ import { createPizzaPrep, createPlate, type PizzaPrep, type Plate } from './asse
 import { EPS, MAX_DT, ROUND_SECONDS } from './config';
 import { createCustomer, createDelivery, createRegular, type Customer } from './customers';
 import { customerPayout, itemPrice, starsFor } from './economy';
-import { helpersTick, type HelperSpot, type HelperWork } from './helpers';
+import { helperWork, helpersTick, type HelperSpot, type HelperWork } from './helpers';
 import { getLevelSpec, type LevelSpec } from './levels';
 import type { RoundTally } from './missions';
 import { isComplete, tryServe } from './order';
@@ -58,7 +58,7 @@ export interface RoundState {
   helpers: HelperWork[];
 }
 
-export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: HelperSpot[] }
+export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: { spot: HelperSpot; level: number }[] }
 
 const many = <T>(n: number, make: () => T): T[] => Array.from({ length: Math.max(1, n) }, make);
 
@@ -89,7 +89,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     scored: opts.scored ?? true,
     tally: { customers: 0, coins: 0, items: {}, regulars: {} },
     friends: opts.friends ?? {},
-    helpers: (opts.helpers ?? []).map((spot) => ({ spot, wait: 0, carry: null, done: 0 })),
+    helpers: (opts.helpers ?? []).map((h) => helperWork(h.spot, h.level)),
   };
 }
 
