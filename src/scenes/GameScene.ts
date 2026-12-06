@@ -21,6 +21,7 @@ import { addFriendship, friendLevel, type FriendReward } from '../core/regulars'
 import type { Customer } from '../core/customers';
 import { hiredToday, type HelperSpot } from '../core/helpers';
 import { RASTER } from '../view/art';
+import { ServerView } from '../view/ServerView';
 import { sfx, unlockAudio } from '../audio';
 import { AssemblyView } from '../view/AssemblyView';
 import { CustomerView } from '../view/CustomerView';
@@ -58,6 +59,8 @@ export class GameScene extends Phaser.Scene {
   private sodaV!: SodaView;
   private iceV!: IceCreamView;
   private ovenV!: OvenView;
+  /** The server helper, when one is hired today. */
+  private serverV: ServerView | null = null;
   private trash!: Phaser.GameObjects.Container;
   private timeText!: Phaser.GameObjects.Text;
   private coinText!: Phaser.GameObjects.Text;
@@ -496,31 +499,44 @@ export class GameScene extends Phaser.Scene {
 
   /** A tag on each station a hired helper is keeping stocked this round. */
   private drawHelpers(): void {
-    const where: Record<HelperSpot, { x: number; y: number }> = {
-      soda: (() => { const r = trayRect(0, 0); return { x: r.x + r.w / 2 - 34, y: r.y - r.h / 2 + 22 }; })(),
-      icecream: (() => { const r = trayRect(0, 1); return { x: r.x + r.w / 2 - 34, y: r.y - r.h / 2 + 22 }; })(),
-      fries: (() => { const r = trayRect(1, 0); return { x: r.x + r.w / 2 - 34, y: r.y - r.h / 2 + 22 }; })(),
+    const corner = (z: number, i: number) => { const r = trayRect(z, i); return { x: r.x + r.w / 2 - 34, y: r.y - r.h / 2 + 22 }; };
+    const menu = this.s.spec.menu;
+    // the drinks helper looks after both the drinks and the ice cream trays
+    const where: Record<Exclude<HelperSpot, 'server'>, { x: number; y: number }[]> = {
+      drinks: [corner(0, 0), ...(menu.includes('icecream') ? [corner(0, 1)] : [])],
+      fries: [corner(1, 0)],
     };
-    for (const { spot } of this.s.helpers) {
-      const { x, y } = where[spot];
-      const parts: Phaser.GameObjects.GameObject[] = [];
-      const key = `helper_${spot}`;
-      if (RASTER[key]) {
-        // the helper's head in a round frame, sitting on the tag
-        const R = 26, cy = -R - 4;
-        parts.push(this.add.graphics().fillStyle(COLORS.ink, 1).fillCircle(0, cy, R + 3).fillStyle(0xfff4fa, 1).fillCircle(0, cy, R));
-        const face = this.add.image(0, 0, key).setOrigin(0.5, 0);
-        // the circle shows the face: about 0.38 of the picture's height, centred a third of the way down
-        const sc = (R * 2) / (face.height * 0.38);
-        face.setScale(sc).setY(cy - face.height * 0.33 * sc);
-        const mask = this.make.graphics({}, false).fillStyle(0xffffff).fillCircle(x, y + cy, R);
-        face.setMask(mask.createGeometryMask());
-        parts.push(face);
+    this.serverV = null;
+    for (const work of this.s.helpers) {
+      const { spot } = work;
+      if (spot === 'server') {
+        const tray = (z: number, i: number) => trayRect(z, i).x;
+        this.serverV = new ServerView(this, work, { soda: tray(0, 0), icecream: tray(0, 1), fries: tray(1, 0), pizza: kx(644) }, this.xs, W / 2);
+        continue;
       }
-      const g = this.add.graphics().fillStyle(COLORS.ink, 1).fillRoundedRect(-36, -13, 72, 26, 11).fillStyle(0xff5fa2, 1).fillRoundedRect(-34, -11, 68, 22, 9);
-      parts.push(g, text(this, 0, 0, t('helper.badge'), 16, '#ffffff', true).setOrigin(0.5));
-      this.add.container(x, y, parts).setDepth(58);
+      for (const at of where[spot]) this.helperBadge(spot, at.x, at.y);
     }
+  }
+
+  /** The helper's face in a round frame over a "helper" tag. */
+  private helperBadge(spot: HelperSpot, x: number, y: number): void {
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    const key = `helper_${spot}`;
+    if (RASTER[key]) {
+      // the helper's head in a round frame, sitting on the tag
+      const R = 26, cy = -R - 4;
+      parts.push(this.add.graphics().fillStyle(COLORS.ink, 1).fillCircle(0, cy, R + 3).fillStyle(0xfff4fa, 1).fillCircle(0, cy, R));
+      const face = this.add.image(0, 0, key).setOrigin(0.5, 0);
+      // the circle shows the face: about 0.38 of the picture's height, centred a third of the way down
+      const sc = (R * 2) / (face.height * 0.38);
+      face.setScale(sc).setY(cy - face.height * 0.33 * sc);
+      const mask = this.make.graphics({}, false).fillStyle(0xffffff).fillCircle(x, y + cy, R);
+      face.setMask(mask.createGeometryMask());
+      parts.push(face);
+    }
+    const g = this.add.graphics().fillStyle(COLORS.ink, 1).fillRoundedRect(-36, -13, 72, 26, 11).fillStyle(0xff5fa2, 1).fillRoundedRect(-34, -11, 68, 22, 9);
+    parts.push(g, text(this, 0, 0, t('helper.badge'), 16, '#ffffff', true).setOrigin(0.5));
+    this.add.container(x, y, parts).setDepth(58);
   }
 
   /** The pizza prep of board drop target `t` (`prep<i>`), if it is one. */
@@ -644,6 +660,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_t: number, deltaMs: number): void {
+    if (!this.frozen && !this.tut) this.serverV?.sync(deltaMs / 1000);
     if (this.tut && !this.pauseLayer) {
       practiceTick(this.s, deltaMs / 1000);
       // the practice order is 2 scoops: a long hold stops there
@@ -664,6 +681,10 @@ export class GameScene extends Phaser.Scene {
         case 'arrive':
           this.customers[e.slot]?.destroy();
           this.customers[e.slot] = this.customerView(e.slot, e.customer);
+          break;
+        case 'served':
+          sfx('serve');
+          burst(this, this.xs[e.slot], 200, 8);
           break;
         case 'rider':
           this.customers[e.slot]?.riderArrive();

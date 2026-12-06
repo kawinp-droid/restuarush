@@ -1,21 +1,31 @@
 import { EPS, ICE_SCOOP_SEC, MENU_UNLOCK } from './config';
+import { itemsMatch } from './order';
 import type { RoundState } from './round';
-import { fryerStart, sodaStart } from './stations';
-import type { FryFood, MenuId } from './types';
+import { fryerStart, fryerTakePortion, iceTake, ovenTake, sodaStart, sodaTake } from './stations';
+import type { FryFood, MenuId, OrderItem } from './types';
 
 /**
- * Kitchen helpers: hired for the day at one of the small stations, they keep it stocked
- * (cups filled, and the fried food and cones customers wait for). The player still serves.
+ * Kitchen helpers, hired for the day:
+ * - drinks: keeps the cups filled and makes the cones customers wait for,
+ * - fries: fries the chicken and fries customers wait for,
+ * - server: carries ready drinks, fried food, cones and pizzas to the customers (never burgers,
+ *   which the player may still be building).
  */
-export const HELPER_SPOTS = ['soda', 'fries', 'icecream'] as const;
+export const HELPER_SPOTS = ['drinks', 'fries', 'server'] as const;
 export type HelperSpot = (typeof HELPER_SPOTS)[number];
 
 /** Coins for one day's work. */
-export const HELPER_WAGE: Record<HelperSpot, number> = { soda: 60, fries: 80, icecream: 100 };
+export const HELPER_WAGE: Record<HelperSpot, number> = { drinks: 120, fries: 150, server: 250 };
 /** A helper is a little slower than the player: it waits this long before starting a job. */
 export const HELPER_DELAY = 1.5;
-/** Level a station opens at (fries: the fryer, which later fries chicken too). */
-export const helperUnlock = (spot: HelperSpot): number => MENU_UNLOCK[spot];
+/** The server's walk to the station and on to the customer. */
+export const SERVER_WALK_SEC = 1.6;
+const SERVER_FROM_LEVEL = 10;
+
+/** Level a helper can first be hired at. */
+export function helperUnlock(spot: HelperSpot): number {
+  return spot === 'drinks' ? MENU_UNLOCK.soda : spot === 'fries' ? MENU_UNLOCK.fries : SERVER_FROM_LEVEL;
+}
 
 /** Helpers hired on `day` (YYYY-MM-DD); a new day needs hiring again. */
 export interface HelperState { day: string; spots: HelperSpot[] }
@@ -26,7 +36,7 @@ export function hiredToday(h: HelperState | null, day: string): HelperSpot[] {
 
 interface WithHelpers { coins: number; helpers: HelperState | null }
 
-/** Pay today's wage and put a helper on `spot`. Null when locked, already hired today or too dear. */
+/** Pay today's wage and put a helper to work. Null when locked, already hired today or too dear. */
 export function hireHelper<T extends WithHelpers>(save: T, spot: HelperSpot, day: string, level: number): T | null {
   const today = hiredToday(save.helpers, day);
   if (today.includes(spot) || level < helperUnlock(spot) || save.coins < HELPER_WAGE[spot]) return null;
@@ -41,8 +51,13 @@ export function parseHelpers(raw: unknown): HelperState | null {
   return { day: r.day, spots };
 }
 
-/** A helper at work in a round: time spent waiting toward its next job. */
-export interface HelperWork { spot: HelperSpot; wait: number }
+/** Where the server picked a dish up. */
+export type PickupFrom = 'soda' | 'fries' | 'icecream' | 'pizza';
+/** A dish on its way: `t` counts up to SERVER_WALK_SEC. */
+export interface Carry { item: OrderItem; from: PickupFrom; slot: number; t: number }
+
+/** A helper at work in a round: time spent waiting toward its next job, and the server's dish. */
+export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null }
 
 /** Items of `kind` customers still wait for. */
 function wanted(s: RoundState, kind: MenuId): number {
@@ -71,46 +86,100 @@ function conesNeeded(s: RoundState): number[] {
   return need;
 }
 
-/** The job waiting at a station, as the time it takes and what doing it means; null when there is none. */
-function job(s: RoundState, spot: HelperSpot): { sec: number; run: () => void } | null {
-  const menu = s.spec.menu;
-  if (spot === 'soda') {
-    if (!menu.includes('soda') || !s.sodas.some((x) => x.phase === 'empty')) return null;
-    return { sec: HELPER_DELAY, run: () => s.sodas.forEach((x) => sodaStart(x)) };
-  }
-  if (spot === 'fries') {
-    // only what customers wait for beyond what is already frying or ready: idle fries would
-    // block a fryer a chicken order needs later
-    const next = (): FryFood | null =>
-      wanted(s, 'chicken') > inFryers(s, 'chicken') ? 'chicken' : wanted(s, 'fries') > inFryers(s, 'fries') ? 'fries' : null;
-    if (!s.fryers.some((f) => f.phase === 'empty') || !next()) return null;
-    return {
-      sec: HELPER_DELAY,
-      run: () => {
-        for (const f of s.fryers) {
-          const food = next();
-          if (!food) break;
-          if (f.phase === 'empty') fryerStart(f, food);
-        }
-      },
-    };
-  }
-  if (!menu.includes('icecream') || s.ices.some((m) => m.holding)) return null;
+interface Job { sec: number; run: () => void }
+
+function sodaJob(s: RoundState): Job | null {
+  if (!s.spec.menu.includes('soda') || !s.sodas.some((x) => x.phase === 'empty')) return null;
+  return { sec: HELPER_DELAY, run: () => s.sodas.forEach((x) => sodaStart(x)) };
+}
+
+function iceJob(s: RoundState): Job | null {
+  if (!s.spec.menu.includes('icecream') || s.ices.some((m) => m.holding)) return null;
   const free = s.ices.find((m) => m.cone === 0);
   const scoops = conesNeeded(s)[0];
   if (!free || !scoops) return null;
   return { sec: HELPER_DELAY + ICE_SCOOP_SEC * (scoops - 1), run: () => { free.cone = scoops as 1 | 2 | 3; } };
 }
 
-/** Helpers wait while there is work at their station, then do it. */
-export function helpersTick(s: RoundState, dt: number): void {
+function fryJob(s: RoundState): Job | null {
+  // only what customers wait for beyond what is already frying or ready: idle fries would
+  // block a fryer a chicken order needs later
+  const next = (): FryFood | null =>
+    wanted(s, 'chicken') > inFryers(s, 'chicken') ? 'chicken' : wanted(s, 'fries') > inFryers(s, 'fries') ? 'fries' : null;
+  if (!s.fryers.some((f) => f.phase === 'empty') || !next()) return null;
+  return {
+    sec: HELPER_DELAY,
+    run: () => {
+      for (const f of s.fryers) {
+        const food = next();
+        if (!food) break;
+        if (f.phase === 'empty') fryerStart(f, food);
+      }
+    },
+  };
+}
+
+/** Slot of the customer who wants `item` and is closest to walking out; -1 when nobody does. */
+function customerFor(s: RoundState, item: OrderItem): number {
+  let best = -1;
+  let bestFrac = Infinity;
+  s.slots.forEach((c, slot) => {
+    if (!c || !c.order.items.some((it, i) => !c.order.served[i] && itemsMatch(it, item))) return;
+    const frac = c.patienceLeft / c.patienceMax;
+    if (frac < bestFrac) { best = slot; bestFrac = frac; }
+  });
+  return best;
+}
+
+/** Ready dishes the server could pick up, each with how to take it. */
+function readyDishes(s: RoundState): { item: OrderItem; from: PickupFrom; take: () => void }[] {
+  const out: { item: OrderItem; from: PickupFrom; take: () => void }[] = [];
+  for (const x of s.sodas) if (x.phase === 'full') out.push({ item: { kind: 'soda' }, from: 'soda', take: () => sodaTake(x) });
+  for (const f of s.fryers) if (f.phase === 'ready') out.push({ item: { kind: f.food }, from: 'fries', take: () => fryerTakePortion(f) });
+  for (const m of s.ices) if (m.cone > 0) out.push({ item: { kind: 'icecream', scoops: m.cone as 1 | 2 | 3 }, from: 'icecream', take: () => iceTake(m) });
+  for (const o of s.ovens) if (o.phase === 'done') out.push({ item: { kind: 'pizza', topping: o.topping }, from: 'pizza', take: () => ovenTake(o) });
+  return out;
+}
+
+/** The server's next pick-up: the ready dish for the most hurried customer who wants one. */
+function serverJob(s: RoundState): (Job & { pick: Carry }) | null {
+  let pick: { dish: ReturnType<typeof readyDishes>[number]; slot: number; frac: number } | null = null;
+  for (const dish of readyDishes(s)) {
+    const slot = customerFor(s, dish.item);
+    if (slot < 0) continue;
+    const c = s.slots[slot]!;
+    const frac = c.patienceLeft / c.patienceMax;
+    if (!pick || frac < pick.frac) pick = { dish, slot, frac };
+  }
+  if (!pick) return null;
+  const { dish, slot } = pick;
+  return { sec: HELPER_DELAY, pick: { item: dish.item, from: dish.from, slot, t: 0 }, run: () => dish.take() };
+}
+
+/** Hand `item` over at `slot`; true when it was taken. */
+export type ServeFn = (slot: number, item: OrderItem) => boolean;
+
+function walk(s: RoundState, h: HelperWork, dt: number, serve: ServeFn): void {
+  const c = h.carry!;
+  c.t += dt;
+  if (c.t < SERVER_WALK_SEC - EPS) return;
+  h.carry = null;
+  // the customer may have left (or been served) on the way: then someone else who wants it
+  if (serve(c.slot, c.item)) return;
+  const other = customerFor(s, c.item);
+  if (other >= 0) serve(other, c.item);
+}
+
+/** Helpers wait while there is work at their station, then do it; the server walks dishes out. */
+export function helpersTick(s: RoundState, dt: number, serve: ServeFn): void {
   for (const h of s.helpers) {
-    const j = job(s, h.spot);
+    if (h.carry) { walk(s, h, dt, serve); continue; }
+    const j = h.spot === 'drinks' ? (sodaJob(s) ?? iceJob(s)) : h.spot === 'fries' ? fryJob(s) : serverJob(s);
     if (!j) { h.wait = 0; continue; }
     h.wait += dt;
-    if (h.wait >= j.sec - EPS) {
-      j.run();
-      h.wait = 0;
-    }
+    if (h.wait < j.sec - EPS) continue;
+    h.wait = 0;
+    j.run();
+    if ('pick' in j) h.carry = j.pick as Carry;
   }
 }

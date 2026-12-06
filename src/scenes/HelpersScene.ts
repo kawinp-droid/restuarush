@@ -18,7 +18,7 @@ const CARD_W = 360;
 const CARD_H = 470;
 const CARD_Y = 430;
 
-const ICON: Record<HelperSpot, OrderItem> = { soda: { kind: 'soda' }, fries: { kind: 'fries' }, icecream: { kind: 'icecream', scoops: 2 } };
+const ICON: Record<HelperSpot, OrderItem> = { drinks: { kind: 'soda' }, fries: { kind: 'fries' }, server: { kind: 'burger', toppings: [] } };
 
 /** Hire a helper for today at one of the small stations. */
 export class HelpersScene extends Phaser.Scene {

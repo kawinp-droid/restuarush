@@ -1,42 +1,42 @@
 import { expect, test } from 'vitest';
-import { HELPER_DELAY, HELPER_SPOTS, HELPER_WAGE, hireHelper, hiredToday, parseHelpers } from '../../src/core/helpers';
+import { HELPER_DELAY, HELPER_SPOTS, HELPER_WAGE, hireHelper, hiredToday, parseHelpers, SERVER_WALK_SEC } from '../../src/core/helpers';
 import { createOrder } from '../../src/core/order';
-import { createRound, tick } from '../../src/core/round';
+import { createRound, tick, type RoundEvent } from '../../src/core/round';
 import { defaultSave } from '../../src/core/save';
 import type { Customer } from '../../src/core/customers';
 import type { OrderItem } from '../../src/core/types';
 import { baseStats } from './helpers';
 
 const DAY = '2026-12-06';
+type Spot = (typeof HELPER_SPOTS)[number];
 
-test('three small stations can have a helper, each with its own daily wage', () => {
-  expect(HELPER_SPOTS).toEqual(['soda', 'fries', 'icecream']);
-  expect(HELPER_WAGE.soda).toBeLessThan(HELPER_WAGE.icecream);
+test('three helpers: drinks and ice cream, the fryer, and a server; the server costs most, the fryer more than drinks', () => {
+  expect(HELPER_SPOTS).toEqual(['drinks', 'fries', 'server']);
+  expect(HELPER_WAGE.fries).toBeGreaterThan(HELPER_WAGE.drinks);
+  expect(HELPER_WAGE.server).toBeGreaterThan(HELPER_WAGE.fries);
 });
 
 test('hiring pays the wage once and lasts until the day changes', () => {
-  const rich = { ...defaultSave(), coins: 500 };
-  const a = hireHelper(rich, 'soda', DAY, 20)!;
-  expect(a.coins).toBe(500 - HELPER_WAGE.soda);
-  expect(hiredToday(a.helpers, DAY)).toEqual(['soda']);
-  expect(hireHelper(a, 'soda', DAY, 20)).toBeNull(); // already working today
-  const b = hireHelper(a, 'icecream', DAY, 20)!;
-  expect(hiredToday(b.helpers, DAY)).toEqual(['soda', 'icecream']);
+  const rich = { ...defaultSave(), coins: 1000 };
+  const a = hireHelper(rich, 'drinks', DAY, 20)!;
+  expect(a.coins).toBe(1000 - HELPER_WAGE.drinks);
+  expect(hiredToday(a.helpers, DAY)).toEqual(['drinks']);
+  expect(hireHelper(a, 'drinks', DAY, 20)).toBeNull(); // already working today
+  const b = hireHelper(a, 'server', DAY, 20)!;
+  expect(hiredToday(b.helpers, DAY)).toEqual(['drinks', 'server']);
   expect(hiredToday(b.helpers, '2026-12-07')).toEqual([]); // a new day: hire again
-  const c = hireHelper(b, 'fries', '2026-12-07', 20)!;
-  expect(hiredToday(c.helpers, '2026-12-07')).toEqual(['fries']);
 });
 
-test('no helper for a station not unlocked yet, or without the coins', () => {
-  expect(hireHelper({ ...defaultSave(), coins: 500 }, 'icecream', DAY, 10)).toBeNull(); // ice cream comes at level 16
-  expect(hireHelper({ ...defaultSave(), coins: 10 }, 'soda', DAY, 20)).toBeNull();
+test('no helper before its station opens, or without the coins', () => {
+  expect(hireHelper({ ...defaultSave(), coins: 1000 }, 'drinks', DAY, 6)).toBeNull(); // drinks come at level 7
+  expect(hireHelper({ ...defaultSave(), coins: 10 }, 'fries', DAY, 20)).toBeNull();
   expect(defaultSave().helpers).toBeNull();
-  expect(parseHelpers({ day: DAY, spots: ['soda', 'grill', 'soda'] })).toEqual({ day: DAY, spots: ['soda'] });
+  expect(parseHelpers({ day: DAY, spots: ['drinks', 'soda', 'drinks'] })).toEqual({ day: DAY, spots: ['drinks'] });
   expect(parseHelpers('x')).toBeNull();
 });
 
 /** A round at `level` with no new arrivals and the given waiting orders. */
-function round(level: number, helpers: ('soda' | 'fries' | 'icecream')[], orders: OrderItem[][] = []) {
+function round(level: number, helpers: Spot[], orders: OrderItem[][] = []) {
   const s = createRound(level, { ...baseStats, iceMachines: 2, fryers: 2 }, 1, { helpers });
   s.nextSpawnIn = 999;
   orders.forEach((items, i) => {
@@ -45,10 +45,14 @@ function round(level: number, helpers: ('soda' | 'fries' | 'icecream')[], orders
   });
   return s;
 }
-const run = (s: ReturnType<typeof createRound>, sec: number) => { for (let t = 0; t < sec - 1e-9; t += 0.05) tick(s, 0.05); };
+const run = (s: ReturnType<typeof createRound>, sec: number): RoundEvent[] => {
+  const out: RoundEvent[] = [];
+  for (let t = 0; t < sec - 1e-9; t += 0.05) out.push(...tick(s, 0.05));
+  return out;
+};
 
-test('the soda helper refills an empty cup after a short delay', () => {
-  const s = round(10, ['soda']);
+test('the drinks helper refills an empty cup after a short delay', () => {
+  const s = round(10, ['drinks']);
   run(s, HELPER_DELAY - 0.2);
   expect(s.sodas[0].phase).toBe('empty');
   run(s, 0.4);
@@ -58,8 +62,17 @@ test('the soda helper refills an empty cup after a short delay', () => {
   expect(none.sodas[0].phase).toBe('empty');
 });
 
+test('the drinks helper also makes the cones customers are waiting for, once each', () => {
+  const s = round(20, ['drinks'], [[{ kind: 'icecream', scoops: 2 }]]);
+  run(s, 8);
+  expect(s.ices.map((m) => m.cone).sort()).toEqual([0, 2]);
+  const idle = round(20, ['drinks'], [[{ kind: 'fries' }]]);
+  run(idle, 8);
+  expect(idle.ices.map((m) => m.cone)).toEqual([0, 0]);
+});
+
 test('a helper never works a station that is not on the menu yet', () => {
-  const s = round(5, ['soda']);
+  const s = round(5, ['drinks']);
   run(s, 5);
   expect(s.sodas[0].phase).toBe('empty');
 });
@@ -68,33 +81,62 @@ test('the fryer helper fries what customers are waiting for', () => {
   const s = round(22, ['fries'], [[{ kind: 'chicken' }], [{ kind: 'fries' }]]);
   run(s, HELPER_DELAY + 0.1);
   expect(s.fryers.map((f) => [f.phase, f.food])).toEqual([['frying', 'chicken'], ['frying', 'fries']]);
-});
-
-test('with nothing fried on order the fryers stay free (no fries blocking a later chicken)', () => {
-  const s = round(22, ['fries'], [[{ kind: 'chicken' }]]);
-  run(s, HELPER_DELAY + 0.1);
-  expect(s.fryers.map((f) => f.phase)).toEqual(['frying', 'empty']); // one batch covers the one chicken
   const idle = round(22, ['fries'], [[{ kind: 'soda' }]]);
   run(idle, 5);
   expect(idle.fryers.map((f) => f.phase)).toEqual(['empty', 'empty']);
 });
 
-test('the ice cream helper makes the cones customers are waiting for, once each', () => {
-  const s = round(20, ['icecream'], [[{ kind: 'icecream', scoops: 2 }]]);
-  run(s, 6);
-  expect(s.ices.map((m) => m.cone).sort()).toEqual([0, 2]); // one cone of 2, not two
-  const idle = round(20, ['icecream'], [[{ kind: 'fries' }]]);
-  run(idle, 6);
-  expect(idle.ices.map((m) => m.cone)).toEqual([0, 0]); // nobody wants ice cream
+test('the server carries a ready drink to the customer who wants it', () => {
+  const s = round(10, ['server'], [[{ kind: 'soda' }, { kind: 'fries' }]]);
+  s.sodas[0].phase = 'full';
+  run(s, HELPER_DELAY + 0.1);
+  expect(s.sodas[0].phase).toBe('empty'); // picked up
+  expect(s.helpers[0].carry).toMatchObject({ item: { kind: 'soda' }, slot: 0, from: 'soda' });
+  run(s, SERVER_WALK_SEC);
+  expect(s.slots[0]!.order.served).toEqual([true, false]);
+  expect(s.helpers[0].carry).toBeNull();
 });
 
-test('a bigger cone takes the helper longer', () => {
-  const one = round(20, ['icecream'], [[{ kind: 'icecream', scoops: 1 }]]);
-  const three = round(20, ['icecream'], [[{ kind: 'icecream', scoops: 3 }]]);
-  run(one, HELPER_DELAY + 0.1);
-  run(three, HELPER_DELAY + 0.1);
-  expect(one.ices.some((m) => m.cone === 1)).toBe(true);
-  expect(three.ices.every((m) => m.cone === 0)).toBe(true);
-  run(three, 2);
-  expect(three.ices.some((m) => m.cone === 3)).toBe(true);
+test('a delivery by the server can finish an order and get it paid', () => {
+  const s = round(10, ['server'], [[{ kind: 'fries' }]]);
+  s.fryers[0].phase = 'ready';
+  s.fryers[0].portions = 2;
+  s.fryers[0].food = 'fries';
+  const events = run(s, HELPER_DELAY + SERVER_WALK_SEC + 0.2);
+  expect(events.some((e) => e.type === 'paid' && e.slot === 0)).toBe(true);
+  expect(events.some((e) => e.type === 'served' && e.slot === 0)).toBe(true);
+  expect(s.coins).toBeGreaterThan(0);
+  expect(s.fryers[0].portions).toBe(1); // only what was needed
+});
+
+test('the server goes to the customer closest to walking out first', () => {
+  const s = round(10, ['server'], [[{ kind: 'soda' }], [{ kind: 'soda' }]]);
+  s.slots[1]!.patienceLeft = 100;
+  s.sodas[0].phase = 'full';
+  run(s, HELPER_DELAY + 0.1);
+  expect(s.helpers[0].carry?.slot).toBe(1);
+});
+
+test('the server leaves burgers, and anything nobody ordered, where they are', () => {
+  const s = round(20, ['server'], [[{ kind: 'burger', toppings: [] }]]);
+  s.plates[0].bun = true;
+  s.plates[0].patty = true; // a finished plain burger the customer wants
+  s.sodas[0].phase = 'full'; // nobody wants a drink
+  run(s, 5);
+  expect(s.sodas[0].phase).toBe('full');
+  expect(s.helpers[0].carry).toBeNull();
+  expect(s.slots[0]!.order.served).toEqual([false]);
+});
+
+test('if the customer left on the way, the server gives it to someone else who wants it', () => {
+  const s = round(10, ['server'], [[{ kind: 'soda' }], [{ kind: 'soda' }]]);
+  s.slots[0]!.patienceLeft = 50;
+  s.sodas[0].phase = 'full';
+  run(s, HELPER_DELAY + 0.1);
+  expect(s.helpers[0].carry?.slot).toBe(0);
+  const other = s.slots[1]!;
+  s.slots[0] = null; // walked out
+  const events = run(s, SERVER_WALK_SEC);
+  expect(other.order.served).toEqual([true]);
+  expect(events).toContainEqual({ type: 'served', slot: 1 });
 });

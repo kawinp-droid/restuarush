@@ -20,6 +20,8 @@ export type RoundEvent =
   | { type: 'leave'; slot: number; customerId: number; fine?: number }
   /** The rider for the delivery ticket in this slot has arrived. */
   | { type: 'rider'; slot: number }
+  /** The server helper handed a dish to the customer in this slot. */
+  | { type: 'served'; slot: number }
   | { type: 'paid'; slot: number; customerId: number; coins: number; combo: number }
   | { type: 'end'; coins: number; stars: Stars };
 
@@ -87,7 +89,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     scored: opts.scored ?? true,
     tally: { customers: 0, coins: 0, items: {}, regulars: {} },
     friends: opts.friends ?? {},
-    helpers: (opts.helpers ?? []).map((spot) => ({ spot, wait: 0 })),
+    helpers: (opts.helpers ?? []).map((spot) => ({ spot, wait: 0, carry: null })),
   };
 }
 
@@ -137,7 +139,12 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   for (const x of s.sodas) sodaTick(x, dt, s.stats);
   for (const o of s.ovens) ovenTick(o, dt, s.stats);
   for (const m of s.ices) iceTick(m, dt);
-  helpersTick(s, dt);
+  helpersTick(s, dt, (slot, item) => {
+    const r = serve(s, slot, item);
+    if (r.result === 'rejected') return false;
+    events.push({ type: 'served', slot }, ...r.events);
+    return true;
+  });
   s.slots.forEach((c, slot) => {
     if (!c) return;
     if (c.delivery && c.delivery.arriveIn > 0) {
