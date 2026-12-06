@@ -1,6 +1,10 @@
 import { expect, test } from 'vitest';
 import { isUpgradeVisible, kitchenStats, UPGRADES, upgradeCost } from '../../src/core/upgrades';
 import { baseStats } from './helpers';
+import { customerPayout } from '../../src/core/economy';
+import { getLevelSpec } from '../../src/core/levels';
+import { createOrder } from '../../src/core/order';
+import { createRound, serve } from '../../src/core/round';
 
 const def = (id: string) => UPGRADES.find((u) => u.id === id)!;
 
@@ -102,4 +106,49 @@ test('a second pizza board once pizza is unlocked', () => {
   expect(upgradeCost(def('pizza2'), 0)).toBe(200);
   expect(isUpgradeVisible(def('pizza2'), 10)).toBe(false);
   expect(isUpgradeVisible(def('pizza2'), 11)).toBe(true);
+});
+
+test('recipe upgrades add a coin per level to that menu only, before the tip', () => {
+  expect(kitchenStats({ recipeBurger: 3 }).recipe).toEqual({ burger: 3 });
+  const burger = [{ kind: 'burger' as const, toppings: [] }];
+  const plain = customerPayout(burger, 1, 1, 1);
+  const bonus = (it: { kind: string }) => (it.kind === 'burger' ? 3 : 0);
+  expect(customerPayout(burger, 1, 1, 1, bonus)).toBeGreaterThanOrEqual(plain + 3);
+  expect(customerPayout([{ kind: 'fries' }], 1, 1, 1, bonus)).toBe(customerPayout([{ kind: 'fries' }], 1, 1, 1));
+});
+
+test('recipe, tip jar and sofa costs', () => {
+  const costs = (id: string, n: number) => Array.from({ length: n }, (_, l) => upgradeCost(def(id), l));
+  for (const id of ['recipeBurger', 'recipeFries', 'recipeSoda', 'recipePizza', 'recipeIcecream', 'recipeChicken']) {
+    expect(costs(id, 5)).toEqual([150, 225, 340, 505, 760]);
+    expect(upgradeCost(def(id), 5)).toBeNull();
+  }
+  expect(costs('tipJar', 3)).toEqual([300, 480, 770]);
+  expect(costs('sofa', 3)).toEqual([300, 480, 770]);
+  expect(def('recipePizza').requires).toBe('pizza');
+  expect(def('recipeBurger').requires).toBe('burger');
+});
+
+test('upgrades never move a level target', () => {
+  const before = [10, 30, 40].map((l) => getLevelSpec(l).targetCoins);
+  kitchenStats({ recipeBurger: 5, recipePizza: 5, tipJar: 3, sofa: 3 });
+  expect([10, 30, 40].map((l) => getLevelSpec(l).targetCoins)).toEqual(before);
+});
+
+test('the sofa lengthens patience and the tip jar raises tips', () => {
+  const base = kitchenStats({});
+  expect(kitchenStats({ sofa: 2 }).patienceMult).toBeCloseTo(base.patienceMult + 0.12);
+  expect(kitchenStats({ tipJar: 3 }).tipMult).toBeCloseTo(base.tipMult + 0.3);
+});
+
+test('a recipe level makes a round customer pay more', () => {
+  const run = (levels: Parameters<typeof kitchenStats>[0]) => {
+    const s = createRound(5, kitchenStats(levels), 1);
+    s.nextSpawnIn = 999;
+    s.slots[0] = { id: 1, type: 'normal', order: createOrder([{ kind: 'fries' }]), patienceMax: 10, patienceLeft: 10, tipMult: 1 };
+    s.fryers[0].phase = 'ready'; s.fryers[0].food = 'fries'; s.fryers[0].portions = 1;
+    serve(s, 0, { kind: 'fries' });
+    return s.coins;
+  };
+  expect(run({ recipeFries: 4 }) - run({})).toBeGreaterThanOrEqual(4);
 });

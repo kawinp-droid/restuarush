@@ -27,8 +27,11 @@ export function comboMultiplier(combo: number): number {
   return 1 + COMBO_STEP * Math.min(Math.max(combo - 1, 0), COMBO_MAX_BONUS_STEPS);
 }
 
-export function customerPayout(items: OrderItem[], patienceFraction: number, combo: number, tipMult: number): number {
-  const base = items.reduce((sum, it) => sum + itemPrice(it), 0);
+/** `bonus` adds coins to an item's price (secret recipes), before the tip. */
+export function customerPayout(
+  items: OrderItem[], patienceFraction: number, combo: number, tipMult: number, bonus: (it: OrderItem) => number = () => 0,
+): number {
+  const base = items.reduce((sum, it) => sum + itemPrice(it) + bonus(it), 0);
   return Math.round((base + tipFor(base, patienceFraction, tipMult)) * comboMultiplier(combo));
 }
 

@@ -189,7 +189,7 @@ export function serve(s: RoundState, slot: number, item: OrderItem): { result: S
 /** The customer in `slot` pays and leaves. */
 function pay(s: RoundState, slot: number, c: Customer, patienceFrac: number): RoundEvent {
   s.combo += 1;
-  const coins = customerPayout(c.order.items, patienceFrac, s.combo, s.stats.tipMult * c.tipMult);
+  const coins = customerPayout(c.order.items, patienceFrac, s.combo, s.stats.tipMult * c.tipMult, (it) => s.stats.recipe[it.kind] ?? 0);
   s.coins += coins;
   s.tally.customers += 1;
   s.tally.coins = s.coins;

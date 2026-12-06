@@ -43,6 +43,8 @@ export interface KitchenStats {
   vipBonus: number;
   /** Share of the combo kept when a customer walks out (counter decor). */
   comboKeep: number;
+  /** Secret recipe level per menu: each level sells that dish for a coin more. */
+  recipe: Partial<Record<MenuId, number>>;
 }
 
 export type Stars = 0 | 1 | 2 | 3;

@@ -14,6 +14,8 @@ const ICON: Record<UpgradeId, string> = {
   grillSpeed: 'grill_slot', grillSlots: 'grill_slot', grillBurn: 'patty_cooked', fryerSpeed: 'fryer', fryerPortions: 'fries',
   decor: 'customer_3_happy', sign: 'star_on', sodaSpeed: 'soda_machine', ovenSpeed: 'oven', counter: 'customer_1_happy',
   plate2: 'plate', soda2: 'soda_cup', oven2: 'oven', pizza2: 'pizza_base', ice2: 'cone_2', fryer2: 'fryer', openHours: 'coin',
+  recipeBurger: 'bun_top', recipeFries: 'fries', recipeSoda: 'soda_cup', recipePizza: 'pizza_base', recipeIcecream: 'cone_2',
+  recipeChicken: 'chicken_fried', tipJar: 'shop_tipjar', sofa: 'shop_sofa',
 };
 
 const LIST_TOP = 104;
@@ -60,7 +62,9 @@ export class ShopScene extends Phaser.Scene {
     coinBadge(this, save.coins);
 
     const top = highestUnlockedLevel(save);
-    const visible = UPGRADES.filter((u) => isUpgradeVisible(u, top));
+    // what can still be bought first, maxed ones after, each group in the usual order
+    const visible = UPGRADES.filter((u) => isUpgradeVisible(u, top))
+      .sort((a, b) => Number(upgradeCost(a, save.upgrades[a.id] ?? 0) === null) - Number(upgradeCost(b, save.upgrades[b.id] ?? 0) === null));
     // Two columns of rows; the list scrolls when it is taller than the screen.
     const perCol = Math.ceil(visible.length / 2);
     const rowH = ROW_H;
@@ -80,6 +84,8 @@ export class ShopScene extends Phaser.Scene {
       rg.fillStyle(0x4a3d88, 1).fillRoundedRect(cx + 10, y - rowH / 2 + 14, 92, rowH - 28, 16);
       const icon = add(this.add.image(cx + 56, y, ICON[u.id]));
       icon.setScale(64 / Math.max(icon.width, icon.height));
+      // a secret recipe: the dish with a little gold star
+      if (u.id.startsWith('recipe')) add(this.add.image(cx + 84, y - 26, 'star_on').setDisplaySize(30, 30));
       add(text(this, cx + 116, y - 16, t(`upg.${u.id}.name`), 30, '#ffffff', true).setOrigin(0, 0.5));
       add(text(this, cx + 116, y + 20, `${t(`upg.${u.id}.desc`)} · ${t('shop.level', { n: lvl, max: u.maxLevel })}`, 22, '#c9bdf0').setOrigin(0, 0.5));
       if (cost === null) {
