@@ -73,14 +73,16 @@ export let TOMATO_X = 937;
 export let ONION_X = 1017;
 export const plateAt = (n: number): Pt[] => {
   const x = kx(897);
-  if (n > 2) return [{ x: x - 72, y: 438 }, { x: x + 72, y: 438 }, { x: x - 72, y: 526 }, { x: x + 72, y: 526 }].slice(0, n);
-  return n > 1 ? [{ x: x - 80, y: 516 }, { x: x + 80, y: 516 }] : [{ x, y: 516 }];
+  // three or four plates zigzag: back row, front row, back row, front row, left to right
+  if (n > 3) return [{ x: x - 102, y: 452 }, { x: x - 34, y: 540 }, { x: x + 34, y: 452 }, { x: x + 102, y: 540 }];
+  if (n > 2) return [{ x: x - 90, y: 452 }, { x, y: 540 }, { x: x + 90, y: 452 }];
+  return n > 1 ? [{ x: x - 92, y: 516 }, { x: x + 92, y: 516 }] : [{ x, y: 520 }];
 };
 /** Plate art box, burger width and where its bottom bun sits, and the drop/drag area above and below the plate's centre. */
 export const plateSize = (n: number) => {
   // sized so the tallest burger stays inside the burger tray (y 344..584)
-  if (n > 2) return { w: 122, h: 42, burger: 72, up: 56, down: 34, burgerY: 10 };
-  return n > 1 ? { w: 142, h: 58, burger: 98, up: 100, down: 46, burgerY: -6 } : { w: 200, h: 80, burger: 116, up: 110, down: 50, burgerY: -6 };
+  if (n > 2) return { w: 138, h: 50, burger: 82, up: 56, down: 34, burgerY: 10 };
+  return n > 1 ? { w: 170, h: 66, burger: 110, up: 110, down: 46, burgerY: -6 } : { w: 220, h: 88, burger: 124, up: 120, down: 50, burgerY: -6 };
 };
 
 // 5. Grill: 2 x 2 slots, the patty tray and the trash below

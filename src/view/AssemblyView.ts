@@ -46,7 +46,8 @@ export class AssemblyView {
       const c = scene.add.container(this.spots[i].x, this.spots[i].y, [ring, plateImg]).setSize(w, Math.min(120, up + down)).setDepth(40);
       c.setInteractive();
       c.on('pointerdown', () => h.onSelectPlate(i));
-      const food = scene.add.container(this.spots[i].x, this.spots[i].y).setSize(w, up + down).setDepth(41);
+      // a front-row burger overlaps the back row, so lower plates draw on top
+      const food = scene.add.container(this.spots[i].x, this.spots[i].y).setSize(w, up + down).setDepth(41 + this.spots[i].y / 1000);
       food.setInteractive();
       makeDraggable(scene, food, {
         canDrag: () => !plateIsEmpty(getPlates()[i]), targets: h.targets, onDrop: (t) => h.onPlateDrop(i, t), onTap: () => h.onSelectPlate(i),
