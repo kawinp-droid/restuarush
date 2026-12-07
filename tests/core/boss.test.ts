@@ -5,6 +5,7 @@ import { answerCall, createRound, rushOn, serve, tick, type RoundEvent, type Rou
 import { getLevelSpec } from '../../src/core/levels';
 import type { Customer } from '../../src/core/customers';
 import { baseStats } from './helpers';
+import { playLikeAHuman } from './bossHuman';
 
 const run = (s: RoundState, sec: number): RoundEvent[] => {
   const out: RoundEvent[] = [];
@@ -36,7 +37,7 @@ test('a boss level is a longer round with the boss and no rush hour or critic; o
   expect(createRound(20, baseStats, 1, { scored: false }).boss).toBeNull();
 });
 
-test('the boss walks in first, to the middle of the counter; the sumo orders two loaded burgers at a time', () => {
+test('the boss walks in first, to the middle of the counter; the sumo orders two burgers (up to two veg each) at a time', () => {
   const s = createRound(10, baseStats, 3);
   const ev = run(s, 1.1);
   const arrive = ev.find((e) => e.type === 'arrive');
@@ -44,7 +45,7 @@ test('the boss walks in first, to the middle of the counter; the sumo orders two
   expect(s.boss!.slot).toBe(Math.floor(s.slots.length / 2));
   const c = bossOf(s);
   expect(c.order.items).toHaveLength(2);
-  for (const it of c.order.items) expect(it.kind === 'burger' && it.toppings.length).toBe(getLevelSpec(10).maxToppings);
+  for (const it of c.order.items) expect(it.kind === 'burger' && it.toppings.length).toBe(Math.min(2, getLevelSpec(10).maxToppings));
 });
 
 test('a finished course pays double and fills the boss up; the next course comes with fresh patience', () => {
@@ -164,3 +165,23 @@ test('balance: serving every order the moment it comes fills each boss and reach
     expect(total / 10, `level ${level}`).toBeGreaterThanOrEqual(2);
   }
 });
+
+test('a boss never wants more than his cap of courses: the sumo stops at five', () => {
+  expect(bossCourses('sumo', 250)).toBe(5);
+  expect(bossCourses('sumo', 290)).toBe(5);
+  expect(bossCourses('eater', 20)).toBe(10);
+});
+
+test('balance: a quick human player (one dish at a time) fills every boss on every loop', () => {
+  for (let level = 10; level <= 290; level += 10) {
+    let full = 0;
+    let stars = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = playLikeAHuman(level, seed, 1.5);
+      full += r.full ? 1 : 0;
+      stars += r.stars;
+    }
+    expect(full, `level ${level} (${bossKind(level)}) filled`).toBeGreaterThanOrEqual(8);
+    expect(stars / 10, `level ${level} (${bossKind(level)}) stars`).toBeGreaterThanOrEqual(2);
+  }
+}, 60000);

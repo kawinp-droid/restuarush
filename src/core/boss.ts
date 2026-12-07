@@ -31,8 +31,12 @@ export const BOSS_SPAWN = 1.4;
 export const FAN_SEC = 5;
 
 export const BOSS_COURSES: Record<BossKind, number> = { sumo: 4, eater: 10, influencer: 6, rival: 5 };
+/** Never more courses than this, however many times the bosses come round. */
+export const BOSS_MAX_COURSES: Record<BossKind, number> = { sumo: 5, eater: 13, influencer: 9, rival: 8 };
+/** Each time round a course has a little less patience, at most this many times. */
+const PATIENCE_LOOPS = 2;
 /** Patience for a course, as a share of the level's. */
-const BOSS_PATIENCE: Record<BossKind, number> = { sumo: 1.5, eater: 0.55, influencer: 1, rival: 1.1 };
+const BOSS_PATIENCE: Record<BossKind, number> = { sumo: 1.8, eater: 0.55, influencer: 1, rival: 1.1 };
 
 /** Which boss a level has, if any. */
 export function bossKind(level: number): BossKind | null {
@@ -47,7 +51,7 @@ export function bossLoop(level: number): number {
 
 /** Courses to fill the boss up: one more each time round. */
 export function bossCourses(kind: BossKind, level: number): number {
-  return BOSS_COURSES[kind] + bossLoop(level);
+  return Math.min(BOSS_COURSES[kind] + bossLoop(level), BOSS_MAX_COURSES[kind]);
 }
 
 /** A level's coin target, the longer boss round included. */
@@ -63,7 +67,7 @@ const VEG: VegTopping[] = ['lettuce', 'onion', 'tomato'];
 function courseItems(kind: BossKind, spec: LevelSpec, rng: Rng): OrderItem[] {
   switch (kind) {
     case 'sumo': {
-      const toppings = VEG.slice(0, spec.maxToppings).sort();
+      const toppings = VEG.slice(0, Math.min(2, spec.maxToppings)).sort();
       return [{ kind: 'burger', toppings }, { kind: 'burger', toppings: [...toppings] }];
     }
     case 'eater': return [makeItem(pick(rng, spec.menu), spec, rng)];
@@ -77,7 +81,7 @@ export function nextCourse(c: Customer, spec: LevelSpec, rng: Rng, patienceMult:
   const kind = c.boss!;
   const items = courseItems(kind, spec, rng);
   c.order = createOrder(items);
-  c.patienceMax = spec.patienceSec * BOSS_PATIENCE[kind] * patienceMult * (1 + PATIENCE_PER_EXTRA_ITEM * (items.length - 1)) * 0.9 ** bossLoop(spec.level);
+  c.patienceMax = spec.patienceSec * BOSS_PATIENCE[kind] * patienceMult * (1 + PATIENCE_PER_EXTRA_ITEM * (items.length - 1)) * 0.9 ** Math.min(bossLoop(spec.level), PATIENCE_LOOPS);
   c.patienceLeft = c.patienceMax;
 }
 
