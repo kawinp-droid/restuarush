@@ -120,6 +120,11 @@ export class CustomerView {
       const tag = scene.add.graphics().fillStyle(RIDER_GREEN, 1).fillRoundedRect(bw / 2 - 60, bh - 14, 120, 24, 10);
       bubbleParts.push(tag, text(scene, bw / 2, bh - 2, t('rider.tag'), 17, '#ffffff', true).setOrigin(0.5));
     }
+    if (customer.rush) {
+      // came in the rush hour: pays double
+      const tag = scene.add.graphics().fillStyle(COLORS.ink, 1).fillCircle(bw + 2, bh - 4, 25).fillStyle(0xffd23f, 1).fillCircle(bw + 2, bh - 4, 22);
+      bubbleParts.push(tag, text(scene, bw + 2, bh - 5, '×2', 22, '#ffffff', true).setOrigin(0.5));
+    }
     this.icons = items.map(() => null as unknown as Phaser.GameObjects.Container);
     this.slots.forEach((slot, si) => {
       const { cx, cy } = L.at(si);

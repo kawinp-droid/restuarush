@@ -20,6 +20,9 @@ export type RoundEvent =
   | { type: 'leave'; slot: number; customerId: number; fine?: number }
   /** The phone rings with a delivery order (answer with answerCall); `callMissed`: it rang out. */
   | { type: 'call' }
+  /** Rush hour: customers come faster and pay double for a while. */
+  | { type: 'rushStart' }
+  | { type: 'rushEnd' }
   | { type: 'callMissed' }
   /** The rider for the delivery ticket in this slot has arrived. */
   | { type: 'rider'; slot: number }
@@ -63,6 +66,8 @@ export interface RoundState {
   lost: number;
   /** A delivery on the phone, not answered yet; `slot` is kept free for its ticket. */
   call: { slot: number; customer: Customer; ringLeft: number } | null;
+  /** Rush hour this round: it starts when `at` seconds are left and lasts `len`. */
+  rush: { at: number; len: number } | null;
 }
 
 export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: { spot: HelperSpot; level: number }[] }
@@ -70,6 +75,30 @@ export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boo
 const many = <T>(n: number, make: () => T): T[] => Array.from({ length: Math.max(1, n) }, make);
 
 export const FIRST_SPAWN_SEC = 1;
+
+// ---- Rush hour: an extra event in some rounds; a lost customer then never costs the third star ----
+export const RUSH_FROM_LEVEL = 6;
+export const RUSH_CHANCE = 0.5;
+export const RUSH_SEC = 10;
+/** Time between customers is multiplied by this during the rush. */
+export const RUSH_SPAWN = 0.45;
+export const RUSH_PAY = 2;
+
+/** Whether this round has a rush hour, and when: somewhere in the middle of the round. */
+function planRush(level: number, seconds: number, seed: number): RoundState['rush'] {
+  // its own random stream, so the customers of a seed stay the same with or without a rush
+  const rng = createRng((seed ^ 0x5eed) >>> 0);
+  if (level < RUSH_FROM_LEVEL || seconds < RUSH_SEC * 3 || rng() >= RUSH_CHANCE) return null;
+  const latest = seconds - RUSH_SEC, earliest = RUSH_SEC * 2;
+  // a 45 s round: it starts with 22 to 28 s left
+  const at = Math.min(latest, Math.max(earliest, Math.round(seconds * 0.55 + (rng() - 0.5) * 6)));
+  return { at, len: RUSH_SEC };
+}
+
+/** Rush hour is on right now. */
+export function rushOn(s: RoundState): boolean {
+  return !!s.rush && s.timeLeft <= s.rush.at + EPS && s.timeLeft > s.rush.at - s.rush.len + EPS;
+}
 
 export function createRound(level: number, stats: KitchenStats, seed: number, opts: RoundOptions = {}): RoundState {
   const seconds = opts.seconds ?? ROUND_SECONDS;
@@ -99,6 +128,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     helpers: (opts.helpers ?? []).map((h) => helperWork(h.spot, h.level)),
     lost: 0,
     call: null,
+    rush: planRush(opts.spec?.level ?? level, seconds, seed),
   };
 }
 
@@ -133,7 +163,9 @@ function trySpawn(s: RoundState, events: RoundEvent[]): void {
   const slot = s.slots.findIndex((c, i) => c === null && i !== s.call?.slot);
   if (slot < 0) return; // wait until someone leaves
   const customer = newArrival(s);
-  s.nextSpawnIn = s.spec.spawnIntervalSec * s.stats.spawnMult * (0.75 + 0.5 * s.rng());
+  const rush = rushOn(s);
+  if (rush) customer.rush = true;
+  s.nextSpawnIn = s.spec.spawnIntervalSec * s.stats.spawnMult * (rush ? RUSH_SPAWN : 1) * (0.75 + 0.5 * s.rng());
   if (customer.delivery) {
     s.call = { slot, customer, ringLeft: CALL_RING_SEC };
     events.push({ type: 'call' });
@@ -156,7 +188,10 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   if (s.ended) return [];
   const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
   const events: RoundEvent[] = [];
+  const wasRush = rushOn(s);
   s.timeLeft = Math.max(0, s.timeLeft - dt);
+  const isRush = rushOn(s);
+  if (isRush !== wasRush) events.push({ type: isRush ? 'rushStart' : 'rushEnd' });
   grillTick(s.grill, dt, s.stats);
   for (const f of s.fryers) fryerTick(f, dt, s.stats);
   for (const x of s.sodas) sodaTick(x, dt, s.stats);
@@ -182,7 +217,7 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
     c.patienceLeft = Math.max(0, c.patienceLeft - dt);
     if (c.patienceLeft <= EPS) {
       s.slots[slot] = null;
-      s.lost += 1;
+      if (!c.rush && !rushOn(s)) s.lost += 1;
       s.combo = Math.floor(s.combo * s.stats.comboKeep);
       if (c.delivery) {
         const fine = Math.round(c.order.items.reduce((n, it) => n + itemPrice(it), 0) * DELIVERY_FINE);
@@ -225,7 +260,8 @@ export function itemBonus(s: RoundState, it: OrderItem): number {
 /** The customer in `slot` pays and leaves. */
 function pay(s: RoundState, slot: number, c: Customer, patienceFrac: number): RoundEvent {
   s.combo += 1;
-  const coins = customerPayout(c.order.items, patienceFrac, s.combo, s.stats.tipMult * c.tipMult, (it) => itemBonus(s, it));
+  const pay = customerPayout(c.order.items, patienceFrac, s.combo, s.stats.tipMult * c.tipMult, (it) => itemBonus(s, it));
+  const coins = c.rush ? Math.round(pay * RUSH_PAY) : pay;
   s.coins += coins;
   s.tally.customers += 1;
   s.tally.coins = s.coins;

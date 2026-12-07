@@ -5,7 +5,7 @@ import { themeArt, themeReady } from '../view/themes';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping, type PizzaPrep } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
-import { answerCall, createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
+import { answerCall, rushOn, createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
 import { CALL_RING_SEC } from '../core/regulars';
 import { PhoneView } from '../view/PhoneView';
 import {
@@ -87,6 +87,8 @@ export class GameScene extends Phaser.Scene {
   private lastSec = -1;
   private lastCombo = 0;
   private hint: Phaser.GameObjects.Text | null = null;
+  /** The rush-hour tag in the top bar, while the rush is on. */
+  private rushBadge: Phaser.GameObjects.Container | null = null;
   /** The phone ringing with a delivery order, while it rings. */
   private phone: PhoneView | null = null;
 
@@ -108,6 +110,7 @@ export class GameScene extends Phaser.Scene {
     this.lastCombo = 0;
     this.hint = null;
     this.phone = null;
+    this.rushBadge = null;
   }
 
   protected stats() {
@@ -688,6 +691,7 @@ export class GameScene extends Phaser.Scene {
     this.pauseLayer = null;
     playMusic('kitchen');
     if (Math.ceil(this.s.timeLeft) <= 10) setMusicTempo(1.25);
+    else if (rushOn(this.s)) setMusicTempo(1.15);
     if (this.counting && !this.tut) this.startCountdown();
   }
 
@@ -723,6 +727,14 @@ export class GameScene extends Phaser.Scene {
           this.phone?.close(false);
           this.phone = new PhoneView(this, this.edgeL + 100, H - 116, () => this.answerPhone(), () => this.frozen);
           break;
+        case 'rushStart':
+          this.rushStart();
+          break;
+        case 'rushEnd':
+          this.rushBadge?.destroy();
+          this.rushBadge = null;
+          if (Math.ceil(this.s.timeLeft) > 10) setMusicTempo(1);
+          break;
         case 'callMissed':
           this.phone?.close(false);
           this.phone = null;
@@ -750,6 +762,26 @@ export class GameScene extends Phaser.Scene {
           break;
       }
     }
+  }
+
+  /** Rush hour: a banner sweeps across, the music speeds up, and a tag in the top bar counts down. */
+  private rushStart(): void {
+    sfx('go');
+    setMusicTempo(1.15);
+    const big = text(this, W / 2, H / 2 - 40, t('game.rush'), 84, TXT.gold, true).setStroke('#2a1430', 12).setDepth(92);
+    const sub = text(this, W / 2, H / 2 + 40, t('game.rushSub'), 40, '#ffffff', true).setStroke('#2a1430', 8).setDepth(92);
+    for (const [o, d] of [[big, 0], [sub, 80]] as const) {
+      o.setX(this.edgeR + 400);
+      this.tweens.add({ targets: o, x: W / 2, duration: 320, delay: d, ease: 'Back.Out' });
+      this.tweens.add({ targets: o, x: this.edgeL - 500, duration: 300, delay: 1500 + d, ease: 'Cubic.In', onComplete: () => o.destroy() });
+    }
+    const g = this.add.graphics();
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-118, -22, 236, 44, 22);
+    g.fillStyle(0xff8a1f, 1).fillRoundedRect(-115, -19, 230, 38, 19);
+    const label = text(this, 0, -1, '', 24, '#ffffff', true);
+    this.rushBadge?.destroy();
+    this.rushBadge = this.add.container(W / 2 - 250, 32, [g, label]).setDepth(52).setData('label', label);
+    this.tweens.add({ targets: this.rushBadge, scale: { from: 1, to: 1.08 }, duration: 400, yoyo: true, repeat: -1 });
   }
 
   /** Tapped the ringing phone: the delivery ticket goes up and the rider sets off. */
@@ -782,6 +814,8 @@ export class GameScene extends Phaser.Scene {
 
   private finish(coins: number, stars: 0 | 1 | 2 | 3): void {
     this.finished = true;
+    this.rushBadge?.destroy();
+    this.rushBadge = null;
     this.phone?.close(false);
     this.phone = null;
     // Save right away: the app may be closed or evicted while the banner shows.
@@ -827,6 +861,10 @@ export class GameScene extends Phaser.Scene {
     const sec = Math.ceil(this.s.timeLeft);
     this.timeText.setText(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
     this.timeText.setColor(sec <= 10 ? TXT.bad : '#ffffff');
+    if (this.rushBadge && this.s.rush) {
+      const left = Math.ceil(this.s.timeLeft - (this.s.rush.at - this.s.rush.len));
+      (this.rushBadge.getData('label') as Phaser.GameObjects.Text).setText(t('game.rushBadge', { n: Math.max(0, left) }));
+    }
     if (sec !== this.lastSec) {
       if (sec <= 10 && sec > 0 && this.lastSec !== -1) {
         if (sec === 10) setMusicTempo(1.25);

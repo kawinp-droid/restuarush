@@ -16,6 +16,8 @@ export interface Customer {
   regular?: RegularId;
   /** Delivery order (taken on the phone): a ticket and a bag until the rider arrives; patience only runs once he is here. */
   delivery?: { arriveIn: number };
+  /** Came during rush hour: pays double, and walking out does not cost the third star. */
+  rush?: boolean;
 }
 
 const TOPPINGS: Topping[] = ['lettuce', 'onion', 'tomato'];

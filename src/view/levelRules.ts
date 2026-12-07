@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { STAR_RATIOS } from '../core/config';
 import { getLevelSpec } from '../core/levels';
+import { RUSH_FROM_LEVEL } from '../core/round';
 import { getSave } from '../saveStore';
 import { t } from '../i18n';
 import { FULL } from './screen';
@@ -35,6 +36,7 @@ export function showLevelRules(scene: Phaser.Scene, level: number, onStart: () =
     const done = best >= n;
     parts.push(text(scene, W / 2 - 230, y, line, 32, done ? TXT.good : TXT.main, true).setOrigin(0, 0.5));
     if (done) parts.push(text(scene, W / 2 + 370, y, '✓', 40, TXT.good, true));
+    if (n === 3 && level >= RUSH_FROM_LEVEL) parts.push(text(scene, W / 2 - 230, y + 38, t('rules.rushNote'), 22, TXT.soft).setOrigin(0, 0.5));
   });
   const close = () => parts.forEach((p) => p.destroy());
   parts.push(button(scene, W / 2 - 170, H / 2 + 196, t('common.back'), close, { w: 260, h: 88, size: 36, fill: 0xffffff }));
