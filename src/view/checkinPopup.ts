@@ -34,11 +34,11 @@ export function showCheckin(scene: Phaser.Scene, onClaim: (coins: number) => voi
     g.fillStyle(COLORS.ink, 1).fillRoundedRect(-TILE_W / 2 - 3, -h / 2 - 3, TILE_W + 6, h + 6, 20);
     g.fillStyle(now ? COLORS.mustard : done ? COLORS.lettuce : 0x3a2f63, 1).fillRoundedRect(-TILE_W / 2, -h / 2, TILE_W, h, 18);
     const tile = scene.add.container(0, 0, [g,
-      text(scene, x, y - h / 2 + 26, t('checkin.day', { n: day }), 24, now ? '#2a1430' : TXT.main, true),
+      text(scene, x, y - h / 2 + 26, t('checkin.day', { n: day }), 24, TXT.main, true),
       scene.add.image(x, y + 4, 'coin').setDisplaySize(day === 7 ? 70 : 54, day === 7 ? 70 : 54),
-      text(scene, x, y + h / 2 - 30, String(coins), 30, now ? '#2a1430' : TXT.gold, true),
+      text(scene, x, y + h / 2 - 30, String(coins), 30, now ? TXT.main : TXT.gold, true),
     ]);
-    if (done) tile.add(text(scene, x + TILE_W / 2 - 18, y - h / 2 + 18, '✓', 34, '#ffffff', true).setStroke('#2a1430', 6));
+    if (done) tile.add(text(scene, x + 26, y + 24, '✓', 40, '#ffffff', true).setStroke('#2a1430', 7));
     if (now) scene.tweens.add({ targets: g, scale: 1.06, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     parts.push(tile);
   });

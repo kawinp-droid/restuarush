@@ -13,6 +13,7 @@ import { ResultScene } from './scenes/ResultScene';
 import { DecorScene } from './scenes/DecorScene';
 import { FriendsScene } from './scenes/FriendsScene';
 import { HelpersScene } from './scenes/HelpersScene';
+import { ProfileScene } from './scenes/ProfileScene';
 import { MissionsScene } from './scenes/MissionsScene';
 import { RankingScene } from './scenes/RankingScene';
 import { ShopScene } from './scenes/ShopScene';
@@ -38,7 +39,7 @@ const game = new Phaser.Game({
   // sound goes through zzfx and music.ts; Phaser's own audio is unused, and its context.resume()
   // calls are never caught (an in-app browser that refuses audio showed it as an error)
   audio: { noAudio: true },
-  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene, DecorScene, FriendsScene, HelpersScene],
+  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene, DecorScene, FriendsScene, HelpersScene, ProfileScene],
 });
 
 // iOS (home-screen app especially) settles the safe-area insets and the viewport after rotating or

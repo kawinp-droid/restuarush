@@ -1,4 +1,5 @@
 import { LEVEL_CAP } from './config';
+import { parseAvatar } from './avatars';
 import { defaultCheckin, parseCheckin, type CheckinState } from './checkin';
 import { defaultDecor, parseDecor, type DecorState } from './decor';
 import { defaultThemes, parseThemes, type ThemeState } from './themes';
@@ -44,6 +45,8 @@ export interface SaveData {
   helperEnergy: HelperEnergy;
   /** Daily check-in reward (core/checkin). */
   checkin: CheckinState;
+  /** Profile picture id (core/avatars); null = the default. */
+  avatar: string | null;
 }
 
 export const SAVE_KEY = 'restuarush.save';
@@ -51,7 +54,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(),
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null,
   };
 }
 
@@ -102,6 +105,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.helperLevels = parseHelperLevels(raw.helperLevels);
   out.helperEnergy = parseHelperEnergy(raw.helperEnergy);
   out.checkin = parseCheckin(raw.checkin);
+  out.avatar = parseAvatar(raw.avatar);
   // saves from before tutorials: skip what the player has already got past
   out.tutorials = Array.isArray(raw.tutorials) ? [...new Set(raw.tutorials.filter(isTutorialId))] : seenFromProgress(out);
   out.tips = Array.isArray(raw.tips) ? [...new Set(raw.tips.filter(isTipId))] : [];

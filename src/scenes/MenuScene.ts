@@ -10,6 +10,7 @@ import { claimable, dayKey, refreshDaily } from '../core/missions';
 import { highestUnlockedLevel } from '../core/save';
 import { burgerStack } from '../view/items';
 import { showCheckin } from '../view/checkinPopup';
+import { avatarFace } from '../view/avatar';
 import { button, COLORS, INK, nightBg, text, TXT } from '../view/ui';
 import { getLang, setLang, t } from '../i18n';
 
@@ -28,7 +29,7 @@ export class MenuScene extends Phaser.Scene {
 
     const coinLabel = coinBadge(this, save.coins);
     langSwitch(this, () => this.scene.restart());
-    const nameLabel = shopNameBadge(this, save.shopName, () => this.rename(nameLabel));
+    const nameLabel = shopNameBadge(this, save.shopName, save.avatar, () => (getSave().shopName === null ? this.rename(nameLabel) : this.scene.start('Profile')));
     if (save.shopName === null) this.rename(nameLabel);
 
     // in a browser tab, a way back to the install steps (the app from the home screen needs none)
@@ -104,11 +105,11 @@ function langSwitch(scene: Phaser.Scene, redraw: () => void): void {
   });
 }
 
-/** Top-left shop name; tap to rename. */
-function shopNameBadge(scene: Phaser.Scene, name: string | null, onTap: () => void): Phaser.GameObjects.Text {
+/** Top-left: profile picture and shop name; tap for the profile page. */
+function shopNameBadge(scene: Phaser.Scene, name: string | null, avatar: string | null, onTap: () => void): Phaser.GameObjects.Text {
   const L = edges(scene).left;
-  const label = text(scene, L + 92, 55, name ?? '', 30, TXT.soft, true).setOrigin(0, 0.5).setDepth(101);
-  text(scene, L + 50, 55, '✎', 34, TXT.gold, true).setDepth(101);
+  const label = text(scene, L + 104, 55, name ?? '', 30, TXT.soft, true).setOrigin(0, 0.5).setDepth(101);
+  avatarFace(scene, avatar ?? 'customer_1', L + 60, 55, 34, COLORS.mustard).setDepth(101);
   const hit = scene.add.zone(L + 26, 16, 520, 78).setOrigin(0, 0).setInteractive({ useHandCursor: true });
   hit.on('pointerup', onTap);
   return label;
