@@ -40,14 +40,19 @@ export function sfx(name: SfxName): void {
 export function unlockAudio(): void {
   const ctx = ZZFX.audioContext;
   if (ctx.state === 'running') return;
-  void ctx.resume();
+  // some browsers (the Messenger in-app browser on iPhone) refuse to start audio: play on in silence
+  ctx.resume().catch(() => {});
   // Play a silent buffer so iOS fully unlocks output.
-  const src = ctx.createBufferSource();
-  src.buffer = ctx.createBuffer(1, 1, 22050);
-  src.connect(ctx.destination);
-  src.start(0);
+  try {
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, 1, 22050);
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {
+    // no audio device: nothing to unlock
+  }
 }
 
 export function suspendAudio(): void {
-  void ZZFX.audioContext.suspend();
+  ZZFX.audioContext.suspend().catch(() => {});
 }

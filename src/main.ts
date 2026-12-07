@@ -35,6 +35,9 @@ const game = new Phaser.Game({
   backgroundColor: '#1a1430',
   scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
+  // sound goes through zzfx and music.ts; Phaser's own audio is unused, and its context.resume()
+  // calls are never caught (an in-app browser that refuses audio showed it as an error)
+  audio: { noAudio: true },
   scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene, DecorScene, FriendsScene, HelpersScene],
 });
 
