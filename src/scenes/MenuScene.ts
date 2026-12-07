@@ -33,6 +33,8 @@ export class MenuScene extends Phaser.Scene {
     nightBg(this, 360);
 
     const coinLabel = coinBadge(this, save.coins);
+    // the version, small under the coins, to tell from a phone which build is running
+    text(this, edges(this).right - 40, 116, `v${__VERSION__}`, 20, TXT.soft).setOrigin(1, 0.5).setAlpha(0.7);
     langSwitch(this, () => this.scene.restart());
     const nameLabel = shopNameBadge(this, save.shopName, save.avatar, () => (getSave().shopName === null ? this.rename(nameLabel) : this.scene.start('Profile')));
     if (save.shopName === null) this.rename(nameLabel);
