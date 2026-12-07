@@ -7,8 +7,25 @@ import { client, rankingEnabled, withTimeout } from './ranking';
 
 const PUSH_DELAY_MS = 3000;
 
+const TEST_KEY = 'restuarush.loginTest';
+
+/**
+ * Before login is open to everyone, opening the game once with `?login=1` turns it on for that
+ * browser (kept in localStorage, so the return from Google still has it); `?login=0` turns it off.
+ */
+function loginTest(): boolean {
+  try {
+    const q = new URLSearchParams(location.search).get('login');
+    if (q === '1') localStorage.setItem(TEST_KEY, '1');
+    if (q === '0') localStorage.removeItem(TEST_KEY);
+    return localStorage.getItem(TEST_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function loginEnabled(): boolean {
-  return GOOGLE_LOGIN && rankingEnabled();
+  return (GOOGLE_LOGIN || loginTest()) && rankingEnabled();
 }
 
 /** Messenger, Facebook, Instagram, LINE and similar in-app browsers, where Google blocks login. */
