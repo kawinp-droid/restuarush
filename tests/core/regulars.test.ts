@@ -3,8 +3,8 @@ import { createDelivery, createRegular } from '../../src/core/customers';
 import { getLevelSpec } from '../../src/core/levels';
 import { addFriendship, friendLevel, FRIEND_REWARDS, FRIEND_STEPS, parseFriends, pickRegular, REGULARS } from '../../src/core/regulars';
 import { createRng } from '../../src/core/rng';
-import { createRound, serve, tick } from '../../src/core/round';
-import { DELIVERY_FINE, RIDER_WAIT_SEC } from '../../src/core/regulars';
+import { answerCall, createRound, serve, tick } from '../../src/core/round';
+import { CALL_RING_SEC, DELIVERY_FINE, RIDER_ARRIVE_SEC } from '../../src/core/regulars';
 import { itemPrice } from '../../src/core/economy';
 import { baseStats } from './helpers';
 
@@ -51,24 +51,26 @@ test('closer regulars tip more', () => {
 
 /** A round with one delivery in slot 0 and nobody else coming. */
 function deliveryRound() {
-  const s = createRound(10, baseStats, 7);
+  const s = createRound(10, baseStats, 7, { seconds: 200 });
   s.nextSpawnIn = 999;
   const d = createDelivery(1, getLevelSpec(10), createRng(2), 1, 0);
   s.slots[0] = d;
   return { s, d };
 }
 
-test('a delivery ticket comes first; the rider shows up later and only waits a short time', () => {
+test('a delivery ticket comes first; the rider shows up 5 s later and waits like any customer', () => {
   const { s, d } = deliveryRound();
   expect(d.regular).toBe('rider');
-  expect(d.delivery!.arriveIn).toBeGreaterThan(8);
-  expect(d.patienceMax).toBeCloseTo(RIDER_WAIT_SEC);
+  expect(d.delivery!.arriveIn).toBe(RIDER_ARRIVE_SEC);
+  expect(RIDER_ARRIVE_SEC).toBe(5);
+  const spec = getLevelSpec(10);
+  expect(d.patienceMax).toBeCloseTo(spec.patienceSec * (1 + 0.4 * (d.order.items.length - 1)));
   const arriveIn = d.delivery!.arriveIn;
   let events: ReturnType<typeof tick> = [];
   while (d.delivery!.arriveIn > 0) events = tick(s, 0.1);
   expect(d.patienceLeft).toBe(d.patienceMax); // no waiting before he arrives
   expect(events).toContainEqual({ type: 'rider', slot: 0 });
-  expect(s.timeLeft).toBeCloseTo(45 - arriveIn, 0);
+  expect(s.timeLeft).toBeCloseTo(200 - arriveIn, 0);
 });
 
 test('a bag packed before the rider comes is taken the moment he arrives, at full tip', () => {
@@ -88,15 +90,16 @@ test('if the rider leaves without the bag, the shop pays a fine', () => {
   s.coins = 100;
   const base = d.order.items.reduce((n, it) => n + itemPrice(it), 0);
   let left: ReturnType<typeof tick>[number] | undefined;
-  for (let i = 0; i < 400 && !left; i++) left = tick(s, 0.1).find((e) => e.type === 'leave');
+  for (let i = 0; i < 1500 && !left; i++) left = tick(s, 0.1).find((e) => e.type === 'leave');
   expect(left).toMatchObject({ type: 'leave', slot: 0, fine: Math.round(base * DELIVERY_FINE) });
   expect(s.coins).toBe(100 - Math.round(base * DELIVERY_FINE));
   expect(s.tally.regulars).toEqual({});
+  expect(s.lost).toBe(1);
 });
 
 test('the fine never takes coins below zero', () => {
   const { s } = deliveryRound();
-  for (let i = 0; i < 400; i++) tick(s, 0.1);
+  for (let i = 0; i < 1500; i++) tick(s, 0.1);
   expect(s.coins).toBe(0);
 });
 
@@ -107,14 +110,16 @@ test('deliveries start at level 8 and only one is out at a time; regulars visit 
       const s = createRound(level, baseStats, seed);
       for (let i = 0; i < 450; i++) {
         for (const e of tick(s, 0.1)) {
+          // the phone is answered at once here
+          if (e.type === 'call') { deliveries++; continue; }
           if (e.type !== 'arrive') continue;
-          if (e.customer.delivery) deliveries++;
-          else if (e.customer.regular) regulars++;
+          if (e.customer.regular) regulars++;
           // nobody is served here, so the slots fill: drop arrivals to keep spawning
           const slot = e.slot;
           if (!e.customer.delivery) s.slots[slot] = null;
         }
-        maxOut = Math.max(maxOut, s.slots.filter((c) => c?.delivery).length);
+        if (s.call) answerCall(s);
+        maxOut = Math.max(maxOut, s.slots.filter((c) => c?.delivery).length + (s.call ? 1 : 0));
       }
     }
     return { deliveries, regulars, maxOut };
@@ -124,6 +129,48 @@ test('deliveries start at level 8 and only one is out at a time; regulars visit 
   expect(late.deliveries).toBeGreaterThan(5);
   expect(late.maxOut).toBe(1);
   expect(late.regulars).toBeGreaterThan(5);
+});
+
+/** A round at level 12 with the phone ringing for a delivery, slot 0 kept for it. */
+function ringingRound() {
+  const s = createRound(12, baseStats, 3);
+  s.nextSpawnIn = 999;
+  const d = createDelivery(1, getLevelSpec(12), createRng(2), 1, 0);
+  s.call = { slot: 0, customer: d, ringLeft: CALL_RING_SEC };
+  return { s, d };
+}
+
+test('a delivery starts as a ringing phone: no ticket until it is answered', () => {
+  const { s, d } = ringingRound();
+  const events = [...tick(s, 1), ...tick(s, 1)];
+  expect(events.some((e) => e.type === 'arrive')).toBe(false);
+  expect(s.slots[0]).toBeNull();
+  expect(d.delivery!.arriveIn).toBe(RIDER_ARRIVE_SEC); // the rider has not set off
+  expect(answerCall(s)).toEqual([{ type: 'arrive', slot: 0, customer: d }]);
+  expect(s.slots[0]).toBe(d);
+  expect(s.call).toBeNull();
+  expect(answerCall(s)).toEqual([]);
+});
+
+test('a call left ringing hangs up by itself: no order, no fine, nobody lost', () => {
+  const { s } = ringingRound();
+  s.coins = 50;
+  const events: ReturnType<typeof tick> = [];
+  for (let t = 0; t < CALL_RING_SEC + 0.2; t += 0.1) events.push(...tick(s, 0.1));
+  expect(events).toContainEqual({ type: 'callMissed' });
+  expect(s.call).toBeNull();
+  expect(s.slots[0]).toBeNull();
+  expect(s.coins).toBe(50);
+  expect(s.lost).toBe(0);
+});
+
+test('while the phone rings, its slot is kept free for the delivery', () => {
+  const { s } = ringingRound();
+  s.slots[1] = createRegular(5, 'boy', getLevelSpec(12), createRng(1), 1, 0);
+  s.slots[2] = createRegular(6, 'grandma', getLevelSpec(12), createRng(1), 1, 0);
+  s.nextSpawnIn = 0;
+  expect(tick(s, 0.1).some((e) => e.type === 'arrive')).toBe(false);
+  expect(s.slots[0]).toBeNull();
 });
 
 test('friendship is saved and read back', async () => {

@@ -2,7 +2,8 @@ import type { MenuId } from './types';
 
 // ---- Round & scoring ----
 export const ROUND_SECONDS = 45;
-export const STAR_RATIOS = [1, 1.5, 2] as const;
+/** One star at the target, two at 1.5x; the third is two stars with no customer lost (see starsFor). */
+export const STAR_RATIOS = [1, 1.5] as const;
 export const MAX_DT = 0.1;
 
 // ---- Menu unlocks (by level, never bought) ----
@@ -30,7 +31,9 @@ export const SPAWN_STEP = 0.25;
 export const SPAWN_MIN = 3.5;
 /** Spawn interval multiplier per extra average item in an order (bigger orders arrive less often). */
 export const SPAWN_PER_EXTRA_ITEM = 0.5;
-export const TARGET_RATIO = 0.55;
+/** Share of a level's possible takings that earns one star. Was 0.55 until v0.2.13, when twice that
+ * (the old three stars) became one star: upgraded kitchens made three stars too easy. */
+export const TARGET_RATIO = 1.1;
 export const SPECIAL_CHANCE_START = 0.15;
 export const SPECIAL_CHANCE_STEP = 0.01;
 export const SPECIAL_CHANCE_MAX = 0.35;

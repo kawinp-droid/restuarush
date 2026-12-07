@@ -15,6 +15,8 @@ const SOUNDS = {
   lose: [0.8, 0, 300, 0.05, 0.2, 0.4, 2, 1, -6, 0, -60, 0.1],
   tick: [0.5, 0, 1200, 0, 0.01, 0.04, 1, 2],
   go: [0.9, 0, 660, 0.02, 0.12, 0.25, 1, 1.3, 0, 0, 440, 0.06],
+  // the shop phone: a fast trill
+  ring: [0.45, 0, 1250, 0, 0.32, 0.04, 0, 1, 0, 0, 0, 0, 0, 0, 22],
 } satisfies Record<string, number[]>;
 
 export type SfxName = keyof typeof SOUNDS;

@@ -8,7 +8,7 @@ import { baseStats } from './helpers';
 test('level 1 values', () => {
   expect(getLevelSpec(1)).toMatchObject({
     level: 1, patienceSec: 40, spawnIntervalSec: 9, maxItemsPerOrder: 1, maxToppings: 1,
-    menu: ['burger'], specialChance: 0, targetCoins: 30,
+    menu: ['burger'], specialChance: 0, targetCoins: 60,
   });
 });
 

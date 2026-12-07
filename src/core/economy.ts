@@ -40,10 +40,8 @@ export function customerPayout(
   return Math.round((base + tipFor(base, patienceFraction, tipMult)) * comboMultiplier(combo));
 }
 
-export function starsFor(coins: number, target: number): Stars {
-  let stars: Stars = 0;
-  STAR_RATIOS.forEach((r, i) => {
-    if (coins >= target * r) stars = (i + 1) as Stars;
-  });
-  return stars;
+/** `lost`: customers who walked out (riders included) this round. */
+export function starsFor(coins: number, target: number, lost: number): Stars {
+  const met = STAR_RATIOS.filter((r) => coins >= target * r).length;
+  return (met === STAR_RATIOS.length && lost === 0 ? 3 : met) as Stars;
 }

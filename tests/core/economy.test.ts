@@ -38,11 +38,15 @@ test('customer payout = (price + tip) x combo', () => {
   expect(customerPayout([{ kind: 'burger', toppings: [] }, { kind: 'fries' }], 0, 3, 1)).toBe(19);
 });
 
-test('stars thresholds 1x, 1.5x, 2x target', () => {
-  expect(starsFor(29, 30)).toBe(0);
-  expect(starsFor(30, 30)).toBe(1);
-  expect(starsFor(45, 30)).toBe(2);
-  expect(starsFor(60, 30)).toBe(3);
+test('one star at the target, two at 1.5x, three at 1.5x with no customer lost', () => {
+  expect(starsFor(29, 30, 0)).toBe(0);
+  expect(starsFor(30, 30, 0)).toBe(1);
+  expect(starsFor(44, 30, 0)).toBe(1);
+  expect(starsFor(45, 30, 1)).toBe(2);
+  expect(starsFor(45, 30, 0)).toBe(3);
+  expect(starsFor(9999, 30, 3)).toBe(2);
+  // losing nobody alone is not enough
+  expect(starsFor(30, 30, 0)).toBe(1);
 });
 
 test('fried chicken sells for 12', () => {

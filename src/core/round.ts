@@ -6,7 +6,7 @@ import { helperWork, helpersTick, type HelperSpot, type HelperWork } from './hel
 import { getLevelSpec, type LevelSpec } from './levels';
 import type { RoundTally } from './missions';
 import { isComplete, tryServe } from './order';
-import { DELIVERY_CHANCE, DELIVERY_FINE, DELIVERY_FROM_LEVEL, friendLevel, pickRegular, type Friends, type RegularId } from './regulars';
+import { CALL_RING_SEC, DELIVERY_CHANCE, DELIVERY_FINE, DELIVERY_FROM_LEVEL, friendLevel, pickRegular, type Friends, type RegularId } from './regulars';
 import { createRng, type Rng } from './rng';
 import {
   createFryer, createGrill, createIceCream, createOven, createSoda, fryerTick, grillTick, iceTick, ovenTick, sodaTick,
@@ -18,6 +18,9 @@ export type RoundEvent =
   | { type: 'arrive'; slot: number; customer: Customer }
   /** `fine`: what a rider leaving without his bag cost the shop. */
   | { type: 'leave'; slot: number; customerId: number; fine?: number }
+  /** The phone rings with a delivery order (answer with answerCall); `callMissed`: it rang out. */
+  | { type: 'call' }
+  | { type: 'callMissed' }
   /** The rider for the delivery ticket in this slot has arrived. */
   | { type: 'rider'; slot: number }
   /** The server helper handed a dish to the customer in this slot. */
@@ -56,6 +59,10 @@ export interface RoundState {
   friends: Friends;
   /** Helpers working this round (hired for the day). */
   helpers: HelperWork[];
+  /** Customers who walked out (riders included); any at all costs the third star. */
+  lost: number;
+  /** A delivery on the phone, not answered yet; `slot` is kept free for its ticket. */
+  call: { slot: number; customer: Customer; ringLeft: number } | null;
 }
 
 export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: { spot: HelperSpot; level: number }[] }
@@ -90,6 +97,8 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     tally: { customers: 0, coins: 0, items: {}, regulars: {} },
     friends: opts.friends ?? {},
     helpers: (opts.helpers ?? []).map((h) => helperWork(h.spot, h.level)),
+    lost: 0,
+    call: null,
   };
 }
 
@@ -111,7 +120,7 @@ function newArrival(s: RoundState): Customer {
   const here = s.slots.filter((c): c is Customer => c !== null);
   const level = (r: RegularId) => friendLevel(s.friends[r] ?? 0);
   const pm = s.stats.patienceMult;
-  if (s.spec.level >= DELIVERY_FROM_LEVEL && !here.some((c) => c.delivery) && s.rng() < DELIVERY_CHANCE) {
+  if (s.spec.level >= DELIVERY_FROM_LEVEL && !s.call && !here.some((c) => c.delivery) && s.rng() < DELIVERY_CHANCE) {
     return createDelivery(id, s.spec, s.rng, pm, level('rider'));
   }
   const who = pickRegular(s.spec, s.rng, here.flatMap((c) => (c.regular ? [c.regular] : [])));
@@ -121,12 +130,26 @@ function newArrival(s: RoundState): Customer {
 
 function trySpawn(s: RoundState, events: RoundEvent[]): void {
   if (s.nextSpawnIn > EPS) return;
-  const slot = s.slots.indexOf(null);
+  const slot = s.slots.findIndex((c, i) => c === null && i !== s.call?.slot);
   if (slot < 0) return; // wait until someone leaves
   const customer = newArrival(s);
-  s.slots[slot] = customer;
   s.nextSpawnIn = s.spec.spawnIntervalSec * s.stats.spawnMult * (0.75 + 0.5 * s.rng());
+  if (customer.delivery) {
+    s.call = { slot, customer, ringLeft: CALL_RING_SEC };
+    events.push({ type: 'call' });
+    return;
+  }
+  s.slots[slot] = customer;
   events.push({ type: 'arrive', slot, customer });
+}
+
+/** Pick up the ringing phone: the delivery ticket goes up and the rider sets off. */
+export function answerCall(s: RoundState): RoundEvent[] {
+  const c = s.call;
+  if (!c || s.ended) return [];
+  s.call = null;
+  s.slots[c.slot] = c.customer;
+  return [{ type: 'arrive', slot: c.slot, customer: c.customer }];
 }
 
 export function tick(s: RoundState, rawDt: number): RoundEvent[] {
@@ -159,6 +182,7 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
     c.patienceLeft = Math.max(0, c.patienceLeft - dt);
     if (c.patienceLeft <= EPS) {
       s.slots[slot] = null;
+      s.lost += 1;
       s.combo = Math.floor(s.combo * s.stats.comboKeep);
       if (c.delivery) {
         const fine = Math.round(c.order.items.reduce((n, it) => n + itemPrice(it), 0) * DELIVERY_FINE);
@@ -167,11 +191,18 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
       } else events.push({ type: 'leave', slot, customerId: c.id });
     }
   });
+  if (s.call) {
+    s.call.ringLeft -= dt;
+    if (s.call.ringLeft <= EPS) {
+      s.call = null;
+      events.push({ type: 'callMissed' });
+    }
+  }
   s.nextSpawnIn -= dt;
   trySpawn(s, events);
   if (s.timeLeft <= EPS) {
     s.ended = true;
-    events.push({ type: 'end', coins: s.coins, stars: s.scored ? starsFor(s.coins, s.spec.targetCoins) : 0 });
+    events.push({ type: 'end', coins: s.coins, stars: s.scored ? starsFor(s.coins, s.spec.targetCoins, s.lost) : 0 });
   }
   return events;
 }

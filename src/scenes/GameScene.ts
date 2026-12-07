@@ -5,7 +5,9 @@ import { themeArt, themeReady } from '../view/themes';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping, type PizzaPrep } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
-import { createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
+import { answerCall, createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
+import { CALL_RING_SEC } from '../core/regulars';
+import { PhoneView } from '../view/PhoneView';
 import {
   fryerStart, fryerTakePortion, grillFlip, grillPlaceAt, grillTake, grillTrash, iceAddScoop, iceHoldEnd, iceMachinePress, iceScoops, iceTake,
   ovenInsert, ovenTake, ovenTrash, prepRest, prepTake, sodaPress, sodaTake,
@@ -85,6 +87,8 @@ export class GameScene extends Phaser.Scene {
   private lastSec = -1;
   private lastCombo = 0;
   private hint: Phaser.GameObjects.Text | null = null;
+  /** The phone ringing with a delivery order, while it rings. */
+  private phone: PhoneView | null = null;
 
   constructor() {
     super('Game');
@@ -103,6 +107,7 @@ export class GameScene extends Phaser.Scene {
     this.lastSec = -1;
     this.lastCombo = 0;
     this.hint = null;
+    this.phone = null;
   }
 
   protected stats() {
@@ -699,6 +704,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.frozen) return;
     this.handle(tick(this.s, deltaMs / 1000));
+    if (this.phone && this.s.call) this.phone.sync(this.s.call.ringLeft / CALL_RING_SEC);
     this.syncAll();
   }
 
@@ -712,6 +718,14 @@ export class GameScene extends Phaser.Scene {
         case 'served':
           sfx('serve');
           burst(this, this.xs[e.slot], 200, 8);
+          break;
+        case 'call':
+          this.phone?.close(false);
+          this.phone = new PhoneView(this, this.edgeL + 100, H - 116, () => this.answerPhone(), () => this.frozen);
+          break;
+        case 'callMissed':
+          this.phone?.close(false);
+          this.phone = null;
           break;
         case 'rider':
           this.customers[e.slot]?.riderArrive();
@@ -738,6 +752,15 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Tapped the ringing phone: the delivery ticket goes up and the rider sets off. */
+  private answerPhone(): void {
+    if (this.frozen || this.finished) return;
+    this.phone?.close(true);
+    this.phone = null;
+    sfx('ready');
+    this.handle(answerCall(this.s));
+  }
+
   private customerView(slot: number, c: Customer): CustomerView {
     return new CustomerView(this, this.xs[slot], c, c.regular ? friendLevel(this.s.friends[c.regular] ?? 0) : 0);
   }
@@ -759,6 +782,8 @@ export class GameScene extends Phaser.Scene {
 
   private finish(coins: number, stars: 0 | 1 | 2 | 3): void {
     this.finished = true;
+    this.phone?.close(false);
+    this.phone = null;
     // Save right away: the app may be closed or evicted while the banner shows.
     const endless = this.mode === 'endless';
     let missionsDone = 0;
@@ -787,7 +812,7 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(1300, () => {
       this.input.enabled = true;
       const helpers = this.s.helpers.map((h) => ({ spot: h.spot, done: h.done }));
-      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp, helpers } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp, helpers });
+      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp, helpers } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp, helpers, lost: this.s.lost });
     });
   }
 

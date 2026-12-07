@@ -1,6 +1,6 @@
 import { BIG_ORDER_PATIENCE, IMPATIENT_PATIENCE, IMPATIENT_TIP, PATIENCE_PER_EXTRA_ITEM } from './config';
 import type { LevelSpec } from './levels';
-import { friendTip, regularDef, RIDER_ARRIVE_PER_ITEM, RIDER_ARRIVE_SEC, RIDER_WAIT_SEC, type RegularId } from './regulars';
+import { friendTip, regularDef, RIDER_ARRIVE_SEC, type RegularId } from './regulars';
 import { BIG_ORDER_MENU, createOrder, MAX_SLOTS, orderSlots, type Order } from './order';
 import { pick, randInt, type Rng } from './rng';
 import type { CustomerType, MenuId, OrderItem, PizzaTopping, Topping } from './types';
@@ -14,7 +14,7 @@ export interface Customer {
   tipMult: number;
   /** Set for a regular customer (and for a delivery: the rider). */
   regular?: RegularId;
-  /** Delivery order: a ticket and a bag until the rider arrives; patience only runs once he is here. */
+  /** Delivery order (taken on the phone): a ticket and a bag until the rider arrives; patience only runs once he is here. */
   delivery?: { arriveIn: number };
 }
 
@@ -82,12 +82,12 @@ export function createRegular(id: number, who: RegularId, spec: LevelSpec, rng: 
   return { ...c, type: 'normal', order: createOrder(items), regular: who, tipMult: friendTip(level) };
 }
 
-/** A delivery order: the ticket shows now, the rider comes later and waits only a short time. */
+/** A delivery order: the ticket shows once the phone is answered, the rider comes 5 s later and then waits like anyone. */
 export function createDelivery(id: number, spec: LevelSpec, rng: Rng, patienceMult: number, level: number): Customer {
   const items = generateOrderItems(spec, rng, 'normal');
-  const patienceMax = RIDER_WAIT_SEC * patienceMult;
+  const patienceMax = spec.patienceSec * patienceMult * (1 + PATIENCE_PER_EXTRA_ITEM * (items.length - 1));
   return {
     id, type: 'normal', order: createOrder(items), patienceMax, patienceLeft: patienceMax, tipMult: friendTip(level),
-    regular: 'rider', delivery: { arriveIn: RIDER_ARRIVE_SEC + RIDER_ARRIVE_PER_ITEM * (items.length - 1) },
+    regular: 'rider', delivery: { arriveIn: RIDER_ARRIVE_SEC },
   };
 }

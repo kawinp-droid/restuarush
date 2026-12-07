@@ -7,12 +7,13 @@ import type { Stars } from '../core/types';
 import { sfx } from '../audio';
 import { getSave } from '../saveStore';
 import { W } from '../view/layout';
-import { burst, button, COLORS, nightBg, panel, text } from '../view/ui';
+import { burst, button, COLORS, nightBg, panel, text, TXT } from '../view/ui';
+import { showLevelRules } from '../view/levelRules';
 import { t, type TextKey } from '../i18n';
 import type { FriendReward } from '../core/regulars';
 import type { HelperSpot } from '../core/helpers';
 
-export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[]; /** What each hired helper did. */ helpers?: { spot: HelperSpot; done: number }[] }
+export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[]; /** What each hired helper did. */ helpers?: { spot: HelperSpot; done: number }[]; /** Customers who walked out (costs the third star). */ lost?: number }
 
 export class ResultScene extends Phaser.Scene {
   constructor() {
@@ -80,11 +81,13 @@ export class ResultScene extends Phaser.Scene {
     text(this, W / 2 + 20, 400, t('result.earned', { n: coins }), 40, '#ffffff', true);
     text(this, W / 2, 452, t('result.goalTotal', { target, total: wallet }), 28, '#c9bdf0');
     if (!passed) text(this, W / 2, 490, t('result.keepCoins'), 24, '#c9bdf0');
+    else if (stars < 3 && (data.lost ?? 0) > 0) text(this, W / 2, 490, t('result.lost', { n: data.lost ?? 0 }), 24, TXT.pink);
 
     const canNext = passed && (LEVEL_CAP === null || level < LEVEL_CAP);
     const row: [string, () => void, number][] = [];
-    if (canNext) row.push([t('result.next'), () => this.scene.start('Game', { mode: 'challenge', level: level + 1 }), COLORS.lettuce]);
-    row.push([t('result.retry'), () => this.scene.start('Game', { mode: 'challenge', level }), canNext ? 0xffffff : COLORS.tomato]);
+    const play = (l: number) => showLevelRules(this, l, () => this.scene.start('Game', { mode: 'challenge', level: l }));
+    if (canNext) row.push([t('result.next'), () => play(level + 1), COLORS.lettuce]);
+    row.push([t('result.retry'), () => play(level), canNext ? 0xffffff : COLORS.tomato]);
     row.push([t('common.upgrades'), () => this.scene.start('Shop', { from: 'Result', level }), COLORS.mustard]);
     row.push([t('common.home'), () => this.scene.start('Menu'), 0xffffff]);
     const bw = 220, gap = 20;

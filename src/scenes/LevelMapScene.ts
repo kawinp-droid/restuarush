@@ -8,6 +8,7 @@ import { getSave } from '../saveStore';
 import { H, W } from '../view/layout';
 import { button, COLORS, nightBg, shade, text } from '../view/ui';
 import { coinBadge } from './MenuScene';
+import { RULES_NAME, showLevelRules } from '../view/levelRules';
 import { t } from '../i18n';
 
 const COLS = 7;
@@ -52,7 +53,7 @@ export class LevelMapScene extends Phaser.Scene {
     list.y = Math.max(minY, Math.min(0, H / 2 - (TOP + 90 + Math.floor((unlocked - 1) / COLS) * (CELL + 20))));
     this.input.on('pointerdown', () => { this.dragDist = 0; });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!p.isDown) return;
+      if (!p.isDown || this.children.getByName(RULES_NAME)) return;
       const dy = p.y - p.prevPosition.y;
       this.dragDist += Math.abs(dy);
       list.y = Phaser.Math.Clamp(list.y + dy, minY, 0);
@@ -82,7 +83,7 @@ export class LevelMapScene extends Phaser.Scene {
       c.setInteractive({ useHandCursor: true });
       c.on('pointerup', () => {
         if (this.dragDist > 12) return;
-        this.scene.start('Game', { mode: 'challenge', level });
+        showLevelRules(this, level, () => this.scene.start('Game', { mode: 'challenge', level }));
       });
     }
     return c;

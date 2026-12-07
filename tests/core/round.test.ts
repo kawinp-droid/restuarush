@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { getLevelSpec } from '../../src/core/levels';
-import { createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../../src/core/round';
+import { answerCall, createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../../src/core/round';
 import { comboMultiplier } from '../../src/core/economy';
 import type { OrderItem } from '../../src/core/types';
 import { baseStats } from './helpers';
@@ -177,6 +177,23 @@ test('custom length, unscored round ends with 0 stars', () => {
   expect(ends[0]).toMatchObject({ stars: 0 });
 });
 
+test('a customer walking out is counted as lost, and costs the third star', () => {
+  const s = createRound(1, baseStats, 1, { seconds: 120 });
+  s.nextSpawnIn = 0;
+  const left = advance(s, 119.9).filter((e) => e.type === 'leave');
+  expect(left.length).toBeGreaterThan(0);
+  expect(s.lost).toBe(left.length);
+  s.coins = s.spec.targetCoins * 2;
+  expect(advance(s, 0.2).find((e) => e.type === 'end')).toMatchObject({ stars: 2 });
+});
+
+test('with no one lost and 1.5x the target, the round ends with three stars', () => {
+  const s = createRound(1, baseStats, 1, { seconds: 1 });
+  s.nextSpawnIn = 999;
+  s.coins = Math.ceil(s.spec.targetCoins * 1.5);
+  expect(advance(s, 1.1).find((e) => e.type === 'end')).toMatchObject({ stars: 3 });
+});
+
 test('a custom spec replaces the level spec', () => {
   const spec = { ...getLevelSpec(5), targetCoins: 0 };
   expect(createRound(1, baseStats, 1, { spec }).spec).toEqual(spec);
@@ -205,4 +222,20 @@ test('each pizza board has its own prep', () => {
   s.pizzaPreps[1].hasBase = true;
   expect(s.pizzaPreps[0].hasBase).toBe(false);
   expect(createRound(16, baseStats, 1).pizzaPreps.length).toBe(1);
+});
+
+test('balance: with no upgrades, serving every order the moment it comes reaches two stars', () => {
+  for (const level of [5, 12, 25, 40]) {
+    let total = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = createRound(level, baseStats, seed);
+      while (!s.ended) {
+        const events = tick(s, 0.1);
+        if (events.some((e) => e.type === 'call')) events.push(...answerCall(s));
+        for (const e of events) if (e.type === 'arrive') for (const it of [...e.customer.order.items]) serve(s, e.slot, it);
+      }
+      total += s.coins / s.spec.targetCoins;
+    }
+    expect(total / 10, `level ${level}`).toBeGreaterThanOrEqual(1.5);
+  }
 });

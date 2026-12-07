@@ -29,11 +29,10 @@ export const FRIEND_TIP_STEP = 0.25;
 export const DELIVERY_FROM_LEVEL = 8;
 /** Chance a new arrival is a delivery order (when none is out). */
 export const DELIVERY_CHANCE = 0.15;
-/** Time from the ticket appearing to the rider arriving, plus this much per extra item. */
-export const RIDER_ARRIVE_SEC = 14;
-export const RIDER_ARRIVE_PER_ITEM = 4;
-/** How long the rider waits once he is here. */
-export const RIDER_WAIT_SEC = 7;
+/** A delivery starts as a phone ringing; unanswered this long, it hangs up (no order, nothing lost). */
+export const CALL_RING_SEC = 6;
+/** Time from answering the phone to the rider arriving. Once here he waits as long as any customer. */
+export const RIDER_ARRIVE_SEC = 5;
 /** Share of the order's price the shop pays when the rider leaves without the bag. */
 export const DELIVERY_FINE = 0.5;
 
