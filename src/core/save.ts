@@ -25,6 +25,8 @@ export interface SaveData {
   lang: 'th' | 'en';
   /** Tutorials already shown (see core/tutorial). */
   tutorials: TutorialId[];
+  /** First-time tips already shown in a round: the secret critic, the delivery phone. */
+  tips: TipId[];
   /** Today's missions (core/missions); null until first made. */
   daily: DailyMissions | null;
   /** Shop decor bought and put up (core/decor). */
@@ -44,7 +46,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {},
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {},
   };
 }
 
@@ -95,7 +97,17 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.helperLevels = parseHelperLevels(raw.helperLevels);
   // saves from before tutorials: skip what the player has already got past
   out.tutorials = Array.isArray(raw.tutorials) ? [...new Set(raw.tutorials.filter(isTutorialId))] : seenFromProgress(out);
+  out.tips = Array.isArray(raw.tips) ? [...new Set(raw.tips.filter(isTipId))] : [];
   return out;
+}
+
+export const TIP_IDS = ['critic', 'phone'] as const;
+export type TipId = (typeof TIP_IDS)[number];
+const isTipId = (v: unknown): v is TipId => (TIP_IDS as readonly unknown[]).includes(v);
+
+/** The save with `id` marked as shown. */
+export function markTip(save: SaveData, id: TipId): SaveData {
+  return save.tips.includes(id) ? save : { ...save, tips: [...save.tips, id] };
 }
 
 export function writeSave(storage: Pick<Storage, 'setItem'>, data: SaveData): void {

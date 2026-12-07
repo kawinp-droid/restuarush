@@ -141,3 +141,11 @@ test('levels above an upgrade max are refunded: a 6-slot grill becomes 4 and pay
   expect(s.upgrades).toEqual({ grillSlots: 2, plate2: 1 });
   expect(s.coins).toBe(100 + 385 + 615);
 });
+
+test('first-time tips (the critic, the phone) are saved once seen; unknown ones are dropped', async () => {
+  const { markTip } = await import('../../src/core/save');
+  expect(defaultSave().tips).toEqual([]);
+  const once = markTip(markTip(defaultSave(), 'critic'), 'critic');
+  expect(once.tips).toEqual(['critic']);
+  expect(loadSave(store(JSON.stringify({ ...defaultSave(), tips: ['phone', 'bogus', 'phone'] }))).tips).toEqual(['phone']);
+});

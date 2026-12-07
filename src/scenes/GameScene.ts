@@ -17,7 +17,7 @@ import { kitchenStats } from '../core/upgrades';
 import { applyDecor } from '../core/decor';
 import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
-import { highestUnlockedLevel, recordEndless, recordRound } from '../core/save';
+import { highestUnlockedLevel, markTip, recordEndless, recordRound, type TipId } from '../core/save';
 import { addProgress, dayKey, refreshDaily } from '../core/missions';
 import { endlessSpec } from '../core/endless';
 import { addFriendship, friendLevel, type FriendReward } from '../core/regulars';
@@ -43,8 +43,8 @@ import {
   currentStep, pendingTutorials, practiceTick, TUTORIALS, tutorialRound, tutorialsLearned, type TutAct, type TutorialId, type TutSpot, type TutStep,
 } from '../core/tutorial';
 import { TutorialView } from '../view/TutorialView';
-import { burst, button, COLORS, shade, text, tile, TXT } from '../view/ui';
-import { t } from '../i18n';
+import { burst, button, COLORS, panel, shade, text, tile, TXT } from '../view/ui';
+import { t, type TextKey } from '../i18n';
 
 /** Challenge plays a numbered level; open-shop (endless) plays timed rounds with no target. */
 export interface GameData { level?: number; mode?: 'challenge' | 'endless' }
@@ -751,7 +751,10 @@ export class GameScene extends Phaser.Scene {
         case 'arrive':
           this.customers[e.slot]?.destroy();
           this.customers[e.slot] = this.customerView(e.slot, e.customer);
-          if (e.customer.type === 'critic') this.criticSay(this.xs[e.slot], t('critic.came'), TXT.gold);
+          if (e.customer.type === 'critic') {
+            this.criticSay(this.xs[e.slot], t('critic.came'), TXT.gold);
+            this.firstTip('critic');
+          }
           break;
         case 'served':
           sfx('serve');
@@ -760,6 +763,7 @@ export class GameScene extends Phaser.Scene {
         case 'call':
           this.phone?.close(false);
           this.phone = new PhoneView(this, this.edgeL + 100, H - 116, () => this.answerPhone(), () => this.frozen);
+          this.firstTip('phone');
           break;
         case 'rushStart':
           this.rushStart();
@@ -798,6 +802,29 @@ export class GameScene extends Phaser.Scene {
           break;
       }
     }
+  }
+
+  /**
+   * The first time the phone rings or the critic walks in: the round stops for a card on how it
+   * works, once per save.
+   */
+  private firstTip(id: TipId): void {
+    if (getSave().tips.includes(id) || this.finished || this.pauseLayer || this.tut) return;
+    updateSave((sv) => markTip(sv, id));
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
+    const box = panel(this, W / 2, H / 2 + 10, 1000, 520);
+    const pic = fit(this.add.image(W / 2 - 370, H / 2 - 10, id === 'critic' ? 'critic_ok' : 'regular_3_happy'), 200, 260);
+    const head = text(this, W / 2 + 90, H / 2 - 190, t(`tip.${id}.title`), 48, TXT.gold, true);
+    const lines = [1, 2, 3, 4].map((n) => text(this, W / 2 - 250, H / 2 - 115 + (n - 1) * 62, t(`tip.${id}.${n}` as TextKey), 27, '#ffffff', true).setOrigin(0, 0.5));
+    const ok = button(this, W / 2 + 90, H / 2 + 190, t('tip.ok'), () => {
+      this.pauseLayer?.destroy();
+      this.pauseLayer = null;
+    }, { w: 320, h: 88, size: 38, fill: COLORS.lettuce });
+    this.pauseLayer = this.add.container(0, 0, [bg, box, pic, head, ...lines, ok]).setDepth(200);
+    box.setScale(0.9);
+    this.tweens.add({ targets: box, scale: 1, duration: 200, ease: 'Back.Out' });
   }
 
   /** Rush hour: a banner sweeps across, the music speeds up, and a tag in the top bar counts down. */
