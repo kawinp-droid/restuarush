@@ -42,6 +42,8 @@ export const SPECIAL_CHANCE_MAX = 0.35;
 export const IMPATIENT_PATIENCE = 0.6;
 export const IMPATIENT_TIP = 2;
 export const BIG_ORDER_PATIENCE = 1.3;
+/** The secret critic waits a little less than most. */
+export const CRITIC_PATIENCE = 0.85;
 
 // ---- Stations (base values before upgrades) ----
 export const GRILL_COOK_SEC = 4;

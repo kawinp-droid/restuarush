@@ -156,13 +156,22 @@ export class GameScene extends Phaser.Scene {
 
     const targets = () => this.dropTargets();
     this.grillV = new GrillView(this, this.s.grill, stats, {
-      targets: () => [...this.dropTargets(), ...this.plateTargets()],
+      targets: () => [...this.dropTargets(), ...this.plateTargets(), ...this.prepTargets()],
       onTapSlot: (i) => { if (this.may('grill')) this.tapGrill(i); },
       onPattyDrop: (i, t) => {
         if (t.id === 'trash') {
           if (!grillTrash(this.s.grill, i)) return false;
           sfx('trash');
           return true;
+        }
+        // the critic's pizza: a grilled patty as a topping
+        const prep = this.prepAt(t);
+        if (prep) {
+          if (!this.may(null)) return false;
+          if (this.s.grill.slots[i]?.phase === 'done' && prepAddTopping(prep, 'meat', this.s.spec.pizzaSteps) && grillTake(this.s.grill, i)) { sfx('tap'); return true; }
+          sfx('reject');
+          shake(this, this.ovenV.prepCs[Number(t.id.slice(4))]);
+          return false;
         }
         // a grilled patty dropped on a plate
         if (!t.id.startsWith('plate') || !this.may('grill')) return false;
@@ -176,7 +185,8 @@ export class GameScene extends Phaser.Scene {
       },
     });
     this.fryerV = new FryerView(this, this.s.fryers, stats, {
-      targets,
+      // fries may also go into a burger (the critic's odd dish)
+      targets: () => [...this.dropTargets(), ...this.plateTargets()],
       fryerTargets: () => this.s.fryers.map((_, i) => ({ id: `fryer${i}`, bounds: () => this.fryerV.fryerBounds(i) })),
       onTileTap: (tl) => this.dragHint(tl),
       onRawDrop: (food, t) => {
@@ -189,6 +199,13 @@ export class GameScene extends Phaser.Scene {
       },
       onFriedDrop: (i, t) => {
         const f = this.s.fryers[i];
+        if (t.id.startsWith('plate')) {
+          const pi = Number(t.id.slice(5));
+          if (this.may(null) && f.food === 'fries' && plateAdd(this.s.plates[pi], 'fries')) { fryerTakePortion(f); selectPlate(this.s, pi); sfx('tap'); return true; }
+          sfx('reject');
+          shake(this, this.asmV.foods[pi]);
+          return false;
+        }
         return this.may('fries') && this.dropServe(t, { kind: f.food }, () => fryerTakePortion(f));
       },
     });
@@ -252,7 +269,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.ovenV = new OvenView(this, () => this.s.pizzaPreps, this.s.ovens, stats, this.s.spec.pizzaSteps, {
       targets,
-      prepTargets: () => this.s.pizzaPreps.map((_, i) => ({ id: `prep${i}`, bounds: () => this.ovenV.prepBounds(i) })),
+      prepTargets: () => this.prepTargets(),
+      plateTargets: () => this.plateTargets(),
       onTileTap: (tl) => this.dragHint(tl),
       onDoughDrop: (t) => {
         const prep = this.prepAt(t);
@@ -262,6 +280,7 @@ export class GameScene extends Phaser.Scene {
         return false;
       },
       onToppingDrop: (tp: PizzaTopping, t) => {
+        if (t.id.startsWith('plate')) return this.oddOnPlate(tp === 'pepperoni' ? 'pepperoni' : 'mushroom', t);
         const prep = this.prepAt(t);
         if (!has('pizza') || !this.may(tp === 'pepperoni' ? tp : null) || !prep) return false;
         if (prepAddTopping(prep, tp, this.s.spec.pizzaSteps)) { sfx('tap'); return true; }
@@ -270,6 +289,7 @@ export class GameScene extends Phaser.Scene {
         return false;
       },
       onLayerDrop: (layer, t) => {
+        if (t.id.startsWith('plate')) return layer === 'cheese' && this.oddOnPlate('cheese', t);
         const prep = this.prepAt(t);
         if (!has('pizza') || !this.may(layer) || !prep) return false;
         const steps = this.s.spec.pizzaSteps;
@@ -604,6 +624,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Plates as drop targets for ingredients and grilled patties. */
+  private prepTargets(): DropTarget[] {
+    return this.s.pizzaPreps.map((_, i) => ({ id: `prep${i}`, bounds: () => this.ovenV.prepBounds(i) }));
+  }
+
+  /** Something from the pizza station put on a burger (the critic's odd dishes). */
+  private oddOnPlate(part: 'cheese' | 'mushroom' | 'pepperoni', t: DropTarget): boolean {
+    const pi = Number(t.id.slice(5));
+    if (this.may(null) && plateAdd(this.s.plates[pi], part)) { selectPlate(this.s, pi); sfx('tap'); return true; }
+    sfx('reject');
+    shake(this, this.asmV.foods[pi]);
+    return false;
+  }
+
   private plateTargets(): DropTarget[] {
     return this.s.plates.map((_, i) => ({ id: `plate${i}`, bounds: () => this.asmV.plateBounds(i) }));
   }
@@ -718,6 +751,7 @@ export class GameScene extends Phaser.Scene {
         case 'arrive':
           this.customers[e.slot]?.destroy();
           this.customers[e.slot] = this.customerView(e.slot, e.customer);
+          if (e.customer.type === 'critic') this.criticSay(this.xs[e.slot], t('critic.came'), TXT.gold);
           break;
         case 'served':
           sfx('serve');
@@ -744,6 +778,7 @@ export class GameScene extends Phaser.Scene {
           sfx('ready');
           break;
         case 'leave':
+          if (this.customers[e.slot]?.critic) this.criticSay(this.xs[e.slot], t('critic.bad'), TXT.bad);
           this.customers[e.slot]?.leaveAngry();
           this.customers[e.slot] = null;
           sfx('angry');
@@ -751,6 +786,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'paid': {
           const v = this.customers[e.slot];
+          if (v?.critic) { this.criticSay(this.xs[e.slot], t('critic.good'), TXT.gold); burst(this, this.xs[e.slot], 190, 40); }
           v?.leaveHappy();
           this.customers[e.slot] = null;
           burst(this, this.xs[e.slot], 190, 22);
@@ -782,6 +818,13 @@ export class GameScene extends Phaser.Scene {
     this.rushBadge?.destroy();
     this.rushBadge = this.add.container(W / 2 - 250, 32, [g, label]).setDepth(52).setData('label', label);
     this.tweens.add({ targets: this.rushBadge, scale: { from: 1, to: 1.08 }, duration: 400, yoyo: true, repeat: -1 });
+  }
+
+  /** A line from (or about) the secret critic, popping up over his spot at the counter. */
+  private criticSay(x: number, line: string, color: string): void {
+    const s = text(this, Phaser.Math.Clamp(x + 60, this.edgeL + 220, this.edgeR - 220), 250, line, 36, color, true).setStroke('#2a1430', 8).setAlign('center').setDepth(72).setScale(0.3);
+    this.tweens.add({ targets: s, scale: 1, duration: 260, ease: 'Back.Out' });
+    this.tweens.add({ targets: s, alpha: 0, y: 210, delay: 1400, duration: 400, onComplete: () => s.destroy() });
   }
 
   /** Tapped the ringing phone: the delivery ticket goes up and the rider sets off. */

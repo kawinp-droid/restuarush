@@ -18,6 +18,8 @@ export interface OvenHandlers {
   /** A tile was tapped instead of dragged. */
   onTileTap: (tile: Phaser.GameObjects.Container) => void;
   prepTargets: () => DropTarget[];
+  /** Burger plates: cheese, pepperoni and mushroom may go on a burger too (the critic's odd dishes). */
+  plateTargets: () => DropTarget[];
   /** The pizza on board `i` dropped somewhere (an oven or trash). */
   onPrepDrop: (i: number, t: DropTarget) => boolean;
   /** Pizza from oven `i` dropped on a customer, the trash or an empty board. */
@@ -76,18 +78,19 @@ export class OvenView {
     });
 
     // dough, then sauce and cheese when the level asks for them, then the toppings
-    const row: { name: string; ghost: string; size: number; onDrop: (t: DropTarget) => boolean }[] = [
+    const odd = () => [...h.prepTargets(), ...h.plateTargets()];
+    const row: { name: string; ghost: string; size: number; onDrop: (t: DropTarget) => boolean; targets?: () => DropTarget[] }[] = [
       { name: 'dough', ghost: 'pizza_raw_dough', size: 90, onDrop: h.onDoughDrop },
       ...(steps.sauce ? [{ name: 'sauce', ghost: 'tray_sauce', size: 64, onDrop: (t: DropTarget) => h.onLayerDrop('sauce', t) }] : []),
-      ...(steps.cheese ? [{ name: 'cheese', ghost: 'tray_cheese', size: 64, onDrop: (t: DropTarget) => h.onLayerDrop('cheese', t) }] : []),
-      { name: 'pepperoni', ghost: 'pepperoni', size: 52, onDrop: (t: DropTarget) => h.onToppingDrop('pepperoni', t) },
-      { name: 'mushroom', ghost: 'mushroom', size: 56, onDrop: (t: DropTarget) => h.onToppingDrop('mushroom', t) },
+      ...(steps.cheese ? [{ name: 'cheese', ghost: 'tray_cheese', size: 64, onDrop: (t: DropTarget) => h.onLayerDrop('cheese', t), targets: odd }] : []),
+      { name: 'pepperoni', ghost: 'pepperoni', size: 52, onDrop: (t: DropTarget) => h.onToppingDrop('pepperoni', t), targets: odd },
+      { name: 'mushroom', ghost: 'mushroom', size: 56, onDrop: (t: DropTarget) => h.onToppingDrop('mushroom', t), targets: odd },
     ];
     const { xs, size: tileSize } = pizzaTiles(row.length);
-    row.forEach(({ name, ghost, size, onDrop }, i) => {
+    row.forEach(({ name, ghost, size, onDrop, targets }, i) => {
       const t = tile(scene, xs[i], ROW_D_Y, name, () => undefined, tileSize).setDepth(30);
       makeSource(scene, t, {
-        ghost: (gx, gy) => fit(scene.add.image(gx, gy, scene.textures.exists(ghost) ? ghost : name), size, size), targets: h.prepTargets, onDrop, onTap: () => h.onTileTap(t),
+        ghost: (gx, gy) => fit(scene.add.image(gx, gy, scene.textures.exists(ghost) ? ghost : name), size, size), targets: targets ?? h.prepTargets, onDrop, onTap: () => h.onTileTap(t),
       });
       this.tiles[name] = t;
     });

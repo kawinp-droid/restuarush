@@ -2,8 +2,12 @@ import Phaser from 'phaser';
 import type { OrderItem, PizzaTopping, Topping } from '../core/types';
 import { bodyAspect, fit, fitWhole, RASTER, stretch } from './art';
 
-const LAYER: Record<Topping, string> = { lettuce: 'lettuce_layer', tomato: 'tomato_layer', onion: 'onion_layer' };
-const STACK_ORDER: Topping[] = ['lettuce', 'tomato', 'onion'];
+const LAYER: Record<Topping, string> = {
+  lettuce: 'lettuce_layer', tomato: 'tomato_layer', onion: 'onion_layer',
+  cheese: 'cheese_layer', mushroom: 'mushroom_layer', pepperoni: 'pepperoni_layer', fries: 'fries_layer',
+};
+/** Bottom to top above the patty: the critic's odd layers sit on the meat, the vegetables on top. */
+const STACK_ORDER: Topping[] = ['cheese', 'pepperoni', 'mushroom', 'fries', 'lettuce', 'tomato', 'onion'];
 
 /** Width factor, squash (of the art's own height) and overlap with the next layer, per layer. */
 const STYLE: Record<string, { wf: number; sq: number; ov: number }> = {
@@ -12,6 +16,10 @@ const STYLE: Record<string, { wf: number; sq: number; ov: number }> = {
   lettuce_layer: { wf: 1.08, sq: 0.4, ov: 0.55 },
   tomato_layer: { wf: 0.94, sq: 0.38, ov: 0.5 },
   onion_layer: { wf: 0.9, sq: 0.38, ov: 0.5 },
+  cheese_layer: { wf: 1.04, sq: 0.45, ov: 0.55 },
+  mushroom_layer: { wf: 0.96, sq: 0.5, ov: 0.5 },
+  pepperoni_layer: { wf: 0.96, sq: 0.5, ov: 0.5 },
+  fries_layer: { wf: 1.02, sq: 0.5, ov: 0.5 },
   bun_top: { wf: 1, sq: 0.82, ov: 0 },
 };
 
@@ -22,6 +30,10 @@ const BOLD: Record<string, { wf: number; sq: number; ov: number }> = {
   lettuce_layer: { wf: 1.08, sq: 0.75, ov: 0.3 },
   tomato_layer: { wf: 0.98, sq: 0.72, ov: 0.3 },
   onion_layer: { wf: 0.96, sq: 0.72, ov: 0.3 },
+  cheese_layer: { wf: 1.04, sq: 0.8, ov: 0.35 },
+  mushroom_layer: { wf: 0.98, sq: 0.85, ov: 0.3 },
+  pepperoni_layer: { wf: 0.98, sq: 0.85, ov: 0.3 },
+  fries_layer: { wf: 1.02, sq: 0.85, ov: 0.3 },
   bun_top: { wf: 1, sq: 0.62, ov: 0 },
 };
 

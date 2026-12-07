@@ -1,6 +1,6 @@
 import { createPizzaPrep, createPlate, type PizzaPrep, type Plate } from './assembly';
 import { EPS, MAX_DT, ROUND_SECONDS } from './config';
-import { createCustomer, createDelivery, createRegular, type Customer } from './customers';
+import { createCritic, createCustomer, createDelivery, createRegular, oddDishes, type Customer } from './customers';
 import { customerPayout, itemPrice, pizzaExtra, starsFor } from './economy';
 import { helperWork, helpersTick, type HelperSpot, type HelperWork } from './helpers';
 import { getLevelSpec, type LevelSpec } from './levels';
@@ -68,6 +68,8 @@ export interface RoundState {
   call: { slot: number; customer: Customer; ringLeft: number } | null;
   /** Rush hour this round: it starts when `at` seconds are left and lasts `len`. */
   rush: { at: number; len: number } | null;
+  /** The secret critic comes in this round once `at` seconds are left (then null). */
+  critic: { at: number } | null;
 }
 
 export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: { spot: HelperSpot; level: number }[] }
@@ -93,6 +95,20 @@ function planRush(level: number, seconds: number, seed: number): RoundState['rus
   // a 45 s round: it starts with 22 to 28 s left
   const at = Math.min(latest, Math.max(earliest, Math.round(seconds * 0.55 + (rng() - 0.5) * 6)));
   return { at, len: RUSH_SEC };
+}
+
+// ---- The secret critic: an odd dish, paid three times over; walking out costs its price ----
+export const CRITIC_FROM_LEVEL = 15;
+export const CRITIC_CHANCE = 0.35;
+export const CRITIC_PAY = 3;
+/** Share of the dish's price the shop loses when the critic walks out. */
+export const CRITIC_FINE = 1;
+
+/** Whether the critic visits this round, and from when (between a quarter and two thirds in). */
+function planCritic(spec: LevelSpec, seconds: number, seed: number): RoundState['critic'] {
+  const rng = createRng((seed ^ 0xc41c) >>> 0);
+  if (spec.level < CRITIC_FROM_LEVEL || oddDishes(spec).length === 0 || rng() >= CRITIC_CHANCE) return null;
+  return { at: Math.round(seconds * (0.75 - 0.4 * rng())) };
 }
 
 /** Rush hour is on right now. */
@@ -129,6 +145,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     lost: 0,
     call: null,
     rush: planRush(opts.spec?.level ?? level, seconds, seed),
+    critic: planCritic(opts.spec ?? getLevelSpec(level), seconds, seed),
   };
 }
 
@@ -150,6 +167,10 @@ function newArrival(s: RoundState): Customer {
   const here = s.slots.filter((c): c is Customer => c !== null);
   const level = (r: RegularId) => friendLevel(s.friends[r] ?? 0);
   const pm = s.stats.patienceMult;
+  if (s.critic && s.timeLeft <= s.critic.at + EPS) {
+    s.critic = null;
+    return createCritic(id, s.spec, s.rng, pm);
+  }
   if (s.spec.level >= DELIVERY_FROM_LEVEL && !s.call && !here.some((c) => c.delivery) && s.rng() < DELIVERY_CHANCE) {
     return createDelivery(id, s.spec, s.rng, pm, level('rider'));
   }
@@ -219,8 +240,8 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
       s.slots[slot] = null;
       if (!c.rush && !rushOn(s)) s.lost += 1;
       s.combo = Math.floor(s.combo * s.stats.comboKeep);
-      if (c.delivery) {
-        const fine = Math.round(c.order.items.reduce((n, it) => n + itemPrice(it), 0) * DELIVERY_FINE);
+      if (c.delivery || c.type === 'critic') {
+        const fine = Math.round(c.order.items.reduce((n, it) => n + itemPrice(it), 0) * (c.delivery ? DELIVERY_FINE : CRITIC_FINE));
         s.coins = Math.max(0, s.coins - fine);
         events.push({ type: 'leave', slot, customerId: c.id, fine });
       } else events.push({ type: 'leave', slot, customerId: c.id });
@@ -261,7 +282,7 @@ export function itemBonus(s: RoundState, it: OrderItem): number {
 function pay(s: RoundState, slot: number, c: Customer, patienceFrac: number): RoundEvent {
   s.combo += 1;
   const pay = customerPayout(c.order.items, patienceFrac, s.combo, s.stats.tipMult * c.tipMult, (it) => itemBonus(s, it));
-  const coins = c.rush ? Math.round(pay * RUSH_PAY) : pay;
+  const coins = Math.round(pay * (c.rush ? RUSH_PAY : 1) * (c.type === 'critic' ? CRITIC_PAY : 1));
   s.coins += coins;
   s.tally.customers += 1;
   s.tally.coins = s.coins;

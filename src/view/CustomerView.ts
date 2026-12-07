@@ -19,6 +19,8 @@ const VIP_RED = 0xe0283a;
 /** The rider's jacket green: frames a delivery ticket. */
 const RIDER_GREEN = 0x2fa84f;
 const FRIEND_PINK = 0xff5fa2;
+/** The secret critic's coat: frames his odd order. */
+const CRITIC_INK = 0x3a2a5c;
 
 /** How far each stacked copy of a drink or ice cream peeks out. */
 const STACK_DX = 10;
@@ -48,6 +50,8 @@ export class CustomerView {
   private barG: Phaser.GameObjects.Graphics;
   private bubbleBottom = 0;
   private bubbleW = 0;
+  /** The secret critic: his odd order pays three times. */
+  readonly critic: boolean;
   private faceKey = 'face_happy';
   private moodPrefix: string | null;
   private bodyC: Phaser.GameObjects.Container;
@@ -59,11 +63,12 @@ export class CustomerView {
 
   /** `friend`: hearts with this regular (0-3), shown on their tag. */
   constructor(private scene: Phaser.Scene, readonly x: number, readonly customer: Customer, friend = 0) {
+    this.critic = customer.type === 'critic';
     const big = customer.type === 'bigOrder';
     const bodyW = big ? 146 : 128;
     const n = (customer.id % 5) + 1;
     // AI art has one picture per mood; the SVG fallback is a body plus a face overlay
-    const art = customer.regular ? regularDef(customer.regular).art : `customer_${n}`;
+    const art = customer.regular ? regularDef(customer.regular).art : customer.type === 'critic' ? 'critic' : `customer_${n}`;
     this.moodPrefix = RASTER[`${art}_happy`] ? `${art}_` : null;
     this.body = scene.add.image(0, 0, this.moodPrefix ? `${this.moodPrefix}happy` : `customer_${n}`);
     if (this.moodPrefix) fit(this.body, bodyW + 12, big ? 176 : 164);
@@ -99,8 +104,9 @@ export class CustomerView {
     const { bw, bh } = L;
     // VIP (the impatient customer): a thick red frame says "serve me first"
     const vip = customer.type === 'impatient';
-    const frame = vip ? VIP_RED : delivery ? RIDER_GREEN : COLORS.ink;
-    const fw = vip || delivery ? 6 : 3;
+    const critic = this.critic;
+    const frame = vip ? VIP_RED : delivery ? RIDER_GREEN : critic ? CRITIC_INK : COLORS.ink;
+    const fw = vip || delivery || critic ? 6 : 3;
     this.bubbleBottom = bh;
     this.bubbleW = bw;
     const bub = scene.add.graphics();
@@ -110,7 +116,7 @@ export class CustomerView {
     bub.fillTriangle(0, ty - 15 - fw, 0, ty + 15 + fw, -20 - fw, ty + 4);
     bub.fillStyle(0xffffff, 1).fillRoundedRect(0, 0, bw, bh, 18);
     bub.fillTriangle(2, ty - 11, 2, ty + 11, -15, ty + 4);
-    bub.fillStyle(vip ? 0xffe1e3 : delivery ? 0xdcf5e2 : 0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
+    bub.fillStyle(vip ? 0xffe1e3 : delivery ? 0xdcf5e2 : critic ? 0xe2dcf0 : 0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
     const bubbleParts: Phaser.GameObjects.GameObject[] = [bub];
     if (vip) {
       // on the bottom edge: the top bar would hide a tag above the bubble
@@ -119,6 +125,9 @@ export class CustomerView {
     } else if (delivery) {
       const tag = scene.add.graphics().fillStyle(RIDER_GREEN, 1).fillRoundedRect(bw / 2 - 60, bh - 14, 120, 24, 10);
       bubbleParts.push(tag, text(scene, bw / 2, bh - 2, t('rider.tag'), 17, '#ffffff', true).setOrigin(0.5));
+    } else if (critic) {
+      const tag = scene.add.graphics().fillStyle(CRITIC_INK, 1).fillRoundedRect(bw / 2 - 62, bh - 14, 124, 24, 10);
+      bubbleParts.push(tag, text(scene, bw / 2, bh - 2, t('critic.tag'), 17, '#ffd23f', true).setOrigin(0.5));
     }
     if (customer.rush) {
       // came in the rush hour: pays double

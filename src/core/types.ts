@@ -1,5 +1,10 @@
-export type Topping = 'lettuce' | 'tomato' | 'onion';
-export type PizzaTopping = 'pepperoni' | 'mushroom';
+/** What goes on an ordinary burger. */
+export type VegTopping = 'lettuce' | 'tomato' | 'onion';
+/** Taken from another station onto a burger: only the secret critic orders these. */
+export type OddTopping = 'cheese' | 'mushroom' | 'pepperoni' | 'fries';
+export type Topping = VegTopping | OddTopping;
+/** `meat`: a grilled patty from the grill, for the critic's pizza. */
+export type PizzaTopping = 'pepperoni' | 'mushroom' | 'meat';
 /** Which fresh-dough steps every pizza needs at a level. */
 export interface PizzaSteps { sauce: boolean; cheese: boolean }
 export const NO_PIZZA_STEPS: PizzaSteps = { sauce: false, cheese: false };
@@ -18,7 +23,7 @@ export type OrderItem =
   | { kind: 'icecream'; scoops: 1 | 2 | 3 }
   | { kind: 'chicken' };
 
-export type CustomerType = 'normal' | 'impatient' | 'bigOrder';
+export type CustomerType = 'normal' | 'impatient' | 'bigOrder' | 'critic';
 
 export interface KitchenStats {
   grillCookSec: number;

@@ -1,9 +1,9 @@
-import { BIG_ORDER_PATIENCE, IMPATIENT_PATIENCE, IMPATIENT_TIP, PATIENCE_PER_EXTRA_ITEM } from './config';
+import { BIG_ORDER_PATIENCE, CRITIC_PATIENCE, IMPATIENT_PATIENCE, IMPATIENT_TIP, PATIENCE_PER_EXTRA_ITEM } from './config';
 import type { LevelSpec } from './levels';
 import { friendTip, regularDef, RIDER_ARRIVE_SEC, type RegularId } from './regulars';
 import { BIG_ORDER_MENU, createOrder, MAX_SLOTS, orderSlots, type Order } from './order';
 import { pick, randInt, type Rng } from './rng';
-import type { CustomerType, MenuId, OrderItem, PizzaTopping, Topping } from './types';
+import type { CustomerType, MenuId, OrderItem, PizzaTopping, VegTopping } from './types';
 
 export interface Customer {
   id: number;
@@ -20,7 +20,7 @@ export interface Customer {
   rush?: boolean;
 }
 
-const TOPPINGS: Topping[] = ['lettuce', 'onion', 'tomato'];
+const TOPPINGS: VegTopping[] = ['lettuce', 'onion', 'tomato'];
 /** The pizzas customers order; both toppings only where a level allows two toppings. */
 const PIZZAS: PizzaTopping[][] = [[], ['pepperoni'], ['mushroom']];
 const PIZZA_BOTH: PizzaTopping[] = ['mushroom', 'pepperoni'];
@@ -30,7 +30,7 @@ function makeItem(kind: MenuId, spec: LevelSpec, rng: Rng): OrderItem {
     case 'burger': {
       const count = randInt(rng, 0, Math.min(spec.maxToppings, TOPPINGS.length));
       const pool = [...TOPPINGS];
-      const chosen: Topping[] = [];
+      const chosen: VegTopping[] = [];
       for (let i = 0; i < count; i++) chosen.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
       return { kind: 'burger', toppings: chosen.sort() };
     }
@@ -92,4 +92,32 @@ export function createDelivery(id: number, spec: LevelSpec, rng: Rng, patienceMu
     id, type: 'normal', order: createOrder(items), patienceMax, patienceLeft: patienceMax, tipMult: friendTip(level),
     regular: 'rider', delivery: { arriveIn: RIDER_ARRIVE_SEC },
   };
+}
+
+/**
+ * The secret critic's odd dishes: a burger with something from another station on it, or a
+ * pizza with grilled meat. Only what this level's kitchen has (cheese from the fresh-dough levels).
+ */
+export function oddDishes(spec: LevelSpec): OrderItem[] {
+  const has = (m: MenuId) => spec.menu.includes(m);
+  const out: OrderItem[] = [];
+  if (has('pizza')) {
+    out.push({ kind: 'burger', toppings: ['mushroom'] }, { kind: 'burger', toppings: ['pepperoni'] }, { kind: 'pizza', toppings: ['meat'] });
+    if (spec.pizzaSteps.cheese) out.push({ kind: 'burger', toppings: ['cheese'] });
+  }
+  if (has('fries')) out.push({ kind: 'burger', toppings: ['fries'] });
+  return out;
+}
+
+/** The secret critic in dark glasses: one odd dish, sometimes mixed with an ordinary topping. */
+export function createCritic(id: number, spec: LevelSpec, rng: Rng, patienceMult: number): Customer {
+  const base = pick(rng, oddDishes(spec));
+  let item: OrderItem = base;
+  if (base.kind === 'burger' && rng() < 0.5) item = { kind: 'burger', toppings: [...base.toppings, pick(rng, TOPPINGS)].sort() };
+  if (base.kind === 'pizza' && rng() < 0.5) {
+    const other: PizzaTopping = rng() < 0.5 ? 'pepperoni' : 'mushroom';
+    item = { kind: 'pizza', toppings: [...base.toppings, other].sort() };
+  }
+  const patienceMax = spec.patienceSec * CRITIC_PATIENCE * patienceMult;
+  return { id, type: 'critic', order: createOrder([item]), patienceMax, patienceLeft: patienceMax, tipMult: 1 };
 }

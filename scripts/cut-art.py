@@ -62,6 +62,10 @@ SHEETS = {
     '83d0c54a': ['regular_2_happy', 'regular_2_ok', 'regular_2_angry'],
     '2691ac10': ['regular_3_happy', 'regular_3_ok', 'regular_3_angry'],
     '1f996b95': ['regular_4_happy', 'regular_4_ok', 'regular_4_angry'],
+    # the secret critic and his odd dishes (docs/art-request-10)
+    '786bcb04': ['critic_happy', 'critic_ok', 'critic_angry'],
+    '74556c61': ['cheese_layer', 'mushroom_layer', 'pepperoni_layer', 'fries_layer'],
+    '5ab80649': ['meat'],
 }
 # Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
 # The body box (what the game sizes to) is the first key's own size.
@@ -73,7 +77,7 @@ GROUPS = [
     ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
     ['pizza_base', 'pizza_burnt'],
     ['cone_1', 'cone_2', 'cone_3'],
-] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)] + [[f'regular_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 5)]
+] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)] + [[f'regular_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 5)] + [['critic_happy', 'critic_ok', 'critic_angry']]
 
 MAX_SIDE = {'customer': 420, 'default': 360, 'machine': 420}
 MACHINES = {'fryer_chicken', 'counter_blue', 'counter_yellow', 'counter_wood', 'counter_green', 'counter_steel', 'tray', 'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box', 'oven_double', 'icecream_machine_double'}
@@ -129,7 +133,7 @@ def key_out(im):
 
 
 # Sheets whose items touch: cut near these x (source px), at the emptiest column within 90 px.
-CUTS = {'2691ac10': [936, 1851]}
+CUTS = {'2691ac10': [936, 1851], '786bcb04': [942, 1837]}
 
 
 def split_at(rgba, guesses):
@@ -217,7 +221,7 @@ def bottom_center_x(img):
 
 
 def max_side(key):
-    if key.startswith(('customer', 'regular', 'helper')):
+    if key.startswith(('customer', 'regular', 'helper', 'critic')):
         return MAX_SIDE['customer']
     return MAX_SIDE['machine'] if key in MACHINES else MAX_SIDE['default']
 
