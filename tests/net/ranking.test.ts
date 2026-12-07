@@ -41,7 +41,7 @@ test('the board is read without signing in', async () => {
   });
   vi.stubGlobal('fetch', fetchMock);
   const r = await import('../../src/net/ranking');
-  await expect(r.fetchTop('challenge')).resolves.toEqual([{ id: 'a', name: 'ร้านแฟน', value: 12, best_level: 5 }]);
+  await expect(r.fetchTop('challenge')).resolves.toEqual([{ id: 'a', name: 'ร้านแฟน', value: 12, best_level: 5, avatar: null }]);
   const url = String(fetchMock.mock.calls[0][0]);
   expect(url).toContain('https://x.supabase.co/rest/v1/shops?');
   expect(url).toContain('stars=gt.0');
@@ -65,4 +65,40 @@ test('a failed read says why', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
   await expect(r.fetchTop('endless')).resolves.toBeNull();
   expect(r.lastRankingError()).toBe('Failed to fetch');
+});
+
+test('before the avatar column exists, the board falls back to the old row shape', async () => {
+  online();
+  const fetchMock = vi.fn(async (url: string) => (url.includes('avatar')
+    ? new Response('{"code":"42703","message":"column shops.avatar does not exist"}', { status: 400 })
+    : new Response(JSON.stringify([{ id: 'a', name: 'ร้านแฟน', stars: 12, best_level: 5, endless_total: 0 }]), { status: 200 })));
+  vi.stubGlobal('fetch', fetchMock);
+  const r = await import('../../src/net/ranking');
+  await expect(r.fetchTop('challenge')).resolves.toEqual([{ id: 'a', name: 'ร้านแฟน', value: 12, best_level: 5, avatar: null }]);
+  expect(r.lastRankingError()).toBe('');
+  // later reads skip the avatar column
+  await r.fetchTop('challenge');
+  expect(String(fetchMock.mock.calls[2][0])).not.toContain('avatar');
+});
+
+test('before the avatar column exists, the score still uploads without it', async () => {
+  vi.doMock('../../src/net/config', () => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' }));
+  const sent: Record<string, unknown>[] = [];
+  vi.doMock('@supabase/supabase-js', () => ({
+    createClient: () => ({
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }) },
+      from: () => ({
+        upsert: async (row: Record<string, unknown>) => {
+          sent.push(row);
+          return { error: 'avatar' in row ? { code: 'PGRST204', message: "Could not find the 'avatar' column of 'shops'" } : null };
+        },
+      }),
+    }),
+  }));
+  const store = await import('../../src/saveStore');
+  store.updateSave((s) => ({ ...s, shopName: 'ร้าน', avatar: 'customer_2', stars: { 1: 3 }, syncPending: true }));
+  const r = await import('../../src/net/ranking');
+  await expect(r.syncShop()).resolves.toBe(true);
+  expect(sent.at(-1)).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0 });
+  expect(store.getSave().syncPending).toBe(false);
 });
