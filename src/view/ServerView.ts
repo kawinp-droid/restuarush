@@ -47,9 +47,9 @@ export class ServerView {
     this.root = scene.add.container(homeX, COUNTER_Y + 40, [this.body]).setDepth(23);
   }
 
-  /** Out of stamina: she fades and stays home; where to show the note. */
+  /** Out of stamina: she fades a little and works on, slower; where to show the note. */
   tiredOut(): { x: number; y: number } {
-    this.root.setAlpha(0.5);
+    this.root.setAlpha(0.7);
     return { x: this.x, y: this.root.y - this.body.displayHeight - 20 };
   }
 

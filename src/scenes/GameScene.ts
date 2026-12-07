@@ -386,14 +386,14 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: box, scale: 1, duration: 200, ease: 'Back.Out' });
   }
 
-  /** A helper out of stamina: their tags grey out and a note floats up once. */
+  /** A helper out of stamina: their tags fade and a note floats up once; they work on, slower. */
   private checkTired(): void {
     for (const h of this.s.helpers) {
       if (!tired(h) || h.carry || this.tiredShown.has(h.spot)) continue;
       this.tiredShown.add(h.spot);
       let at: { x: number; y: number } | null = null;
       if (h.spot === 'server') at = this.serverV?.tiredOut() ?? null;
-      for (const b of this.badges.get(h.spot) ?? []) { b.setAlpha(0.45); at ??= { x: b.x, y: b.y - 40 }; }
+      for (const b of this.badges.get(h.spot) ?? []) { b.setAlpha(0.6); at ??= { x: b.x, y: b.y - 40 }; }
       if (!at) continue;
       const note = text(this, at.x, at.y, t('helper.tired'), 28, TXT.pink, true).setStroke('#2a1430', 7).setDepth(72).setScale(0.3);
       this.tweens.add({ targets: note, scale: 1, duration: 240, ease: 'Back.Out' });

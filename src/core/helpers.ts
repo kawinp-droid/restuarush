@@ -67,6 +67,9 @@ export function helperUnlock(spot: HelperSpot): number {
   return spot === 'drinks' ? MENU_UNLOCK.soda : spot === 'fries' ? MENU_UNLOCK.fries : SERVER_FROM_LEVEL;
 }
 
+/** A helper out of stamina keeps going, this many times slower (the server walks slower too). */
+export const TIRED_SLOW = 2.5;
+
 /** Jobs a helper can do on full stamina (level 0): about two rounds of steady work. */
 export const STAMINA_BASE: Record<HelperSpot, number> = { drinks: 18, fries: 10, server: 24 };
 
@@ -160,15 +163,15 @@ export interface Carry { item: OrderItem; from: PickupFrom; slot: number; t: num
 
 /** A helper at work in a round: time spent waiting toward its next job, the server's dish, and how
  * much it did (cups filled, cones, portions put in the fryer, dishes carried out). `energy`: jobs it can
- * do before it is too tired to take another this round. */
-export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null; done: number; delay: number; walkSec: number; energy: number }
+ * do at full speed; past that it is tired and slow (`slowed`). */
+export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null; done: number; delay: number; walkSec: number; energy: number; slowed?: boolean }
 
 /** A helper at `level` arriving for a round with `energy` jobs of stamina left. */
 export function helperWork(spot: HelperSpot, level: number, energy = Infinity): HelperWork {
   return { spot, wait: 0, carry: null, done: 0, delay: helperDelay(level), walkSec: serverWalkSec(level), energy };
 }
 
-/** Out of stamina for this round (the server still finishes the dish in hand). */
+/** Out of stamina: works on for the rest of the round, slower. */
 export function tired(h: HelperWork): boolean {
   return h.done >= h.energy;
 }
@@ -293,7 +296,11 @@ function walk(s: RoundState, h: HelperWork, dt: number, serve: ServeFn): void {
 export function helpersTick(s: RoundState, dt: number, serve: ServeFn): void {
   for (const h of s.helpers) {
     if (h.carry) { walk(s, h, dt, serve); continue; }
-    if (tired(h)) { h.wait = 0; continue; }
+    if (tired(h) && !h.slowed) {
+      h.slowed = true;
+      h.delay *= TIRED_SLOW;
+      h.walkSec *= TIRED_SLOW;
+    }
     const j = h.spot === 'drinks' ? (sodaJob(s) ?? iceJob(s)) : h.spot === 'fries' ? fryJob(s) : serverJob(s);
     if (!j) { h.wait = 0; continue; }
     h.wait += dt;

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import {
   HELPER_DELAY, HELPER_SPOTS, HELPER_WAGE, helperDelay, helperUpgradeCost, hireHelper, hiredToday, parseHelperLevels, parseHelpers,
   SERVER_WALK_SEC, serverWalkSec, togglePause, upgradeHelper, workingToday,
-  energyLeft, onLeave, parseHelperEnergy, spendEnergy, staminaMax, STAMINA_BASE,
+  energyLeft, onLeave, parseHelperEnergy, spendEnergy, staminaMax, STAMINA_BASE, TIRED_SLOW,
 } from '../../src/core/helpers';
 import { createOrder } from '../../src/core/order';
 import { createRound, tick, type RoundEvent } from '../../src/core/round';
@@ -268,12 +268,20 @@ test('a levelled helper has more stamina left from the same work', () => {
   expect(energyLeft(e, 'fries', 5)).toBe(5);
 });
 
-test('a helper out of stamina stops taking jobs for the rest of the round', () => {
+test('a helper out of stamina keeps working, only slower', () => {
   const s = createRound(10, baseStats, 1, { helpers: [{ spot: 'drinks', level: 0, energy: 0 }] });
   s.nextSpawnIn = 999;
-  run(s, 5);
-  expect(s.sodas[0].phase).toBe('empty');
-  expect(s.helpers[0].done).toBe(0);
+  run(s, HELPER_DELAY + 0.2);
+  expect(s.sodas[0].phase).toBe('empty'); // a fresh helper would have filled it by now
+  run(s, HELPER_DELAY * (TIRED_SLOW - 1));
+  expect(s.sodas[0].phase).not.toBe('empty');
+  expect(TIRED_SLOW).toBe(2.5);
+});
+
+test('a tired server walks slower too', () => {
+  const s = createRound(10, baseStats, 1, { helpers: [{ spot: 'server', level: 0, energy: 0 }] });
+  run(s, 0.1);
+  expect(s.helpers[0].walkSec).toBeCloseTo(SERVER_WALK_SEC * TIRED_SLOW);
 });
 
 test('parseHelperEnergy keeps known helpers with sane numbers; old saves start everyone full', () => {
