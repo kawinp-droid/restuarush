@@ -22,7 +22,7 @@ import { addProgress, dayKey, refreshDaily } from '../core/missions';
 import { endlessSpec } from '../core/endless';
 import { addFriendship, friendLevel, type FriendReward } from '../core/regulars';
 import type { Customer } from '../core/customers';
-import { workingToday, type HelperSpot } from '../core/helpers';
+import { energyLeft, onLeave, spendEnergy, tired, workingToday, type HelperSpot } from '../core/helpers';
 import { RASTER } from '../view/art';
 import { ServerView } from '../view/ServerView';
 import { sfx, unlockAudio } from '../audio';
@@ -76,6 +76,12 @@ export class GameScene extends Phaser.Scene {
   private tut: { id: TutorialId; acked: number; view: TutorialView; done: boolean } | null = null;
   private counting = false;
   private pauseLayer: Phaser.GameObjects.Container | null = null;
+  /** Helpers who ran out of stamina last round and sit this one out. */
+  private leaveList: HelperSpot[] = [];
+  /** Each station helper's tags, greyed when they run out of stamina. */
+  private badges = new Map<HelperSpot, Phaser.GameObjects.Container[]>();
+  /** Helpers already shown as worn out this round. */
+  private tiredShown = new Set<HelperSpot>();
   private cdTimer: Phaser.Time.TimerEvent | null = null;
   private cdText!: Phaser.GameObjects.Text;
   private lastNum!: Phaser.GameObjects.Text;
@@ -104,6 +110,9 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.counting = false;
     this.pauseLayer = null;
+    this.leaveList = [];
+    this.badges = new Map();
+    this.tiredShown = new Set();
     this.cdTimer = null;
     this.customers = [];
     this.lastSec = -1;
@@ -128,8 +137,14 @@ export class GameScene extends Phaser.Scene {
     const stats = this.stats();
     const seed = (Date.now() ^ (this.level * 7919)) >>> 0;
     const save = getSave();
-    // helpers hired today and not resting, each at the level bought for them
-    const helpers = workingToday(save.helpers, dayKey(new Date())).map((spot) => ({ spot, level: save.helperLevels[spot] ?? 0 }));
+    // helpers hired today and not resting, each at the level bought for them with the stamina they have
+    // left; one who ran out last round takes this one off
+    const working = workingToday(save.helpers, dayKey(new Date()));
+    this.leaveList = working.filter((spot) => onLeave(save.helperEnergy, spot));
+    const helpers = working.filter((spot) => !this.leaveList.includes(spot)).map((spot) => {
+      const level = save.helperLevels[spot] ?? 0;
+      return { spot, level, energy: energyLeft(save.helperEnergy, spot, level) };
+    });
     if (this.mode === 'endless') {
       const spec = endlessSpec(save.endless.rounds, highestUnlockedLevel(save));
       this.level = spec.level;
@@ -339,8 +354,49 @@ export class GameScene extends Phaser.Scene {
     if (this.tut) {
       this.tut.view = new TutorialView(this, () => this.endTutorial(), () => { if (this.tut) this.tut.acked++; });
       this.syncTutorial();
+    } else if (this.leaveList.length > 0) {
+      this.leavePopup(() => this.startCountdown());
     } else {
       this.startCountdown();
+    }
+  }
+
+  /** Before the countdown: who is off this round because they ran out of stamina last time. */
+  private leavePopup(then: () => void): void {
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
+    const box = panel(this, W / 2, H / 2 + 10, 900, 500);
+    const parts: Phaser.GameObjects.GameObject[] = [bg, box, text(this, W / 2, H / 2 - 180, t('helpers.leaveTitle'), 48, TXT.gold, true)];
+    const n = this.leaveList.length;
+    this.leaveList.forEach((spot, i) => {
+      const x = W / 2 + (i - (n - 1) / 2) * 260;
+      if (RASTER[`helper_${spot}`]) parts.push(fit(this.add.image(x, H / 2 - 30, `helper_${spot}`), 160, 170));
+      parts.push(text(this, x, H / 2 + 75, t(`helper.${spot}` as TextKey), 26, '#ffffff', true));
+    });
+    parts.push(text(this, W / 2, H / 2 + 128, t('helpers.leaveNote'), 25, TXT.soft, true));
+    parts.push(button(this, W / 2, H / 2 + 200, t('helpers.leaveOk'), () => {
+      this.pauseLayer?.destroy();
+      this.pauseLayer = null;
+      then();
+    }, { w: 360, h: 84, size: 34, fill: COLORS.lettuce }));
+    this.pauseLayer = this.add.container(0, 0, parts).setDepth(200);
+    box.setScale(0.9);
+    this.tweens.add({ targets: box, scale: 1, duration: 200, ease: 'Back.Out' });
+  }
+
+  /** A helper out of stamina: their tags grey out and a note floats up once. */
+  private checkTired(): void {
+    for (const h of this.s.helpers) {
+      if (!tired(h) || h.carry || this.tiredShown.has(h.spot)) continue;
+      this.tiredShown.add(h.spot);
+      let at: { x: number; y: number } | null = null;
+      if (h.spot === 'server') at = this.serverV?.tiredOut() ?? null;
+      for (const b of this.badges.get(h.spot) ?? []) { b.setAlpha(0.45); at ??= { x: b.x, y: b.y - 40 }; }
+      if (!at) continue;
+      const note = text(this, at.x, at.y, t('helper.tired'), 28, TXT.pink, true).setStroke('#2a1430', 7).setDepth(72).setScale(0.3);
+      this.tweens.add({ targets: note, scale: 1, duration: 240, ease: 'Back.Out' });
+      this.tweens.add({ targets: note, y: at.y - 50, alpha: 0, delay: 1800, duration: 500, onComplete: () => note.destroy() });
     }
   }
 
@@ -569,12 +625,12 @@ export class GameScene extends Phaser.Scene {
         this.serverV = new ServerView(this, work, { soda: tray(0, 0), icecream: tray(0, 1), fries: tray(1, 0), pizza: kx(644) }, this.xs, (this.xs[0] + this.xs[1]) / 2); // home: between the first two customers
         continue;
       }
-      for (const at of where[spot]) this.helperBadge(spot, at.x, at.y);
+      this.badges.set(spot, where[spot].map((at) => this.helperBadge(spot, at.x, at.y)));
     }
   }
 
   /** The helper's face in a round frame over a "helper" tag. */
-  private helperBadge(spot: HelperSpot, x: number, y: number): void {
+  private helperBadge(spot: HelperSpot, x: number, y: number): Phaser.GameObjects.Container {
     const parts: Phaser.GameObjects.GameObject[] = [];
     const key = `helper_${spot}`;
     if (RASTER[key]) {
@@ -591,7 +647,7 @@ export class GameScene extends Phaser.Scene {
     }
     const g = this.add.graphics().fillStyle(COLORS.ink, 1).fillRoundedRect(-36, -13, 72, 26, 11).fillStyle(0xff5fa2, 1).fillRoundedRect(-34, -11, 68, 22, 9);
     parts.push(g, text(this, 0, 0, t('helper.badge'), 16, '#ffffff', true).setOrigin(0.5));
-    this.add.container(x, y, parts).setDepth(58);
+    return this.add.container(x, y, parts).setDepth(58);
   }
 
   /** The pizza prep of board drop target `t` (`prep<i>`), if it is one. */
@@ -742,6 +798,7 @@ export class GameScene extends Phaser.Scene {
     if (this.frozen) return;
     this.handle(tick(this.s, deltaMs / 1000));
     if (this.phone && this.s.call) this.phone.sync(this.s.call.ringLeft / CALL_RING_SEC);
+    this.checkTired();
     this.syncAll();
   }
 
@@ -892,6 +949,7 @@ export class GameScene extends Phaser.Scene {
     const endless = this.mode === 'endless';
     let missionsDone = 0;
     let friendsUp: FriendReward[] = [];
+    let tiredNext: HelperSpot[] = [];
     updateSave((sv) => {
       // this round counts toward today's missions (a new day starts fresh ones first)
       const before = refreshDaily(sv.daily, dayKey(new Date()), highestUnlockedLevel(sv));
@@ -902,7 +960,10 @@ export class GameScene extends Phaser.Scene {
       friendsUp = f.rewards;
       const recorded = endless ? recordEndless(sv, coins) : recordRound(sv, this.level, coins, stars);
       const bonus = f.rewards.reduce((n, r) => n + r.coins, 0);
-      return { ...recorded, coins: recorded.coins + bonus, daily, friends: f.friends, syncPending: true };
+      // each job used a point of stamina; whoever ran out takes the next round off, the rest who did not work are back to full
+      const helperEnergy = spendEnergy(sv.helperEnergy, this.s.helpers.map((h) => ({ spot: h.spot, done: h.done })), sv.helperLevels);
+      tiredNext = this.s.helpers.filter((h) => onLeave(helperEnergy, h.spot)).map((h) => h.spot);
+      return { ...recorded, coins: recorded.coins + bonus, daily, friends: f.friends, helperEnergy, syncPending: true };
     });
     void syncShop();
     this.syncAll();
@@ -916,7 +977,7 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(1300, () => {
       this.input.enabled = true;
       const helpers = this.s.helpers.map((h) => ({ spot: h.spot, done: h.done }));
-      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp, helpers } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp, helpers, lost: this.s.lost });
+      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp, helpers, tiredNext } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp, helpers, tiredNext, lost: this.s.lost });
     });
   }
 

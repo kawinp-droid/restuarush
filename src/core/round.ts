@@ -72,7 +72,7 @@ export interface RoundState {
   critic: { at: number } | null;
 }
 
-export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: { spot: HelperSpot; level: number }[] }
+export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: { spot: HelperSpot; level: number; energy?: number }[] }
 
 const many = <T>(n: number, make: () => T): T[] => Array.from({ length: Math.max(1, n) }, make);
 
@@ -141,7 +141,7 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     scored: opts.scored ?? true,
     tally: { customers: 0, coins: 0, items: {}, regulars: {} },
     friends: opts.friends ?? {},
-    helpers: (opts.helpers ?? []).map((h) => helperWork(h.spot, h.level)),
+    helpers: (opts.helpers ?? []).map((h) => helperWork(h.spot, h.level, h.energy)),
     lost: 0,
     call: null,
     rush: planRush(opts.spec?.level ?? level, seconds, seed),

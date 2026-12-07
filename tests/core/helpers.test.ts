@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   HELPER_DELAY, HELPER_SPOTS, HELPER_WAGE, helperDelay, helperUpgradeCost, hireHelper, hiredToday, parseHelperLevels, parseHelpers,
   SERVER_WALK_SEC, serverWalkSec, togglePause, upgradeHelper, workingToday,
+  energyLeft, onLeave, parseHelperEnergy, spendEnergy, staminaMax, STAMINA_BASE,
 } from '../../src/core/helpers';
 import { createOrder } from '../../src/core/order';
 import { createRound, tick, type RoundEvent } from '../../src/core/round';
@@ -234,4 +235,49 @@ test('fries the server is already carrying out count as covered', () => {
   // long enough for the server to pick the fries up and for the fryer helper to look again
   run(s, HELPER_DELAY * 2 + 0.5);
   expect(s.fryers.map((f) => f.phase)).toEqual(['empty', 'empty']);
+});
+
+test('stamina: about two rounds of work, more for each helper level', () => {
+  expect(STAMINA_BASE).toEqual({ drinks: 18, fries: 10, server: 24 });
+  expect(staminaMax('drinks', 0)).toBe(18);
+  expect(staminaMax('drinks', 10)).toBe(36);
+  expect(staminaMax('fries', 5)).toBe(15);
+});
+
+test('each job a helper does uses stamina; running out means a round off next time', () => {
+  const after1 = spendEnergy({}, [{ spot: 'fries', done: 6 }], {});
+  expect(energyLeft(after1, 'fries', 0)).toBe(4);
+  expect(onLeave(after1, 'fries')).toBe(false);
+  const after2 = spendEnergy(after1, [{ spot: 'fries', done: 5 }], {});
+  expect(energyLeft(after2, 'fries', 0)).toBe(0);
+  expect(onLeave(after2, 'fries')).toBe(true);
+});
+
+test('a round a helper does not work (on leave, told to rest or not hired) brings them back full', () => {
+  const tired = spendEnergy({}, [{ spot: 'server', done: 30 }, { spot: 'drinks', done: 5 }], {});
+  expect(onLeave(tired, 'server')).toBe(true);
+  const rested = spendEnergy(tired, [{ spot: 'drinks', done: 1 }], {});
+  expect(onLeave(rested, 'server')).toBe(false);
+  expect(energyLeft(rested, 'server', 0)).toBe(24);
+  expect(energyLeft(rested, 'drinks', 0)).toBe(12);
+});
+
+test('a levelled helper has more stamina left from the same work', () => {
+  const e = spendEnergy({}, [{ spot: 'fries', done: 10 }], { fries: 5 });
+  expect(onLeave(e, 'fries')).toBe(false);
+  expect(energyLeft(e, 'fries', 5)).toBe(5);
+});
+
+test('a helper out of stamina stops taking jobs for the rest of the round', () => {
+  const s = createRound(10, baseStats, 1, { helpers: [{ spot: 'drinks', level: 0, energy: 0 }] });
+  s.nextSpawnIn = 999;
+  run(s, 5);
+  expect(s.sodas[0].phase).toBe('empty');
+  expect(s.helpers[0].done).toBe(0);
+});
+
+test('parseHelperEnergy keeps known helpers with sane numbers; old saves start everyone full', () => {
+  expect(parseHelperEnergy({ fries: { used: 4, leave: false }, cook: { used: 1 }, server: { used: -3, leave: 'x' } })).toEqual({ fries: { used: 4, leave: false }, server: { used: 0, leave: false } });
+  expect(parseHelperEnergy(undefined)).toEqual({});
+  expect(defaultSave().helperEnergy).toEqual({});
 });

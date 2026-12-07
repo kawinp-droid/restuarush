@@ -47,6 +47,12 @@ export class ServerView {
     this.root = scene.add.container(homeX, COUNTER_Y + 40, [this.body]).setDepth(23);
   }
 
+  /** Out of stamina: she fades and stays home; where to show the note. */
+  tiredOut(): { x: number; y: number } {
+    this.root.setAlpha(0.5);
+    return { x: this.x, y: this.root.y - this.body.displayHeight - 20 };
+  }
+
   private face(f: Facing): void {
     if (this.body.texture.key !== TEXTURE[f]) this.body.setTexture(TEXTURE[f]);
   }

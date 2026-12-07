@@ -3,7 +3,7 @@ import { defaultDecor, parseDecor, type DecorState } from './decor';
 import { defaultThemes, parseThemes, type ThemeState } from './themes';
 import { parseDaily, type DailyMissions } from './missions';
 import { parseFriends, type Friends } from './regulars';
-import { parseHelperLevels, parseHelpers, type HelperLevels, type HelperState } from './helpers';
+import { parseHelperEnergy, parseHelperLevels, parseHelpers, type HelperEnergy, type HelperLevels, type HelperState } from './helpers';
 import type { Stars } from './types';
 import { isTutorialId, seenFromProgress, type TutorialId } from './tutorial';
 import { refundAboveMax, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
@@ -39,6 +39,8 @@ export interface SaveData {
   helpers: HelperState | null;
   /** Each helper's level, bought for good. */
   helperLevels: HelperLevels;
+  /** Stamina each helper has used; a helper who ran out takes the next round off. */
+  helperEnergy: HelperEnergy;
 }
 
 export const SAVE_KEY = 'restuarush.save';
@@ -46,7 +48,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {},
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {},
   };
 }
 
@@ -95,6 +97,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.friends = parseFriends(raw.friends);
   out.helpers = parseHelpers(raw.helpers);
   out.helperLevels = parseHelperLevels(raw.helperLevels);
+  out.helperEnergy = parseHelperEnergy(raw.helperEnergy);
   // saves from before tutorials: skip what the player has already got past
   out.tutorials = Array.isArray(raw.tutorials) ? [...new Set(raw.tutorials.filter(isTutorialId))] : seenFromProgress(out);
   out.tips = Array.isArray(raw.tips) ? [...new Set(raw.tips.filter(isTipId))] : [];

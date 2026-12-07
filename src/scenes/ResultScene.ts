@@ -13,7 +13,7 @@ import { t, type TextKey } from '../i18n';
 import type { FriendReward } from '../core/regulars';
 import type { HelperSpot } from '../core/helpers';
 
-export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[]; /** What each hired helper did. */ helpers?: { spot: HelperSpot; done: number }[]; /** Customers who walked out (costs the third star). */ lost?: number }
+export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[]; /** What each hired helper did. */ helpers?: { spot: HelperSpot; done: number }[]; /** Helpers who ran out of stamina and take the next round off. */ tiredNext?: HelperSpot[]; /** Customers who walked out (costs the third star). */ lost?: number }
 
 export class ResultScene extends Phaser.Scene {
   constructor() {
@@ -30,12 +30,12 @@ export class ResultScene extends Phaser.Scene {
     else this.challenge(data, save.coins);
     if (data.missionsDone) this.missionsBanner(data.missionsDone);
     if (data.friendsUp?.length) this.friendsBanner(data.friendsUp, data.missionsDone ? 58 : 30);
-    if (data.helpers?.length) this.helpersLine(data.helpers);
+    if (data.helpers?.length) this.helpersLine(data.helpers, data.tiredNext ?? []);
   }
 
   /** Just above the buttons: what the hired helpers did, so the wage feels worth it. */
-  private helpersLine(work: { spot: HelperSpot; done: number }[]): void {
-    const list = work.map((h) => t(`result.helper.${h.spot}` as TextKey, { n: h.done })).join('  ·  ');
+  private helpersLine(work: { spot: HelperSpot; done: number }[], tiredNext: HelperSpot[]): void {
+    const list = work.map((h) => t(`result.helper.${h.spot}` as TextKey, { n: h.done }) + (tiredNext.includes(h.spot) ? ` ${t('result.helper.tired')}` : '')).join('  ·  ');
     text(this, W / 2, 528, t('result.helpers', { list }), 22, '#ffb3d9', true);
   }
 

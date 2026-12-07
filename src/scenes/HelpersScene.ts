@@ -3,7 +3,7 @@ import { centerView, edges, FULL } from '../view/screen';
 import { playMusic } from '../music';
 import { sfx } from '../audio';
 import {
-  HELPER_MAX_LEVEL, HELPER_SPOTS, HELPER_WAGE, helperUnlock, helperUpgradeCost, hireHelper, hiredToday, togglePause, upgradeHelper,
+  energyLeft, HELPER_MAX_LEVEL, HELPER_SPOTS, HELPER_WAGE, helperUnlock, helperUpgradeCost, hireHelper, hiredToday, onLeave, staminaMax, togglePause, upgradeHelper,
   type HelperSpot,
 } from '../core/helpers';
 import { dayKey } from '../core/missions';
@@ -65,9 +65,14 @@ export class HelpersScene extends Phaser.Scene {
     parts.push(text(this, 0, top + 178, t(`helper.${spot}` as TextKey), 32, TXT.main, true));
     parts.push(text(this, 0, top + 232, t(`helper.${spot}.job` as TextKey), 21, hired ? TXT.main : TXT.soft, true).setWordWrapWidth(CARD_W - 40).setAlign('center'));
     const level = save.helperLevels[spot] ?? 0;
-    if (!locked) parts.push(text(this, 0, top + 296, t('helpers.level', { n: level, max: HELPER_MAX_LEVEL }), 24, TXT.gold, true));
-    const row = top + 350;
+    const leave = onLeave(save.helperEnergy, spot);
+    if (!locked) {
+      parts.push(text(this, 0, top + 284, t('helpers.level', { n: level, max: HELPER_MAX_LEVEL }), 24, TXT.gold, true));
+      parts.push(...this.staminaBar(spot, level, top + 320));
+    }
+    const row = top + 362;
     if (resting) parts.push(text(this, 0, row, t('helpers.paused'), 30, TXT.main, true));
+    else if (hired && leave) parts.push(text(this, 0, row, t('helpers.leave'), 30, TXT.main, true));
     else if (hired) parts.push(text(this, 0, row, t('helpers.working'), 30, TXT.main, true));
     else if (locked) parts.push(text(this, 0, row, t('helpers.locked', { n: helperUnlock(spot) }), 28, TXT.soft, true));
     else {
@@ -90,6 +95,19 @@ export class HelpersScene extends Phaser.Scene {
       burst(this, c.x, c.y, 18);
       this.time.delayedCall(200, () => this.scene.restart());
     });
+  }
+
+  /** Stamina left: a bar going green to red, and the numbers beside it. */
+  private staminaBar(spot: HelperSpot, level: number, y: number): Phaser.GameObjects.GameObject[] {
+    const max = staminaMax(spot, level);
+    const left = energyLeft(getSave().helperEnergy, spot, level);
+    const frac = left / max;
+    const bw = 170, x0 = -150;
+    const g = this.add.graphics();
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(x0 - 3, y - 10, bw + 6, 20, 10);
+    g.fillStyle(0x3a2f63, 1).fillRoundedRect(x0, y - 7, bw, 14, 7);
+    if (left > 0) g.fillStyle(frac > 0.5 ? 0x5ee07a : frac > 0.2 ? COLORS.mustard : 0xff5f5f, 1).fillRoundedRect(x0, y - 7, Math.max(14, bw * frac), 14, 7);
+    return [g, text(this, x0 + bw + 14, y, t('helpers.stamina', { n: left, max }), 21, TXT.main, true).setOrigin(0, 0.5)];
   }
 
   /** The upgrade button, and rest / back-to-work for a helper hired today. */

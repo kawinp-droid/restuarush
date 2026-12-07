@@ -67,6 +67,53 @@ export function helperUnlock(spot: HelperSpot): number {
   return spot === 'drinks' ? MENU_UNLOCK.soda : spot === 'fries' ? MENU_UNLOCK.fries : SERVER_FROM_LEVEL;
 }
 
+/** Jobs a helper can do on full stamina (level 0): about two rounds of steady work. */
+export const STAMINA_BASE: Record<HelperSpot, number> = { drinks: 18, fries: 10, server: 24 };
+
+/** Full stamina at `level`: 10% more each level. */
+export function staminaMax(spot: HelperSpot, level: number): number {
+  return Math.round(STAMINA_BASE[spot] * (1 + 0.1 * level));
+}
+
+/** Stamina a helper has used, and whether they ran out and take the next round off. */
+export interface Energy { used: number; leave: boolean }
+/** Helpers missing here are at full stamina. */
+export type HelperEnergy = Partial<Record<HelperSpot, Energy>>;
+
+export function energyLeft(e: HelperEnergy, spot: HelperSpot, level: number): number {
+  return Math.max(0, staminaMax(spot, level) - (e[spot]?.used ?? 0));
+}
+
+/** Out of stamina last time: sits this round out. */
+export function onLeave(e: HelperEnergy, spot: HelperSpot): boolean {
+  return e[spot]?.leave ?? false;
+}
+
+/** After a round: each helper who worked spends a point per job and takes the next round off when
+ * out; everyone who did not work this round (on leave, told to rest or not hired) is back to full. */
+export function spendEnergy(e: HelperEnergy, worked: { spot: HelperSpot; done: number }[], levels: HelperLevels): HelperEnergy {
+  const out: HelperEnergy = {};
+  for (const w of worked) {
+    const max = staminaMax(w.spot, levels[w.spot] ?? 0);
+    const used = Math.min(max, (e[w.spot]?.used ?? 0) + w.done);
+    out[w.spot] = { used, leave: used >= max };
+  }
+  return out;
+}
+
+export function parseHelperEnergy(raw: unknown): HelperEnergy {
+  const out: HelperEnergy = {};
+  if (typeof raw !== 'object' || raw === null) return out;
+  for (const spot of HELPER_SPOTS) {
+    const v = (raw as Record<string, unknown>)[spot];
+    if (typeof v !== 'object' || v === null) continue;
+    const r = v as { used?: unknown; leave?: unknown };
+    const used = typeof r.used === 'number' && Number.isFinite(r.used) ? Math.max(0, Math.floor(r.used)) : 0;
+    out[spot] = { used, leave: r.leave === true };
+  }
+  return out;
+}
+
 /** Helpers hired on `day` (YYYY-MM-DD), and those of them told to rest; a new day needs hiring again. */
 export interface HelperState { day: string; spots: HelperSpot[]; paused: HelperSpot[] }
 
@@ -112,12 +159,18 @@ export type PickupFrom = 'soda' | 'fries' | 'icecream' | 'pizza';
 export interface Carry { item: OrderItem; from: PickupFrom; slot: number; t: number }
 
 /** A helper at work in a round: time spent waiting toward its next job, the server's dish, and how
- * much it did (cups filled, cones, portions put in the fryer, dishes carried out). */
-export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null; done: number; delay: number; walkSec: number }
+ * much it did (cups filled, cones, portions put in the fryer, dishes carried out). `energy`: jobs it can
+ * do before it is too tired to take another this round. */
+export interface HelperWork { spot: HelperSpot; wait: number; carry: Carry | null; done: number; delay: number; walkSec: number; energy: number }
 
-/** A helper at `level` arriving for a round. */
-export function helperWork(spot: HelperSpot, level: number): HelperWork {
-  return { spot, wait: 0, carry: null, done: 0, delay: helperDelay(level), walkSec: serverWalkSec(level) };
+/** A helper at `level` arriving for a round with `energy` jobs of stamina left. */
+export function helperWork(spot: HelperSpot, level: number, energy = Infinity): HelperWork {
+  return { spot, wait: 0, carry: null, done: 0, delay: helperDelay(level), walkSec: serverWalkSec(level), energy };
+}
+
+/** Out of stamina for this round (the server still finishes the dish in hand). */
+export function tired(h: HelperWork): boolean {
+  return h.done >= h.energy;
 }
 
 /** Items of `kind` customers still wait for. */
@@ -240,6 +293,7 @@ function walk(s: RoundState, h: HelperWork, dt: number, serve: ServeFn): void {
 export function helpersTick(s: RoundState, dt: number, serve: ServeFn): void {
   for (const h of s.helpers) {
     if (h.carry) { walk(s, h, dt, serve); continue; }
+    if (tired(h)) { h.wait = 0; continue; }
     const j = h.spot === 'drinks' ? (sodaJob(s) ?? iceJob(s)) : h.spot === 'fries' ? fryJob(s) : serverJob(s);
     if (!j) { h.wait = 0; continue; }
     h.wait += dt;
