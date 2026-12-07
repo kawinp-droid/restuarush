@@ -6,4 +6,4 @@ export const SUPABASE_URL: string = 'https://cpcpysmaubxujdvtwile.supabase.co';
 export const SUPABASE_ANON_KEY: string = 'sb_publishable_IVfdgYAWxgjp5kOb1M0nXA_TxkBU7Fz';
 
 /** Google login and cloud save. Off until Google Cloud and Supabase are set up (see supabase/v040.sql). */
-export const GOOGLE_LOGIN: boolean = false;
+export const GOOGLE_LOGIN: boolean = true;
