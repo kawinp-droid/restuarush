@@ -225,7 +225,7 @@ test('each pizza board has its own prep', () => {
 });
 
 test('balance: with no upgrades, serving every order the moment it comes reaches two stars', () => {
-  for (const level of [5, 12, 25, 40]) {
+  for (const level of [5, 12, 25, 45]) { // boss levels: tests/core/boss.test.ts
     let total = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const s = createRound(level, baseStats, seed);

@@ -18,6 +18,8 @@ export interface Customer {
   delivery?: { arriveIn: number };
   /** Came during rush hour: pays double, and walking out does not cost the third star. */
   rush?: boolean;
+  /** A boss (core/boss): stays all round, eating one course after another. */
+  boss?: import('./boss').BossKind;
 }
 
 const TOPPINGS: VegTopping[] = ['lettuce', 'onion', 'tomato'];
@@ -25,7 +27,7 @@ const TOPPINGS: VegTopping[] = ['lettuce', 'onion', 'tomato'];
 const PIZZAS: PizzaTopping[][] = [[], ['pepperoni'], ['mushroom']];
 const PIZZA_BOTH: PizzaTopping[] = ['mushroom', 'pepperoni'];
 
-function makeItem(kind: MenuId, spec: LevelSpec, rng: Rng): OrderItem {
+export function makeItem(kind: MenuId, spec: LevelSpec, rng: Rng): OrderItem {
   switch (kind) {
     case 'burger': {
       const count = randInt(rng, 0, Math.min(spec.maxToppings, TOPPINGS.length));

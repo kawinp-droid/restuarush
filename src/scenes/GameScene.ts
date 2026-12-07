@@ -22,6 +22,7 @@ import { addProgress, dayKey, refreshDaily } from '../core/missions';
 import { endlessSpec } from '../core/endless';
 import { addFriendship, friendLevel, type FriendReward } from '../core/regulars';
 import type { Customer } from '../core/customers';
+import type { BossKind } from '../core/boss';
 import { energyLeft, onLeave, spendEnergy, tired, workingToday, type HelperSpot } from '../core/helpers';
 import { RASTER } from '../view/art';
 import { ServerView } from '../view/ServerView';
@@ -808,6 +809,7 @@ export class GameScene extends Phaser.Scene {
         case 'arrive':
           this.customers[e.slot]?.destroy();
           this.customers[e.slot] = this.customerView(e.slot, e.customer);
+          if (e.customer.boss) { this.bossCame(e.customer.boss); this.syncBossBar(); }
           if (e.customer.type === 'critic') {
             this.criticSay(this.xs[e.slot], t('critic.came'), TXT.gold);
             this.firstTip('critic');
@@ -823,7 +825,7 @@ export class GameScene extends Phaser.Scene {
           this.firstTip('phone');
           break;
         case 'rushStart':
-          this.rushStart();
+          this.rushStart(e.fans ?? false);
           break;
         case 'rushEnd':
           this.rushBadge?.destroy();
@@ -852,6 +854,38 @@ export class GameScene extends Phaser.Scene {
           this.customers[e.slot] = null;
           burst(this, this.xs[e.slot], 190, 22);
           this.coinFly(this.xs[e.slot], 160, e.coins);
+          break;
+        }
+        case 'bossCourse':
+        case 'bossHungry': {
+          const x = this.xs[e.slot];
+          if (e.type === 'bossCourse') {
+            burst(this, x, 190, 26);
+            this.coinFly(x, 160, e.coins);
+            if (e.left > 0) this.criticSay(x, t('boss.yum'), TXT.gold, 330);
+          } else {
+            sfx('angry');
+            this.criticSay(x, t(this.s.boss?.kind === 'rival' ? 'boss.steal' : 'boss.late'), TXT.bad, 330);
+          }
+          // the next course: the boss stays, with a new order bubble
+          const c = this.s.slots[e.slot];
+          this.customers[e.slot]?.destroy();
+          this.customers[e.slot] = c ? this.customerView(e.slot, c, true) : null;
+          this.syncBossBar();
+          break;
+        }
+        case 'bossFull': {
+          const x = this.xs[e.slot];
+          this.customers[e.slot]?.leaveHappy();
+          this.customers[e.slot] = null;
+          burst(this, x, 190, 50);
+          sfx('win');
+          this.time.delayedCall(450, () => this.coinFly(x, 160, e.coins));
+          const name = t(`boss.${this.s.boss!.kind}` as TextKey);
+          const big = text(this, W / 2, H / 2 - 60, t('boss.full', { name }), 72, TXT.gold, true).setStroke('#2a1430', 12).setDepth(92).setScale(0.3);
+          this.tweens.add({ targets: big, scale: 1, duration: 320, ease: 'Back.Out' });
+          this.tweens.add({ targets: big, alpha: 0, delay: 1800, duration: 400, onComplete: () => big.destroy() });
+          this.syncBossBar();
           break;
         }
         case 'end':
@@ -885,10 +919,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Rush hour: a banner sweeps across, the music speeds up, and a tag in the top bar counts down. */
-  private rushStart(): void {
+  private rushStart(fans: boolean): void {
     sfx('go');
     setMusicTempo(1.15);
-    const big = text(this, W / 2, H / 2 - 40, t('game.rush'), 84, TXT.gold, true).setStroke('#2a1430', 12).setDepth(92);
+    const big = text(this, W / 2, H / 2 - 40, t(fans ? 'game.fans' : 'game.rush'), 84, TXT.gold, true).setStroke('#2a1430', 12).setDepth(92);
     const sub = text(this, W / 2, H / 2 + 40, t('game.rushSub'), 40, '#ffffff', true).setStroke('#2a1430', 8).setDepth(92);
     for (const [o, d] of [[big, 0], [sub, 80]] as const) {
       o.setX(this.edgeR + 400);
@@ -905,10 +939,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** A line from (or about) the secret critic, popping up over his spot at the counter. */
-  private criticSay(x: number, line: string, color: string): void {
-    const s = text(this, Phaser.Math.Clamp(x + 60, this.edgeL + 220, this.edgeR - 220), 250, line, 36, color, true).setStroke('#2a1430', 8).setAlign('center').setDepth(72).setScale(0.3);
+  private criticSay(x: number, line: string, color: string, y = 250): void {
+    const s = text(this, Phaser.Math.Clamp(x + 60, this.edgeL + 220, this.edgeR - 220), y, line, 36, color, true).setStroke('#2a1430', 8).setAlign('center').setDepth(72).setScale(0.3);
     this.tweens.add({ targets: s, scale: 1, duration: 260, ease: 'Back.Out' });
-    this.tweens.add({ targets: s, alpha: 0, y: 210, delay: 1400, duration: 400, onComplete: () => s.destroy() });
+    this.tweens.add({ targets: s, alpha: 0, y: y - 40, delay: 1400, duration: 400, onComplete: () => s.destroy() });
   }
 
   /** Tapped the ringing phone: the delivery ticket goes up and the rider sets off. */
@@ -920,8 +954,23 @@ export class GameScene extends Phaser.Scene {
     this.handle(answerCall(this.s));
   }
 
-  private customerView(slot: number, c: Customer): CustomerView {
-    return new CustomerView(this, this.xs[slot], c, c.regular ? friendLevel(this.s.friends[c.regular] ?? 0) : 0);
+  private customerView(slot: number, c: Customer, instant = false): CustomerView {
+    return new CustomerView(this, this.xs[slot], c, c.regular ? friendLevel(this.s.friends[c.regular] ?? 0) : 0, instant);
+  }
+
+  /** Under the boss's order: how full he is. */
+  private syncBossBar(): void {
+    const b = this.s.boss;
+    if (b?.phase === 'here') this.customers[b.slot]?.setFullness(b.total - b.left, b.total);
+  }
+
+  /** The boss walks in: a banner with his name. */
+  private bossCame(kind: BossKind): void {
+    const name = t(`boss.${kind}` as TextKey);
+    sfx('go');
+    const big = text(this, W / 2, H / 2 - 40, t('boss.came', { name }), 64, TXT.gold, true).setStroke('#2a1430', 12).setAlign('center').setDepth(92).setScale(0.3);
+    this.tweens.add({ targets: big, scale: 1, duration: 320, ease: 'Back.Out' });
+    this.tweens.add({ targets: big, alpha: 0, delay: 1600, duration: 400, onComplete: () => big.destroy() });
   }
 
   /** The rider left without his bag: the fine drops off the coin count in red. */
@@ -977,7 +1026,8 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(1300, () => {
       this.input.enabled = true;
       const helpers = this.s.helpers.map((h) => ({ spot: h.spot, done: h.done }));
-      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp, helpers, tiredNext } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp, helpers, tiredNext, lost: this.s.lost });
+      const bossHungry = this.s.boss && this.s.boss.phase !== 'full' ? this.s.boss.kind : undefined;
+      this.scene.start('Result', endless ? { mode: 'endless', level: this.level, coins, stars: 0, missionsDone, friendsUp, helpers, tiredNext } : { mode: 'challenge', level: this.level, coins, stars, missionsDone, friendsUp, helpers, tiredNext, lost: this.s.lost, bossHungry });
     });
   }
 
@@ -992,8 +1042,10 @@ export class GameScene extends Phaser.Scene {
     const sec = Math.ceil(this.s.timeLeft);
     this.timeText.setText(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
     this.timeText.setColor(sec <= 10 ? TXT.bad : '#ffffff');
-    if (this.rushBadge && this.s.rush) {
-      const left = Math.ceil(this.s.timeLeft - (this.s.rush.at - this.s.rush.len));
+    if (this.rushBadge && (this.s.rush || this.s.fans !== null)) {
+      // the influencer's fans, or the round's rush hour: seconds until it is over
+      const end = this.s.fans !== null ? this.s.fans : this.s.rush!.at - this.s.rush!.len;
+      const left = Math.ceil(this.s.timeLeft - end);
       (this.rushBadge.getData('label') as Phaser.GameObjects.Text).setText(t('game.rushBadge', { n: Math.max(0, left) }));
     }
     if (sec !== this.lastSec) {

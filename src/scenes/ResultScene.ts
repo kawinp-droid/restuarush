@@ -3,6 +3,7 @@ import { centerView } from '../view/screen';
 import { playMusic } from '../music';
 import { LEVEL_CAP } from '../core/config';
 import { getLevelSpec } from '../core/levels';
+import { targetFor, type BossKind } from '../core/boss';
 import type { Stars } from '../core/types';
 import { sfx } from '../audio';
 import { getSave } from '../saveStore';
@@ -13,7 +14,7 @@ import { t, type TextKey } from '../i18n';
 import type { FriendReward } from '../core/regulars';
 import type { HelperSpot } from '../core/helpers';
 
-export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[]; /** What each hired helper did. */ helpers?: { spot: HelperSpot; done: number }[]; /** Helpers who ran out of stamina and take the next round off. */ tiredNext?: HelperSpot[]; /** Customers who walked out (costs the third star). */ lost?: number }
+export interface ResultData { mode?: 'challenge' | 'endless'; level: number; coins: number; stars: Stars; /** Daily missions this round finished. */ missionsDone?: number; /** Hearts reached with regulars this round. */ friendsUp?: FriendReward[]; /** What each hired helper did. */ helpers?: { spot: HelperSpot; done: number }[]; /** Helpers who ran out of stamina and take the next round off. */ tiredNext?: HelperSpot[]; /** Customers who walked out (costs the third star). */ lost?: number; /** A boss level the boss was not filled up on. */ bossHungry?: BossKind }
 
 export class ResultScene extends Phaser.Scene {
   constructor() {
@@ -55,7 +56,7 @@ export class ResultScene extends Phaser.Scene {
 
   private challenge(data: ResultData, wallet: number): void {
     const { level, coins, stars } = data;
-    const target = getLevelSpec(level).targetCoins;
+    const target = targetFor(getLevelSpec(level));
     const passed = stars > 0;
 
     nightBg(this, 360);
@@ -80,7 +81,8 @@ export class ResultScene extends Phaser.Scene {
     this.add.image(W / 2 - 130, 400, 'coin').setDisplaySize(56, 56);
     text(this, W / 2 + 20, 400, t('result.earned', { n: coins }), 40, '#ffffff', true);
     text(this, W / 2, 452, t('result.goalTotal', { target, total: wallet }), 28, '#c9bdf0');
-    if (!passed) text(this, W / 2, 490, t('result.keepCoins'), 24, '#c9bdf0');
+    if (data.bossHungry) text(this, W / 2, 490, t('result.bossHungry', { name: t(`boss.${data.bossHungry}` as TextKey) }), 24, TXT.pink);
+    else if (!passed) text(this, W / 2, 490, t('result.keepCoins'), 24, '#c9bdf0');
     else if (stars < 3 && (data.lost ?? 0) > 0) text(this, W / 2, 490, t('result.lost', { n: data.lost ?? 0 }), 24, TXT.pink);
 
     const canNext = passed && (LEVEL_CAP === null || level < LEVEL_CAP);

@@ -66,6 +66,11 @@ SHEETS = {
     '786bcb04': ['critic_happy', 'critic_ok', 'critic_angry'],
     '74556c61': ['cheese_layer', 'mushroom_layer', 'pepperoni_layer', 'fries_layer'],
     '5ab80649': ['meat'],
+    # bosses every ten levels, three moods each (docs/art-request-11); infl01 is aa285fd4 with the three figures pulled apart
+    'a50c33b2': ['boss_sumo_happy', 'boss_sumo_ok', 'boss_sumo_angry'],
+    'd1319d2a': ['boss_eater_happy', 'boss_eater_ok', 'boss_eater_angry'],
+    'infl01': ['boss_influencer_happy', 'boss_influencer_ok', 'boss_influencer_angry'],
+    '03021f13': ['boss_rival_happy', 'boss_rival_ok', 'boss_rival_angry'],
 }
 # Items drawn on one shared canvas, aligned bottom-centre, so swapping keys never jumps.
 # The body box (what the game sizes to) is the first key's own size.
@@ -77,7 +82,7 @@ GROUPS = [
     ['patty_raw', 'patty_side1', 'patty_cooked', 'patty_burnt'],
     ['pizza_base', 'pizza_burnt'],
     ['cone_1', 'cone_2', 'cone_3'],
-] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)] + [[f'regular_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 5)] + [['critic_happy', 'critic_ok', 'critic_angry']]
+] + [[f'customer_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 6)] + [[f'regular_{i}_{m}' for m in ('happy', 'ok', 'angry')] for i in range(1, 5)] + [['critic_happy', 'critic_ok', 'critic_angry']] + [[f'boss_{b}_{m}' for m in ('happy', 'ok', 'angry')] for b in ('sumo', 'eater', 'influencer', 'rival')]
 
 MAX_SIDE = {'customer': 420, 'default': 360, 'machine': 420}
 MACHINES = {'fryer_chicken', 'counter_blue', 'counter_yellow', 'counter_wood', 'counter_green', 'counter_steel', 'tray', 'fryer', 'soda_machine', 'oven', 'icecream_machine', 'grill_slot', 'plate', 'patty_box', 'oven_double', 'icecream_machine_double'}
@@ -133,7 +138,7 @@ def key_out(im):
 
 
 # Sheets whose items touch: cut near these x (source px), at the emptiest column within 90 px.
-CUTS = {'2691ac10': [936, 1851], '786bcb04': [942, 1837]}
+CUTS = {'2691ac10': [936, 1851], '786bcb04': [942, 1837], 'a50c33b2': [1066, 2100]}
 
 
 def split_at(rgba, guesses):
@@ -221,7 +226,7 @@ def bottom_center_x(img):
 
 
 def max_side(key):
-    if key.startswith(('customer', 'regular', 'helper', 'critic')):
+    if key.startswith(('customer', 'regular', 'helper', 'critic', 'boss')):
         return MAX_SIDE['customer']
     return MAX_SIDE['machine'] if key in MACHINES else MAX_SIDE['default']
 

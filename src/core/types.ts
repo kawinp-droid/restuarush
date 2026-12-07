@@ -23,7 +23,7 @@ export type OrderItem =
   | { kind: 'icecream'; scoops: 1 | 2 | 3 }
   | { kind: 'chicken' };
 
-export type CustomerType = 'normal' | 'impatient' | 'bigOrder' | 'critic';
+export type CustomerType = 'normal' | 'impatient' | 'bigOrder' | 'critic' | 'boss';
 
 export interface KitchenStats {
   grillCookSec: number;

@@ -21,6 +21,8 @@ const RIDER_GREEN = 0x2fa84f;
 const FRIEND_PINK = 0xff5fa2;
 /** The secret critic's coat: frames his odd order. */
 const CRITIC_INK = 0x3a2a5c;
+/** A boss's order: a thick orange frame. */
+const BOSS_ORANGE = 0xff8a1f;
 
 /** How far each stacked copy of a drink or ice cream peeks out. */
 const STACK_DX = 10;
@@ -60,18 +62,22 @@ export class CustomerView {
   private eta: Phaser.GameObjects.Text | null = null;
   private bagImg: Phaser.GameObjects.Image | null = null;
   private arriveMax = 0;
+  /** A boss: courses eaten of all he wants, shown under the order. */
+  private fullness: { eaten: number; total: number; label: Phaser.GameObjects.Text } | null = null;
 
   /** `friend`: hearts with this regular (0-3), shown on their tag. */
-  constructor(private scene: Phaser.Scene, readonly x: number, readonly customer: Customer, friend = 0) {
+  /** `instant`: no walk-in (a boss's next course). */
+  constructor(private scene: Phaser.Scene, readonly x: number, readonly customer: Customer, friend = 0, instant = false) {
     this.critic = customer.type === 'critic';
+    const boss = customer.boss;
     const big = customer.type === 'bigOrder';
     const bodyW = big ? 146 : 128;
     const n = (customer.id % 5) + 1;
     // AI art has one picture per mood; the SVG fallback is a body plus a face overlay
-    const art = customer.regular ? regularDef(customer.regular).art : customer.type === 'critic' ? 'critic' : `customer_${n}`;
+    const art = boss ? `boss_${boss}` : customer.regular ? regularDef(customer.regular).art : customer.type === 'critic' ? 'critic' : `customer_${n}`;
     this.moodPrefix = RASTER[`${art}_happy`] ? `${art}_` : null;
     this.body = scene.add.image(0, 0, this.moodPrefix ? `${this.moodPrefix}happy` : `customer_${n}`);
-    if (this.moodPrefix) fit(this.body, bodyW + 12, big ? 176 : 164);
+    if (this.moodPrefix) fit(this.body, boss ? 240 : bodyW + 12, boss ? 236 : big ? 176 : 164);
     else this.body.setDisplaySize(bodyW, bodyW * (140 / 120));
     // Face overlay shares the body's 120x140 frame.
     this.face = scene.add.image(0, 0, 'face_happy').setDisplaySize(this.body.displayWidth, this.body.displayHeight);
@@ -105,8 +111,8 @@ export class CustomerView {
     // VIP (the impatient customer): a thick red frame says "serve me first"
     const vip = customer.type === 'impatient';
     const critic = this.critic;
-    const frame = vip ? VIP_RED : delivery ? RIDER_GREEN : critic ? CRITIC_INK : COLORS.ink;
-    const fw = vip || delivery || critic ? 6 : 3;
+    const frame = vip ? VIP_RED : delivery ? RIDER_GREEN : critic ? CRITIC_INK : boss ? BOSS_ORANGE : COLORS.ink;
+    const fw = vip || delivery || critic || boss ? 6 : 3;
     this.bubbleBottom = bh;
     this.bubbleW = bw;
     const bub = scene.add.graphics();
@@ -116,7 +122,7 @@ export class CustomerView {
     bub.fillTriangle(0, ty - 15 - fw, 0, ty + 15 + fw, -20 - fw, ty + 4);
     bub.fillStyle(0xffffff, 1).fillRoundedRect(0, 0, bw, bh, 18);
     bub.fillTriangle(2, ty - 11, 2, ty + 11, -15, ty + 4);
-    bub.fillStyle(vip ? 0xffe1e3 : delivery ? 0xdcf5e2 : critic ? 0xe2dcf0 : 0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
+    bub.fillStyle(vip ? 0xffe1e3 : delivery ? 0xdcf5e2 : critic ? 0xe2dcf0 : boss ? 0xffe6cc : 0xe8e2ff, 1).fillRoundedRect(0, bh - 12, bw, 12, { tl: 0, tr: 0, bl: 18, br: 18 });
     const bubbleParts: Phaser.GameObjects.GameObject[] = [bub];
     if (vip) {
       // on the bottom edge: the top bar would hide a tag above the bubble
@@ -125,6 +131,9 @@ export class CustomerView {
     } else if (delivery) {
       const tag = scene.add.graphics().fillStyle(RIDER_GREEN, 1).fillRoundedRect(bw / 2 - 60, bh - 14, 120, 24, 10);
       bubbleParts.push(tag, text(scene, bw / 2, bh - 2, t('rider.tag'), 17, '#ffffff', true).setOrigin(0.5));
+    } else if (boss) {
+      const tag = scene.add.graphics().fillStyle(BOSS_ORANGE, 1).fillRoundedRect(bw / 2 - 40, bh - 14, 80, 24, 10);
+      bubbleParts.push(tag, text(scene, bw / 2, bh - 2, t('boss.tag'), 17, '#ffffff', true).setOrigin(0.5));
     } else if (critic) {
       const tag = scene.add.graphics().fillStyle(CRITIC_INK, 1).fillRoundedRect(bw / 2 - 62, bh - 14, 124, 24, 10);
       bubbleParts.push(tag, text(scene, bw / 2, bh - 2, t('critic.tag'), 17, '#ffd23f', true).setOrigin(0.5));
@@ -160,10 +169,25 @@ export class CustomerView {
     this.root = scene.add.container(x, 0, rootParts);
     this.root.setDepth(10);
     // Body sits behind the counter (counter drawn at depth 20).
-    this.root.setAlpha(0);
-    this.root.y = 30;
-    scene.tweens.add({ targets: this.root, alpha: 1, y: 0, duration: 260, ease: 'Back.Out' });
+    if (!instant) {
+      this.root.setAlpha(0);
+      this.root.y = 30;
+      scene.tweens.add({ targets: this.root, alpha: 1, y: 0, duration: 260, ease: 'Back.Out' });
+    }
     if (this.bag) scene.tweens.add({ targets: this.bag, alpha: 1, duration: 260 });
+    this.sync();
+  }
+
+  /** A boss's fullness: an orange bar and "full 2/4" under the patience bar. */
+  setFullness(eaten: number, total: number): void {
+    if (!this.fullness) {
+      const label = text(this.scene, BUBBLE_X + this.bubbleW / 2, BUBBLE_TOP + this.bubbleBottom + 62, '', 22, '#ffffff', true).setStroke('#2a1430', 6);
+      this.root.add(label);
+      this.fullness = { eaten, total, label };
+    }
+    this.fullness.eaten = eaten;
+    this.fullness.total = total;
+    this.fullness.label.setText(t('boss.bar', { n: eaten, max: total }));
     this.sync();
   }
 
@@ -215,6 +239,7 @@ export class CustomerView {
       this.eta?.setText(t('rider.coming', { n: Math.ceil(c.delivery.arriveIn) }));
       return;
     }
+    if (this.fullness) bar(this.barG, bx, by + 24, bw, 12, this.fullness.eaten / this.fullness.total, 0xff8a1f);
     const frac = c.patienceLeft / c.patienceMax;
     const color = frac > 0.5 ? COLORS.lettuce : frac > 0.25 ? COLORS.mustard : COLORS.tomato;
     bar(this.barG, bx, by, bw, 10, frac, color);

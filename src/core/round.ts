@@ -1,5 +1,6 @@
 import { createPizzaPrep, createPlate, type PizzaPrep, type Plate } from './assembly';
 import { EPS, MAX_DT, ROUND_SECONDS } from './config';
+import { BOSS_BONUS, BOSS_PAY, BOSS_SECONDS, BOSS_SPAWN, bossCourses, bossKind, createBoss, FAN_SEC, nextCourse, targetFor, type BossState } from './boss';
 import { createCritic, createCustomer, createDelivery, createRegular, oddDishes, type Customer } from './customers';
 import { customerPayout, itemPrice, pizzaExtra, starsFor } from './economy';
 import { helperWork, helpersTick, type HelperSpot, type HelperWork } from './helpers';
@@ -21,7 +22,7 @@ export type RoundEvent =
   /** The phone rings with a delivery order (answer with answerCall); `callMissed`: it rang out. */
   | { type: 'call' }
   /** Rush hour: customers come faster and pay double for a while. */
-  | { type: 'rushStart' }
+  | { type: 'rushStart'; fans?: boolean }
   | { type: 'rushEnd' }
   | { type: 'callMissed' }
   /** The rider for the delivery ticket in this slot has arrived. */
@@ -29,6 +30,12 @@ export type RoundEvent =
   /** The server helper handed a dish to the customer in this slot. */
   | { type: 'served'; slot: number }
   | { type: 'paid'; slot: number; customerId: number; coins: number; combo: number }
+  /** The boss ate a course (paid `coins`); his next one is up. */
+  | { type: 'bossCourse'; slot: number; coins: number; left: number }
+  /** The boss's course took too long: hungrier again, a new course (the rival took a customer instead). */
+  | { type: 'bossHungry'; slot: number; left: number }
+  /** The boss is full: pays a bonus and leaves. */
+  | { type: 'bossFull'; slot: number; coins: number }
   | { type: 'end'; coins: number; stars: Stars };
 
 export interface RoundState {
@@ -70,6 +77,10 @@ export interface RoundState {
   rush: { at: number; len: number } | null;
   /** The secret critic comes in this round once `at` seconds are left (then null). */
   critic: { at: number } | null;
+  /** The boss of a boss level (core/boss). */
+  boss: BossState | null;
+  /** The influencer's fans rush in until `timeLeft` drops to this. */
+  fans: number | null;
 }
 
 export interface RoundOptions { spec?: LevelSpec; seconds?: number; scored?: boolean; friends?: Friends; helpers?: { spot: HelperSpot; level: number; energy?: number }[] }
@@ -113,13 +124,20 @@ function planCritic(spec: LevelSpec, seconds: number, seed: number): RoundState[
 
 /** Rush hour is on right now. */
 export function rushOn(s: RoundState): boolean {
+  if (s.fans !== null && s.timeLeft > s.fans + EPS) return true;
   return !!s.rush && s.timeLeft <= s.rush.at + EPS && s.timeLeft > s.rush.at - s.rush.len + EPS;
 }
 
 export function createRound(level: number, stats: KitchenStats, seed: number, opts: RoundOptions = {}): RoundState {
-  const seconds = opts.seconds ?? ROUND_SECONDS;
+  const scored = opts.scored ?? true;
+  const base = opts.spec ?? getLevelSpec(level);
+  // a boss level (challenge only): a longer round with a bigger target, and no rush hour or critic
+  const kind = scored ? bossKind(base.level) : null;
+  const spec = kind ? { ...base, targetCoins: targetFor(base) } : base;
+  const seconds = opts.seconds ?? (kind ? BOSS_SECONDS : ROUND_SECONDS);
+  const boss: BossState | null = kind ? { kind, total: bossCourses(kind, base.level), left: bossCourses(kind, base.level), slot: Math.floor(stats.customerSlots / 2), phase: 'coming' } : null;
   return {
-    spec: opts.spec ?? getLevelSpec(level),
+    spec,
     stats,
     rng: createRng(seed),
     timeLeft: seconds,
@@ -138,14 +156,16 @@ export function createRound(level: number, stats: KitchenStats, seed: number, op
     ovens: many(stats.ovens, createOven),
     ices: many(stats.iceMachines, createIceCream),
     roundSec: seconds,
-    scored: opts.scored ?? true,
+    scored,
     tally: { customers: 0, coins: 0, items: {}, regulars: {} },
     friends: opts.friends ?? {},
     helpers: (opts.helpers ?? []).map((h) => helperWork(h.spot, h.level, h.energy)),
     lost: 0,
     call: null,
-    rush: planRush(opts.spec?.level ?? level, seconds, seed),
-    critic: planCritic(opts.spec ?? getLevelSpec(level), seconds, seed),
+    rush: boss ? null : planRush(base.level, seconds, seed),
+    critic: boss ? null : planCritic(base, seconds, seed),
+    boss,
+    fans: null,
   };
 }
 
@@ -181,12 +201,22 @@ function newArrival(s: RoundState): Customer {
 
 function trySpawn(s: RoundState, events: RoundEvent[]): void {
   if (s.nextSpawnIn > EPS) return;
+  const b = s.boss;
+  if (b?.phase === 'coming' && !s.slots[b.slot]) {
+    // the boss walks in first, to the middle of the counter
+    const customer = createBoss(s.nextCustomerId++, b.kind, s.spec, s.rng, s.stats.patienceMult);
+    b.phase = 'here';
+    s.slots[b.slot] = customer;
+    s.nextSpawnIn = s.spec.spawnIntervalSec * s.stats.spawnMult;
+    events.push({ type: 'arrive', slot: b.slot, customer });
+    return;
+  }
   const slot = s.slots.findIndex((c, i) => c === null && i !== s.call?.slot);
   if (slot < 0) return; // wait until someone leaves
   const customer = newArrival(s);
   const rush = rushOn(s);
   if (rush) customer.rush = true;
-  s.nextSpawnIn = s.spec.spawnIntervalSec * s.stats.spawnMult * (rush ? RUSH_SPAWN : 1) * (0.75 + 0.5 * s.rng());
+  s.nextSpawnIn = s.spec.spawnIntervalSec * s.stats.spawnMult * (rush ? RUSH_SPAWN : 1) * (b?.phase === 'here' ? BOSS_SPAWN : 1) * (0.75 + 0.5 * s.rng());
   if (customer.delivery) {
     s.call = { slot, customer, ringLeft: CALL_RING_SEC };
     events.push({ type: 'call' });
@@ -212,7 +242,8 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   const wasRush = rushOn(s);
   s.timeLeft = Math.max(0, s.timeLeft - dt);
   const isRush = rushOn(s);
-  if (isRush !== wasRush) events.push({ type: isRush ? 'rushStart' : 'rushEnd' });
+  if (isRush !== wasRush) events.push(isRush ? { type: 'rushStart', ...(s.fans !== null && s.timeLeft > s.fans + EPS ? { fans: true } : {}) } : { type: 'rushEnd' });
+  if (!isRush && s.fans !== null) s.fans = null;
   grillTick(s.grill, dt, s.stats);
   for (const f of s.fryers) fryerTick(f, dt, s.stats);
   for (const x of s.sodas) sodaTick(x, dt, s.stats);
@@ -236,6 +267,7 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
       return;
     }
     c.patienceLeft = Math.max(0, c.patienceLeft - dt);
+    if (c.patienceLeft <= EPS && c.boss) { events.push(...bossLate(s, slot, c)); return; }
     if (c.patienceLeft <= EPS) {
       s.slots[slot] = null;
       if (!c.rush && !rushOn(s)) s.lost += 1;
@@ -258,7 +290,7 @@ export function tick(s: RoundState, rawDt: number): RoundEvent[] {
   trySpawn(s, events);
   if (s.timeLeft <= EPS) {
     s.ended = true;
-    events.push({ type: 'end', coins: s.coins, stars: s.scored ? starsFor(s.coins, s.spec.targetCoins, s.lost) : 0 });
+    events.push({ type: 'end', coins: s.coins, stars: roundStars(s) });
   }
   return events;
 }
@@ -268,6 +300,7 @@ export type ServeResult = 'rejected' | 'accepted' | 'completed';
 export function serve(s: RoundState, slot: number, item: OrderItem): { result: ServeResult; events: RoundEvent[] } {
   const c = s.slots[slot];
   if (s.ended || !c || !tryServe(c.order, item)) return { result: 'rejected', events: [] };
+  if (c.boss) return isComplete(c.order) ? { result: 'completed', events: bossAte(s, slot, c) } : { result: 'accepted', events: [] };
   // a packed delivery bag waits on the counter for the rider
   if (!isComplete(c.order) || (c.delivery && c.delivery.arriveIn > 0)) return { result: 'accepted', events: [] };
   return { result: 'completed', events: [pay(s, slot, c, c.patienceLeft / c.patienceMax)] };
@@ -290,4 +323,61 @@ function pay(s: RoundState, slot: number, c: Customer, patienceFrac: number): Ro
   if (c.regular) s.tally.regulars[c.regular] = (s.tally.regulars[c.regular] ?? 0) + 1;
   s.slots[slot] = null;
   return { type: 'paid', slot, customerId: c.id, coins, combo: s.combo };
+}
+
+/** Stars at the end: none on a boss level until the boss is full, then at least one. */
+function roundStars(s: RoundState): Stars {
+  if (!s.scored) return 0;
+  const stars = starsFor(s.coins, s.spec.targetCoins, s.lost);
+  if (!s.boss) return stars;
+  return s.boss.phase === 'full' ? (Math.max(1, stars) as Stars) : 0;
+}
+
+/** The boss finished a course: it pays double; the next one goes up, or he is full and leaves with a bonus. */
+function bossAte(s: RoundState, slot: number, c: Customer): RoundEvent[] {
+  const b = s.boss!;
+  s.combo += 1;
+  const coins = Math.round(customerPayout(c.order.items, c.patienceLeft / c.patienceMax, s.combo, s.stats.tipMult, (it) => itemBonus(s, it)) * BOSS_PAY);
+  s.coins += coins;
+  s.tally.coins = s.coins;
+  for (const it of c.order.items) s.tally.items[it.kind] = (s.tally.items[it.kind] ?? 0) + 1;
+  b.left -= 1;
+  const out: RoundEvent[] = [{ type: 'bossCourse', slot, coins, left: b.left }];
+  // the influencer's fans pour in for a few seconds
+  if (b.kind === 'influencer') {
+    if (!rushOn(s)) out.push({ type: 'rushStart', fans: true });
+    s.fans = s.timeLeft - FAN_SEC;
+  }
+  if (b.left > 0) {
+    nextCourse(c, s.spec, s.rng, s.stats.patienceMult);
+    return out;
+  }
+  b.phase = 'full';
+  const bonus = Math.round(s.spec.targetCoins * BOSS_BONUS);
+  s.coins += bonus;
+  s.tally.coins = s.coins;
+  s.tally.customers += 1;
+  s.slots[slot] = null;
+  out.push({ type: 'bossFull', slot, coins: bonus });
+  return out;
+}
+
+/** The boss's course took too long: hungrier again (the rival chef takes a customer instead), and a new course. */
+function bossLate(s: RoundState, slot: number, c: Customer): RoundEvent[] {
+  const b = s.boss!;
+  const out: RoundEvent[] = [];
+  s.combo = Math.floor(s.combo * s.stats.comboKeep);
+  if (b.kind === 'rival') {
+    const victims = s.slots.flatMap((x, i) => (x && i !== slot && !x.delivery ? [i] : []));
+    if (victims.length > 0) {
+      const v = victims[Math.floor(s.rng() * victims.length)];
+      const gone = s.slots[v]!;
+      s.slots[v] = null;
+      s.lost += 1;
+      out.push({ type: 'leave', slot: v, customerId: gone.id });
+    }
+  } else b.left = Math.min(b.total, b.left + 1);
+  nextCourse(c, s.spec, s.rng, s.stats.patienceMult);
+  out.push({ type: 'bossHungry', slot, left: b.left });
+  return out;
 }

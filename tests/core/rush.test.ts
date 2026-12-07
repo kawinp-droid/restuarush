@@ -12,9 +12,9 @@ function advance(s: RoundState, seconds: number): RoundEvent[] {
   return events;
 }
 
-/** A level-10 round with a rush from 25 s left to 15 s left and nobody else coming. */
+/** A level-12 round with a rush from 25 s left to 15 s left and nobody else coming. */
 function rushRound(): RoundState {
-  const s = createRound(10, baseStats, 1);
+  const s = createRound(12, baseStats, 1);
   s.rush = { at: 25, len: RUSH_SEC };
   s.nextSpawnIn = 999;
   return s;
