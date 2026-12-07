@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { centerView, edges, FULL } from '../view/screen';
 import { musicJingle, playMusic, setKitchenSong, setMusicTempo, stopMusic } from '../music';
-import { themeArt, themeReady } from '../view/themes';
+import { queueTheme, themeArt, themeLoaded } from '../view/themes';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping, type PizzaPrep } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
@@ -128,11 +128,15 @@ export class GameScene extends Phaser.Scene {
     return applyDecor(kitchenStats(save.upgrades), save.decor.equipped);
   }
 
+  preload(): void {
+    queueTheme(this, getSave().themes.current);
+  }
+
   create(): void {
     centerView(this);
     this.input.dragDistanceThreshold = 8;
     const theme = getSave().themes.current;
-    this.theme = themeReady(this, theme) ? themeArt(theme) : themeArt('diner');
+    this.theme = themeLoaded(this, theme) ? themeArt(theme) : themeArt('diner');
     setKitchenSong(this.theme.song);
     playMusic('kitchen');
     const stats = this.stats();

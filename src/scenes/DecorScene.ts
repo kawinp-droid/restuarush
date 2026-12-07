@@ -6,7 +6,7 @@ import { buyDecor, DECOR, DECOR_SPOTS, equipDecor, type DecorDef, type DecorSpot
 import { buyTheme, THEMES, useTheme, type ThemeId } from '../core/themes';
 import { getSave, updateSave } from '../saveStore';
 import { fit, fitWhole } from '../view/art';
-import { themeArt, themeReady } from '../view/themes';
+import { dropThemes, queueTheme, themeArt, themeReady } from '../view/themes';
 import { W } from '../view/layout';
 import { burst, button, COLORS, pressPop, shade, text, TXT } from '../view/ui';
 import { coinBadge } from './MenuScene';
@@ -32,10 +32,18 @@ export class DecorScene extends Phaser.Scene {
     super('Decor');
   }
 
+  /** The theme cards show each theme's wall: load them for this page only. */
+  preload(): void {
+    for (const th of THEMES) queueTheme(this, th.id, 'wall');
+    queueTheme(this, getSave().themes.current);
+  }
+
   create(): void {
     playMusic('menu');
     centerView(this);
     const save = getSave();
+    // leaving the page frees the walls of themes not in use
+    this.events.once('shutdown', () => dropThemes(this, getSave().themes.current));
     const L = edges(this).left;
     const bg = this.add.graphics();
     bg.fillGradientStyle(0x3d2c74, 0x3d2c74, COLORS.nightDeep, COLORS.nightDeep, 1).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
@@ -47,7 +55,7 @@ export class DecorScene extends Phaser.Scene {
 
     // first visit: the first spot with something the player can afford
     // themes show once their pictures are in (docs/art-request-09); the tab only when there is one to pick
-    const themes = THEMES.filter((th) => themeReady(this, th.id));
+    const themes = THEMES.filter((th) => themeReady(th.id));
     const tabList: Tab[] = themes.length > 1 ? [...DECOR_SPOTS, 'theme'] : [...DECOR_SPOTS];
     const canBuy = (tb: Tab) => tb === 'theme'
       ? themes.some((th) => !save.themes.owned.includes(th.id) && th.cost <= save.coins)

@@ -4,6 +4,7 @@ import { setMusicMuted } from '../music';
 import { getSave } from '../saveStore';
 import { ASSET_KEYS } from '../assets';
 import { RASTER, rasterKeys } from '../view/art';
+import { isThemeKey, queueTheme } from '../view/themes';
 import { sfx, unlockAudio } from '../audio';
 import { syncShop } from '../net/ranking';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
@@ -35,7 +36,9 @@ export class BootScene extends Phaser.Scene {
       if (RASTER[key]) this.load.image(key, `assets/${key}.webp`);
       else this.load.svg(key, `assets/${key}.svg`);
     }
-    for (const key of rasterKeys(ASSET_KEYS)) this.load.image(key, `assets/${key}.webp`);
+    // theme pictures: only the one in use (the others load in the Decor page)
+    for (const key of rasterKeys(ASSET_KEYS)) if (!isThemeKey(key)) this.load.image(key, `assets/${key}.webp`);
+    queueTheme(this, getSave().themes.current);
   }
 
   async create(): Promise<void> {
