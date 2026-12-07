@@ -47,6 +47,10 @@ export interface SaveData {
   checkin: CheckinState;
   /** Profile picture id (core/avatars); null = the default. */
   avatar: string | null;
+  /** When play last changed this save (ms); see core/cloudSync. */
+  savedAt: number;
+  /** The `savedAt` this device and the cloud last agreed on; null = never synced. */
+  syncedAt: number | null;
 }
 
 export const SAVE_KEY = 'restuarush.save';
@@ -54,7 +58,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null,
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null, savedAt: 0, syncedAt: null,
   };
 }
 
@@ -106,6 +110,8 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.helperEnergy = parseHelperEnergy(raw.helperEnergy);
   out.checkin = parseCheckin(raw.checkin);
   out.avatar = parseAvatar(raw.avatar);
+  if (isCount(raw.savedAt)) out.savedAt = raw.savedAt;
+  if (isCount(raw.syncedAt)) out.syncedAt = raw.syncedAt;
   // saves from before tutorials: skip what the player has already got past
   out.tutorials = Array.isArray(raw.tutorials) ? [...new Set(raw.tutorials.filter(isTutorialId))] : seenFromProgress(out);
   out.tips = Array.isArray(raw.tips) ? [...new Set(raw.tips.filter(isTipId))] : [];

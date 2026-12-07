@@ -99,6 +99,6 @@ test('before the avatar column exists, the score still uploads without it', asyn
   store.updateSave((s) => ({ ...s, shopName: 'ร้าน', avatar: 'customer_2', stars: { 1: 3 }, syncPending: true }));
   const r = await import('../../src/net/ranking');
   await expect(r.syncShop()).resolves.toBe(true);
-  expect(sent.at(-1)).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0 });
+  expect(sent[sent.length - 1]).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0 });
   expect(store.getSave().syncPending).toBe(false);
 });
