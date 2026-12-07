@@ -42,8 +42,18 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff,woff2,mp3}'],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // Only the game's code, fonts and icons are fetched before a new version takes over. With all
+        // ~200 pictures in here too (8.5 MB) the download could fail on a phone, and one failed file
+        // leaves the old version running for good (v0.2.9 stuck on the update wall).
+        globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*.{png,svg}'],
+        // pictures are kept as the game loads them, so play still works offline after one launch;
+        // a redrawn picture (same name) is fetched in the background and shows from the next launch
+        runtimeCaching: [{
+          urlPattern: /\/assets\/[^/?]+\.(?:webp|png|svg)$/,
+          handler: 'StaleWhileRevalidate',
+          options: { cacheName: 'art', cacheableResponse: { statuses: [200] } },
+        }],
+        // songs are played as streams (range requests) and are left to the browser's own cache
         // Only Vite's own hashed bundles (index-DeGt5k7C.js) may skip the revision check. The default
         // trusted everything under assets/, so redrawn art there (same file name) never reached
         // phones that had installed the game.

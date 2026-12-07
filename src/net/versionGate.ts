@@ -43,14 +43,43 @@ function showWall(required: string): void {
   };
   line(t('update.title', { v: required }), 'font-size:34px;color:#ff7eb6');
   line(t('update.body'), 'font-size:24px');
+  const now = document.createElement('button');
+  now.textContent = t('update.now');
+  now.style.cssText = 'font:700 24px Kanit,sans-serif;color:#fff;background:#3fbf6a;border:3px solid #2a1430;border-radius:18px;padding:8px 34px';
+  wall.appendChild(now);
   line(t('update.current', { v: __VERSION__ }), 'font-weight:400;font-size:16px;color:#c9bdf0');
-  // swallow every tap so nothing under the wall can be pressed
+  // swallow every tap so nothing under the wall can be pressed; the button is the one way out
   for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click']) {
-    wall.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+    wall.addEventListener(ev, (e) => {
+      if (e.target === now) {
+        if (e.type === 'click') void forceUpdate(now);
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+    }, { passive: false });
   }
   document.body.appendChild(wall);
   // fetch the new version now: once it takes over, the page reloads into it (see startVersionGate)
   updateWorker();
+}
+
+/**
+ * The way out when the new version will not install by itself: drop the service worker and every
+ * stored copy of the game's files, then load the game fresh from the site. The save lives in
+ * localStorage, which this leaves alone.
+ */
+async function forceUpdate(btn: HTMLButtonElement): Promise<void> {
+  btn.disabled = true;
+  btn.textContent = t('update.busy');
+  try {
+    const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+    await Promise.all(regs.map((r) => r.unregister()));
+    if ('caches' in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+  } catch {
+    // reload anyway: the site answers with the new version whenever the worker is out of the way
+  }
+  location.reload();
 }
 
 /** Ask the service worker to look for a new version of the game. */
