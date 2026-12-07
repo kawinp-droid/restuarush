@@ -11,6 +11,11 @@ import { highestUnlockedLevel } from '../core/save';
 import { burgerStack } from '../view/items';
 import { showCheckin } from '../view/checkinPopup';
 import { avatarFace } from '../view/avatar';
+import { showSavePicker } from '../view/savePicker';
+import { keepCloud, keepLocal, syncOnBoot } from '../net/account';
+
+/** The cloud save is checked once each time the game is opened. */
+let bootSynced = false;
 import { button, COLORS, INK, nightBg, text, TXT } from '../view/ui';
 import { getLang, setLang, t } from '../i18n';
 
@@ -71,6 +76,23 @@ export class MenuScene extends Phaser.Scene {
     }, { w: 205, h: 68, size: 28, fill: 0xffffff });
     // once a day: the check-in reward (after the shop has a name)
     if (save.shopName !== null) showCheckin(this, (coins) => coinLabel.setText(String(coins)));
+    if (!bootSynced) {
+      bootSynced = true;
+      void syncOnBoot().then((r) => {
+        if (r === 'pulled') {
+          void syncShop();
+          if (this.scene.isActive()) this.scene.restart();
+        } else if (typeof r === 'object' && this.scene.isActive()) {
+          showSavePicker(this, getSave(), r.ask, (which) => {
+            if (which === 'cloud') {
+              keepCloud(r.ask);
+              void syncShop();
+              this.scene.restart();
+            } else void keepLocal();
+          });
+        }
+      });
+    }
   }
 
   private rename(label: Phaser.GameObjects.Text): void {

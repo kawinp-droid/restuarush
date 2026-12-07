@@ -23,7 +23,7 @@ export function rankingEnabled(): boolean {
   return SUPABASE_URL !== '' && SUPABASE_ANON_KEY !== '';
 }
 
-function withTimeout<T>(p: PromiseLike<T>): Promise<T> {
+export function withTimeout<T>(p: PromiseLike<T>): Promise<T> {
   return Promise.race([
     Promise.resolve(p),
     new Promise<T>((_, reject) => setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS)),
@@ -31,7 +31,7 @@ function withTimeout<T>(p: PromiseLike<T>): Promise<T> {
 }
 
 /** The client is loaded on first use so the game never downloads it while Ranking is off. */
-function client(): Promise<SupabaseClient> {
+export function client(): Promise<SupabaseClient> {
   if (!clientP) {
     clientP = import('@supabase/supabase-js').then(({ createClient }) =>
       createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_KEY } }));

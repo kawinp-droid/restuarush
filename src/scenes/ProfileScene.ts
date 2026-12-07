@@ -5,6 +5,7 @@ import { askShopName } from '../install/nameDialog';
 import { AVATARS, avatarUnlocked, type AvatarDef } from '../core/avatars';
 import { helperUnlock } from '../core/helpers';
 import { syncShop } from '../net/ranking';
+import { accountEmail, inAppBrowser, loginEnabled, loginGoogle, logout } from '../net/account';
 import { getSave, updateSave } from '../saveStore';
 import { avatarFace } from '../view/avatar';
 import { button, COLORS, text, TXT } from '../view/ui';
@@ -84,8 +85,30 @@ export class ProfileScene extends Phaser.Scene {
     }
   }
 
-  /** Filled in by the Google login (src/net/account.ts). */
-  private accountBox(_x: number, _y: number): void {}
+  /** Google login: a button, the account it is saved to, or a note in in-app browsers. */
+  private accountBox(x: number, y: number): void {
+    if (!loginEnabled()) return;
+    if (inAppBrowser()) {
+      text(this, x, y, t('account.inApp'), 22, TXT.soft, true).setAlign('center');
+      return;
+    }
+    void accountEmail().then((email) => {
+      if (!this.scene.isActive()) return;
+      if (email !== null) {
+        text(this, x, y - 26, t('account.as', { email }), 20, TXT.good, true).setAlign('center');
+        button(this, x, y + 46, t('account.logout'), () => {
+          if (!window.confirm(t('account.logoutAsk'))) return;
+          void logout().then(() => this.scene.start('Menu'));
+        }, { w: 240, h: 60, size: 24, fill: 0xffffff });
+        return;
+      }
+      const note = text(this, x, y + 58, t('account.why'), 18, TXT.soft, true).setWordWrapWidth(340).setAlign('center');
+      button(this, x, y - 4, t('account.login'), () => {
+        note.setText(t('account.wait'));
+        void loginGoogle().catch((e: unknown) => note.setText(String((e as Error)?.message ?? e).slice(0, 80)));
+      }, { w: 320, h: 72, size: 28, fill: COLORS.lettuce });
+    });
+  }
 
   private rename(): void {
     void askShopName(getSave().shopName).then((name) => {
