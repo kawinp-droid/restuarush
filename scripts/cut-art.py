@@ -86,6 +86,10 @@ BACKGROUNDS = {
 # Shop themes (docs/art-request-09) are drawn over the two pictures above, maybe at another size:
 # crop the same share of each. key -> (file prefix, the original it was drawn from)
 THEME_BACKGROUNDS = {
+    'bg_wall_cat': ('5647d311', 'bg_wall'), 'bg_kitchen_cat': ('91ac1346', 'bg_kitchen'),
+    'bg_wall_sakura': ('bc60612a', 'bg_wall'), 'bg_kitchen_sakura': ('4d0a9df6', 'bg_kitchen'),
+    'bg_wall_beach': ('f749082c', 'bg_wall'), 'bg_kitchen_beach': ('9290cc93', 'bg_kitchen'),
+    'bg_wall_xmas': ('272f9492', 'bg_wall'), 'bg_kitchen_xmas': ('5f38880d', 'bg_kitchen'),
 }
 
 
