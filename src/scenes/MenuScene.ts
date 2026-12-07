@@ -9,6 +9,7 @@ import { getSave, updateSave } from '../saveStore';
 import { claimable, dayKey, refreshDaily } from '../core/missions';
 import { highestUnlockedLevel } from '../core/save';
 import { burgerStack } from '../view/items';
+import { showCheckin } from '../view/checkinPopup';
 import { button, COLORS, INK, nightBg, text, TXT } from '../view/ui';
 import { getLang, setLang, t } from '../i18n';
 
@@ -25,7 +26,7 @@ export class MenuScene extends Phaser.Scene {
     playMusic('menu');
     nightBg(this, 360);
 
-    coinBadge(this, save.coins);
+    const coinLabel = coinBadge(this, save.coins);
     langSwitch(this, () => this.scene.restart());
     const nameLabel = shopNameBadge(this, save.shopName, () => this.rename(nameLabel));
     if (save.shopName === null) this.rename(nameLabel);
@@ -67,6 +68,8 @@ export class MenuScene extends Phaser.Scene {
       setMusicMuted(s.musicMuted);
       (music.getData('label') as Phaser.GameObjects.Text).setText(t(s.musicMuted ? 'menu.musicOff' : 'menu.musicOn'));
     }, { w: 205, h: 68, size: 28, fill: 0xffffff });
+    // once a day: the check-in reward (after the shop has a name)
+    if (save.shopName !== null) showCheckin(this, (coins) => coinLabel.setText(String(coins)));
   }
 
   private rename(label: Phaser.GameObjects.Text): void {
