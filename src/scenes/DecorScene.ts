@@ -125,7 +125,9 @@ export class DecorScene extends Phaser.Scene {
     g.fillStyle(COLORS.ink, 1).fillRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 22);
     g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 20);
     g.lineStyle(2, shade(fill, 1.5), 1).strokeRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, 16);
-    const pic = fitWhole(this.add.image(-w / 2 + 108, 0, themeArt(id).wall), 192, 120);
+    // a wall that did not download (offline) shows the diner's instead of a "missing" box
+    const wall = this.textures.exists(themeArt(id).wall) ? themeArt(id).wall : 'bg_wall';
+    const pic = fitWhole(this.add.image(-w / 2 + 108, 0, wall), 192, 120);
     const frame = this.add.graphics().lineStyle(4, COLORS.ink, 1).strokeRect(pic.x - pic.displayWidth / 2, -pic.displayHeight / 2, pic.displayWidth, pic.displayHeight);
     const parts: Phaser.GameObjects.GameObject[] = [g, pic, frame, text(this, 98, -28, t(`theme.${id}` as TextKey), 28, TXT.main, true)];
     if (on) parts.push(text(this, 98, 28, t('decor.on'), 30, TXT.main, true));

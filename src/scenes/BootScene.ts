@@ -22,8 +22,15 @@ export class BootScene extends Phaser.Scene {
     super('Boot');
   }
 
+  /** Pictures that did not download (a dropped connection); retried before the game starts. */
+  private failed: { key: string; url: string; svg: boolean }[] = [];
+
   preload(): void {
     stage('loading');
+    this.failed = [];
+    this.load.on('loaderror', (f: Phaser.Loader.File) => {
+      this.failed.push({ key: f.key, url: String(f.url), svg: f.type === 'svg' });
+    });
     centerView(this);
     const bar = this.add.graphics();
     this.load.on('progress', (p: number) => {
@@ -48,6 +55,15 @@ export class BootScene extends Phaser.Scene {
     } catch {
       // fall back to system font
     }
+    // a picture that failed to download would show as a green "missing" box all game long
+    for (let attempt = 0; attempt < 3 && this.failed.length > 0; attempt++) {
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      await this.retryFailed();
+    }
+    if (this.failed.length > 0) {
+      this.offline();
+      return;
+    }
     stage('ready');
     this.children.removeAll(true);
     nightBg(this, 360);
@@ -63,5 +79,30 @@ export class BootScene extends Phaser.Scene {
       if (dev) this.scene.start('Game', dev === 'endless' ? { mode: 'endless' } : { mode: 'challenge', level: Number(dev) });
       else this.scene.start('Menu');
     });
+  }
+
+  private retryFailed(): Promise<void> {
+    const again = this.failed;
+    this.failed = [];
+    for (const f of again) {
+      if (f.svg) this.load.svg(f.key, f.url);
+      else this.load.image(f.key, f.url);
+    }
+    return new Promise((resolve) => {
+      this.load.once('complete', () => resolve());
+      this.load.start();
+    });
+  }
+
+  /** Some pictures could not be downloaded: say so, and start over on a tap. */
+  private offline(): void {
+    stage('ready');
+    this.children.removeAll(true);
+    nightBg(this, 360);
+    text(this, 640, 260, t('boot.offline'), 44, '#ffffff', true);
+    text(this, 640, 330, t('boot.offlineSub', { n: this.failed.length }), 26, TXT.soft, true);
+    const retry = text(this, 640, 480, t('boot.retry'), 48, TXT.gold, true);
+    this.tweens.add({ targets: retry, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
+    this.input.once('pointerup', () => location.reload());
   }
 }

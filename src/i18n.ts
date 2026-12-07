@@ -11,6 +11,9 @@ const th = {
   'common.ranking': 'Ranking',
 
   'boot.tap': 'แตะเพื่อเริ่ม',
+  'boot.offline': 'เน็ตหลุด โหลดรูปในเกมไม่ครบ',
+  'boot.offlineSub': 'ยังขาดอีก {n} รูป · ต่อเน็ตแล้วลองใหม่',
+  'boot.retry': 'แตะเพื่อลองใหม่',
 
   'menu.challenge': 'Challenge',
   'menu.openShop': 'เปิดร้าน',
@@ -376,6 +379,9 @@ const en: Record<TextKey, string> = {
   'common.ranking': 'Ranking',
 
   'boot.tap': 'Tap to start',
+  'boot.offline': 'Connection lost: some pictures did not load',
+  'boot.offlineSub': '{n} still missing · reconnect and try again',
+  'boot.retry': 'Tap to try again',
 
   'menu.challenge': 'Challenge',
   'menu.openShop': 'Open Shop',
