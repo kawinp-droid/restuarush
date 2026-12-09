@@ -1,0 +1,39 @@
+import { COMPONENTS, DISHES, type ChefId } from '../core/contest/menu';
+import { TEAMMATES } from '../core/contest/teammates';
+import { t, type TextKey } from '../i18n';
+
+const CHEFS: ChefId[] = ['fr', 'jp', 'th'];
+const MOODS = ['walk', 'idle', 'angry'] as const;
+
+/** Every contest picture (docs/art-request-12-chef-contest.md). Missing ones show as labelled boxes. */
+export const CONTEST_ART_KEYS: readonly string[] = [
+  'contest_bg',
+  ...CHEFS.flatMap((c) => MOODS.map((m) => `chef_${c}_${m}`)),
+  ...TEAMMATES.map((m) => m.id),
+  'contest_player',
+  'station_protein', 'station_sauce', 'station_veg', 'station_pastry', 'contest_plate',
+  ...COMPONENTS.map((c) => `comp_${c.id}`),
+  ...DISHES.map((d) => `dish_${d.id}`),
+  'hat', 'trophy', 'champion_frame', 'avatar_contest_champion',
+];
+
+/** Pictures the shop and the profile use too: they stay loaded after the contest. */
+const KEEP = new Set(['trophy', 'champion_frame', 'avatar_contest_champion']);
+export const keepOnDrop = (key: string): boolean => KEEP.has(key);
+
+const tx = (k: string): string => t(k as TextKey);
+
+/** What a placeholder box says for `key`. */
+export function artLabel(key: string): string {
+  let m: RegExpExecArray | null;
+  if ((m = /^comp_(.+)$/.exec(key))) return tx(`contest.part.${m[1]}`);
+  if ((m = /^dish_(.+)$/.exec(key))) return tx(`contest.dish.${m[1]}`);
+  if ((m = /^chef_(fr|jp|th)_(\w+)$/.exec(key))) return `${tx(`contest.chef.${m[1]}`)} (${tx(`contest.art.${m[2]}`)})`;
+  if ((m = /^station_(\w+)$/.exec(key))) return tx(`contest.station.${m[1]}`);
+  if (/^tm\d$/.test(key)) return tx(`contest.tm.${key}`);
+  const fixed: Record<string, string> = {
+    contest_bg: 'contest.art.bg', contest_player: 'contest.art.player', contest_plate: 'contest.art.plate', hat: 'contest.art.hat',
+    trophy: 'contest.art.trophy', champion_frame: 'contest.art.frame', avatar_contest_champion: 'contest.art.avatar',
+  };
+  return fixed[key] ? tx(fixed[key]) : key;
+}
