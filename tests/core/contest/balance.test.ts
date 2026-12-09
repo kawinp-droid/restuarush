@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { playRoundLikeAHuman } from './contestHuman';
+
+const SEEDS = 40;
+
+function rate(round: number, speed: number): { cleared: number; avgStage: number } {
+  let ok = 0;
+  const times: number[] = [];
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const r = playRoundLikeAHuman(round, seed, speed);
+    if (r.cleared) ok++;
+    times.push(...r.elapsed);
+  }
+  return { cleared: ok / SEEDS, avgStage: times.reduce((a, b) => a + b, 0) / Math.max(1, times.length) };
+}
+
+describe('contest balance (human-speed bot)', () => {
+  it('a good player (1.5) clears rounds 1-4 almost always and round 5 often', () => {
+    for (const round of [1, 2, 3, 4]) expect(rate(round, 1.5).cleared).toBeGreaterThanOrEqual(0.9);
+    expect(rate(5, 1.5).cleared).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it('an average player (1.2) clears rounds 1-3 but rarely round 5', () => {
+    for (const round of [1, 2, 3]) expect(rate(round, 1.2).cleared).toBeGreaterThanOrEqual(0.8);
+    expect(rate(5, 1.2).cleared).toBeLessThanOrEqual(0.4);
+  });
+
+  it('stages last two to three minutes for an average player', () => {
+    for (const round of [1, 2, 3]) {
+      const t = rate(round, 1.2).avgStage;
+      expect(t).toBeGreaterThanOrEqual(110);
+      expect(t).toBeLessThanOrEqual(165);
+    }
+  });
+});
