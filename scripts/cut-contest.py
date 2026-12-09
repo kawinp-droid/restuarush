@@ -45,7 +45,12 @@ GRIDS = {
 ROWS = {
     'set-D.jpeg': ['station_protein', 'station_sauce', 'station_veg', 'station_pastry', 'contest_plate'],
     'set-G.jpeg': ['hat', 'trophy', 'champion_frame', 'avatar_contest_champion'],
+    # docs/art-request-13
+    'set-K.png': ['dish_mystery'],
+    'set-L.png': ['contest_player_cook', 'tm1_cook', 'tm2_cook', 'tm3_cook', 'tm4_cook'],
 }
+# wide strips kept at full game width
+STRIPS = {'set-J.png': 'contest_counter'}
 # cutscene backgrounds: panel boxes on set-H (found from its green borders); panel 3 is a spare
 PANELS = {
     'cut_bg_door': (38, 26, 939, 593),
@@ -117,6 +122,12 @@ def main():
             sprites[key] = img.crop(solid_bbox(img))
     for key, img in sprites.items():
         save(key, img, manifest)
+    for name, key in STRIPS.items():
+        rgba = cut.key_out(Image.open(os.path.join(SRC, name)).convert('RGB'))
+        img = rgba.crop(solid_bbox(rgba))
+        img = img.resize((1920, round(img.height * 1920 / img.width)), Image.LANCZOS)
+        img.save(os.path.join(cut.OUT, f'{key}.webp'), 'WEBP', quality=88, method=6)
+        manifest[key] = {'w': img.width, 'h': img.height, 'bw': 1, 'bh': 1, 'by': 0.5}
 
     save_bg('contest_bg', Image.open(os.path.join(SRC, 'set-A.jpeg')), 1920, manifest)
     sheet = Image.open(os.path.join(SRC, 'set-H.jpeg')).convert('RGB')
@@ -136,7 +147,7 @@ def main():
     with open(cut.MANIFEST, 'w', encoding='utf-8') as f:
         json.dump(dict(sorted(manifest.items())), f, indent=1)
         f.write('\n')
-    print(f'{len(sprites) + 7} contest pictures written')
+    print(f'{len(sprites) + 7 + len(STRIPS)} contest pictures written')
 
 
 if __name__ == '__main__':

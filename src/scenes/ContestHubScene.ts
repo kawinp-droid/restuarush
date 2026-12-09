@@ -5,7 +5,8 @@ import { playerStations, roundSeed } from '../core/contest/progress';
 import { TEAMMATE_AT } from '../core/contest/teammates';
 import { createRng } from '../core/rng';
 import { t, type TextKey } from '../i18n';
-import { playMusic } from '../music';
+import { contestSong } from '../core/contest/songs';
+import { playSong } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import type { CutsceneData } from './CutsceneScene';
 import { contestImage, dropContestArtOnClose, queueContestArt } from '../view/contestArt';
@@ -37,7 +38,7 @@ export class ContestHubScene extends Phaser.Scene {
 
   create(): void {
     centerView(this);
-    playMusic('menu');
+    playSong(contestSong({ screen: 'hub', won: this.data0.result === 'won' }));
     nightBg(this);
     if (this.data0.result === 'won') this.champion();
     else this.hub();

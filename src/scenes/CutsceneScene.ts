@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
 import { CUTSCENES, cutsceneKeys, fill, type CutsceneId, type Shot } from '../core/contest/cutscenes';
+import { contestSong } from '../core/contest/songs';
 import { t, type TextKey } from '../i18n';
+import { playSong } from '../music';
 import { contestImage, dropContestArtOnClose, queueContestArt } from '../view/contestArt';
 import { leavesContest } from '../view/contestArtKeys';
 import { H, W } from '../view/layout';
@@ -54,6 +56,7 @@ export class CutsceneScene extends Phaser.Scene {
 
   create(): void {
     centerView(this);
+    playSong(contestSong({ screen: 'cutscene', cutscene: this.d.id }));
     this.add.rectangle(FULL.x, FULL.y, FULL.w, FULL.h, 0x120a1c).setOrigin(0);
     const { right: R } = edges(this);
     button(this, R - 90, 46, t('contest.skip' as TextKey), () => this.leave(), { w: 150, h: 64, size: 28, fill: 0xffffff }).setDepth(100);

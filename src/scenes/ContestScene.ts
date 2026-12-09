@@ -10,9 +10,10 @@ import {
 } from '../core/contest/stage';
 import { TEAMMATE_AT } from '../core/contest/teammates';
 import { t, type TextKey } from '../i18n';
-import { playMusic, stopMusic } from '../music';
+import { contestSong } from '../core/contest/songs';
+import { playSong, setMusicTempo, stopMusic } from '../music';
 import { getSave, updateSave } from '../saveStore';
-import { CHEF_H, CHEF_W, ChefView } from '../view/ChefView';
+import { CHEF_W, ChefView } from '../view/ChefView';
 import { contestImage, queueContestArt } from '../view/contestArt';
 import { partCells } from '../view/contestLayout';
 import { W } from '../view/layout';
@@ -32,8 +33,12 @@ export function clock(sec: number): string {
 // hides their lower half. The counter top is the pass (cooked parts wait there). Front: the four
 // cook stations on the left, the plate on the right.
 const RECIPE_Y = 72;
-const RECIPE_H = 76;
+const RECIPE_H = 62;
+/** Head chefs: full height, the counter hides them from the waist. */
 const PERSON_Y = 352;
+/** The cooks stand a little higher so their hands and tools show over the counter. */
+const COOK_H = 330;
+const COOK_Y = 294;
 const COUNTER_TOP = 376;
 const COUNTER_H = 72;
 const SHELF_Y = COUNTER_TOP + COUNTER_H / 2;
@@ -58,6 +63,7 @@ const HURRY = 0.3;
 type Obj = Phaser.GameObjects.GameObject & { destroy(): void };
 type Pic = Obj & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth;
 interface SlotUi { box: Phaser.GameObjects.Graphics; pic: Pic | null; comp: string | null; cx: number; w: number }
+interface CookUi { box: Phaser.GameObjects.Container; who: string; stations: CookStation[]; busy: boolean | null }
 interface RecipeUi { dish: string; frame: Phaser.GameObjects.Graphics; ticks: Phaser.GameObjects.Graphics[]; x: number }
 
 /**
@@ -79,6 +85,7 @@ export class ContestScene extends Phaser.Scene {
   private stationUi: { st: CookStation; slots: SlotUi[] }[] = [];
   private shelfUi = new Map<string, { n: Phaser.GameObjects.Text; pic: Pic }>();
   private recipes: RecipeUi[] = [];
+  private cooks: CookUi[] = [];
   private plateLayer!: Phaser.GameObjects.Container;
   private plateHint!: Phaser.GameObjects.Text;
   private plateKey = '';
@@ -118,6 +125,7 @@ export class ContestScene extends Phaser.Scene {
     this.stationUi = [];
     this.shelfUi.clear();
     this.recipes = [];
+    this.cooks = [];
     this.bubbles = [];
     this.plateKey = '';
     this.wasRuined = false;
@@ -170,18 +178,35 @@ export class ContestScene extends Phaser.Scene {
     COOK_STATIONS.forEach((st, i) => {
       if (s.mine.includes(st)) return;
       const x = LEFT_X + COL_W * (i + 0.5);
-      const tm = contestImage(this, x, PERSON_Y, TEAMMATE_AT[st], 150, CHEF_H) as unknown as Pic;
-      this.back.add(tm);
-      this.tweens.add({ targets: tm, y: PERSON_Y - 5, duration: 520 + i * 70, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      this.bubbles.push(this.add2(this.bubble(x + 40, PERSON_Y - 140)));
+      this.cooks.push(this.cook(x, TEAMMATE_AT[st], [st], 520 + i * 70));
+      this.bubbles.push(this.add2(this.bubble(x + 40, COOK_Y - 80)));
     });
-    this.back.add(contestImage(this, PLAYER_X, PERSON_Y, 'contest_player', 150, CHEF_H) as unknown as Pic);
-    this.bubbles.push(this.add2(this.bubble(PLAYER_X + 10, PERSON_Y - 140)));
+    // the player: cooking when any of their stations is, else waiting at the plate
+    this.cooks.push(this.cook(PLAYER_X, 'contest_player', COOK_STATIONS.filter((st) => s.mine.includes(st)), 600));
+    this.bubbles.push(this.add2(this.bubble(PLAYER_X + 10, COOK_Y - 80)));
 
     this.buildCounter();
     COOK_STATIONS.forEach((st, i) => this.buildStation(st, LEFT_X + COL_W * i + 4, COL_W - 8));
     this.buildPlate();
     this.sync();
+  }
+
+  /** A cook in the back row; `sync` swaps in their cooking pose while one of `stations` is cooking. */
+  private cook(x: number, who: string, stations: CookStation[], bobMs: number): CookUi {
+    const box = this.add.container(x, COOK_Y);
+    this.back.add(box);
+    this.tweens.add({ targets: box, y: COOK_Y - 5, duration: bobMs, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const c: CookUi = { box, who, stations, busy: null };
+    this.drawCook(c, false);
+    return c;
+  }
+
+  private drawCook(c: CookUi, busy: boolean): void {
+    if (c.busy === busy) return;
+    c.busy = busy;
+    c.box.removeAll(true);
+    const key = busy && this.textures.exists(`${c.who}_cook`) ? `${c.who}_cook` : c.who;
+    c.box.add(contestImage(this, 0, 0, key, 150, COOK_H) as unknown as Obj);
   }
 
   /** Both dishes as picture cards: the dish, then its parts in order; ticks follow the plate. */
@@ -191,15 +216,15 @@ export class ContestScene extends Phaser.Scene {
       const x = LEFT_X + i * (cardW + 10);
       const g = this.add2(this.add.graphics().setDepth(30));
       g.fillStyle(0x1b1028, 0.82).fillRoundedRect(x, RECIPE_Y, cardW, RECIPE_H, 14);
-      this.pic(x + 44, RECIPE_Y + RECIPE_H / 2, `dish_${d.id}`, 76, 64).setDepth(31);
-      this.add2(text(this, x + 90, RECIPE_Y + 14, tx(`contest.dish.${d.id}`), 17, TXT.gold, true).setOrigin(0, 0.5).setDepth(31));
+      this.pic(x + 40, RECIPE_Y + RECIPE_H / 2, `dish_${d.id}`, 70, 56).setDepth(31);
+      this.add2(text(this, x + 84, RECIPE_Y + 12, tx(`contest.dish.${d.id}`), 16, TXT.gold, true).setOrigin(0, 0.5).setDepth(31));
       const n = d.recipe.length;
       const step = Math.min(72, (cardW - 100) / n);
       const ticks: Phaser.GameObjects.Graphics[] = [];
       d.recipe.forEach((c, j) => {
-        const cx = x + 90 + step / 2 + j * step;
-        const cy = RECIPE_Y + 48;
-        this.pic(cx, cy, `comp_${c}`, step - 16, 40).setDepth(31);
+        const cx = x + 84 + step / 2 + j * step;
+        const cy = RECIPE_Y + 40;
+        this.pic(cx, cy, `comp_${c}`, step - 16, 36).setDepth(31);
         if (j < n - 1) this.add2(text(this, cx + step / 2, cy, '›', 24, '#ffffff', true).setDepth(31));
         const tick = this.add2(this.add.graphics({ x: cx + step / 2 - 14, y: cy + 10 }).setDepth(32).setVisible(false));
         tick.fillStyle(0x2fbf5a, 1).fillCircle(0, 0, 10).lineStyle(3, 0xffffff, 1);
@@ -400,6 +425,7 @@ export class ContestScene extends Phaser.Scene {
 
   private countdown(): void {
     stopMusic();
+    setMusicTempo(1);
     const go = text(this, W / 2, 300, `${tx(`contest.course.${this.course}`)}\n${tx('contest.start')}`, 64, TXT.gold, true)
       .setStroke('#2a1430', 10).setAlign('center').setDepth(150);
     this.add2(go);
@@ -408,7 +434,7 @@ export class ContestScene extends Phaser.Scene {
     this.time.delayedCall(1300, () => {
       go.destroy();
       this.frozen = false;
-      playMusic('kitchen');
+      playSong(contestSong({ screen: 'kitchen' }));
     });
   }
 
@@ -430,6 +456,8 @@ export class ContestScene extends Phaser.Scene {
     if (sec !== this.lastSec) {
       this.lastSec = sec;
       if (sec <= 20 && sec > 0) {
+        // the song speeds up for the last seconds, like the shop's kitchen
+        if (sec === 20) setMusicTempo(1.12);
         sfx('tick');
         this.tweens.add({ targets: this.hud.time, scale: { from: 1.25, to: 1 }, duration: 300 });
       }
@@ -572,6 +600,7 @@ export class ContestScene extends Phaser.Scene {
         u.pic?.setAlpha(slot.phase === 'burnt' ? 0.35 : 1);
       });
     }
+    for (const c of this.cooks) this.drawCook(c, c.stations.some((st) => s.stations[st].some((x) => x.phase === 'cooking')));
     this.drawPlate();
     this.plateHint.setText(plateDish(s) ? tx('contest.serveHint') : plateRuined(s) ? tx('contest.ruined') : '')
       .setColor(plateRuined(s) ? TXT.bad : TXT.gold);
@@ -642,6 +671,6 @@ export class ContestScene extends Phaser.Scene {
     unlockAudio();
     this.pauseLayer?.destroy();
     this.pauseLayer = null;
-    playMusic('kitchen');
+    playSong(contestSong({ screen: 'kitchen' }));
   }
 }

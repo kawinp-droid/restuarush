@@ -60,8 +60,16 @@ export function setKitchenSong(file: string | null): void {
 
 /** Start the song, or keep it going if it already is. The kitchen plays its theme's song where there is one. */
 export function playMusic(track: TrackName): void {
+  play(track === 'kitchen' && kitchenSong ? kitchenSong : SRC);
+}
+
+/** A song of its own from public/audio (the chef contest's lobby, battle and champion songs). */
+export function playSong(file: string): void {
+  play(`${import.meta.env.BASE_URL}audio/${file}`);
+}
+
+function play(src: string): void {
   wanted = true;
-  const src = track === 'kitchen' && kitchenSong ? kitchenSong : SRC;
   const a = audio();
   if (!a.src.endsWith(src)) {
     a.pause();

@@ -15,6 +15,7 @@ export const CONTEST_ART_KEYS: readonly string[] = [
   ...COMPONENTS.map((c) => `comp_${c.id}`),
   ...DISHES.map((d) => `dish_${d.id}`),
   'dish_mystery', 'contest_counter',
+  'contest_player_cook', ...TEAMMATES.map((m) => `${m.id}_cook`),
   'hat', 'trophy', 'champion_frame', 'avatar_contest_champion',
   // cutscenes
   ...['door', 'lineup', 'stage', 'spotlight', 'ceremony', 'frame'].map((b) => `cut_bg_${b}`),
