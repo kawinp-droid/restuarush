@@ -1,9 +1,9 @@
 import { createRng, type Rng } from '../rng';
 import {
-  CHEF_WALK_SEC, HATS, MAX_TICKETS, PATIENCE_ROUND, PATIENCE_SEC, QUOTA, SHELF_CAP, SLOTS_PER_STATION, TICKET_GAP_SEC,
+  CHEF_WALK_SEC, HATS, MAX_TICKETS, PATIENCE_SEC, patienceRound, quotaFor, SHELF_CAP, SLOTS_PER_STATION, TICKET_GAP_SEC,
 } from './config';
 import { COOK_STATIONS, component, dishFor, type ChefId, type CookStation, type Course, type DishDef, type Station } from './menu';
-import type { ContestRound } from './progress';
+import type { ContestMode, ContestRound } from './progress';
 import { teammatesTick } from './teammates';
 
 /**
@@ -27,6 +27,8 @@ export type StageEvent =
 
 export interface StageState {
   round: ContestRound;
+  /** Normal or All Star: picks the plates and the patience. */
+  mode: ContestMode;
   course: Course;
   chefs: [ChefId, ChefId];
   dishes: [DishDef, DishDef];
@@ -53,12 +55,12 @@ export interface StageState {
 
 const emptySlot = (): CookSlot => ({ comp: null, phase: 'empty', t: 0 });
 
-export function createStage(round: number, course: Course, chefs: [ChefId, ChefId], mine: Station[], seed: number): StageState {
+export function createStage(round: number, course: Course, chefs: [ChefId, ChefId], mine: Station[], seed: number, mode: ContestMode = 'normal'): StageState {
   const r = Math.min(5, Math.max(1, Math.round(round))) as ContestRound;
   const stations = Object.fromEntries(COOK_STATIONS.map((st) => [st, Array.from({ length: SLOTS_PER_STATION }, emptySlot)])) as Record<CookStation, CookSlot[]>;
   return {
-    round: r, course, chefs, dishes: [dishFor(chefs[0], course), dishFor(chefs[1], course)], mine: [...mine], stations,
-    shelf: {}, plate: [], tickets: [], served: 0, quota: QUOTA[r][course], hats: HATS, elapsed: 0,
+    round: r, mode, course, chefs, dishes: [dishFor(chefs[0], course), dishFor(chefs[1], course)], mine: [...mine], stations,
+    shelf: {}, plate: [], tickets: [], served: 0, quota: quotaFor(mode, r, course), hats: HATS, elapsed: 0,
     nextTicketIn: 0.5, ended: null, rng: createRng(seed), nextId: 1, teamWait: {},
   };
 }
@@ -70,7 +72,7 @@ function spawnTicket(s: StageState): Ticket {
   const open = (d: DishDef) => s.tickets.filter((t) => t.dish === d.id).length;
   const [a, b] = s.dishes;
   const dish = open(a) === open(b) ? (s.rng() < 0.5 ? a : b) : open(a) < open(b) ? a : b;
-  const p = PATIENCE_SEC[s.course] * PATIENCE_ROUND[s.round];
+  const p = PATIENCE_SEC[s.course] * patienceRound(s.mode, s.round);
   const t: Ticket = { id: s.nextId++, chef: dish.chef, dish: dish.id, patience: p, patienceMax: p, walkLeft: CHEF_WALK_SEC };
   s.tickets.push(t);
   return t;

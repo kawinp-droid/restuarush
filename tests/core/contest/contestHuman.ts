@@ -1,5 +1,5 @@
 import { COOK_STATIONS, component, roundChefs, type CookStation, type Course } from '../../../src/core/contest/menu';
-import { defaultContest, eliminate, playerStations, type ContestRound } from '../../../src/core/contest/progress';
+import { defaultContest, eliminate, playerStations, type ContestMode, type ContestRound } from '../../../src/core/contest/progress';
 import {
   createStage, plateAdd, plateClear, plateDish, serveTo, startCook, takeCooked, tickStage, trashSlot, type StageState,
 } from '../../../src/core/contest/stage';
@@ -63,17 +63,17 @@ export function playStage(s: StageState, speed: number): { cleared: boolean; ela
   return { cleared: s.ended === 'cleared', elapsed: s.elapsed, hats: s.hats };
 }
 
-export function playStageLikeAHuman(round: number, course: Course, seed: number, speed: number): { cleared: boolean; elapsed: number; hats: number } {
+export function playStageLikeAHuman(round: number, course: Course, seed: number, speed: number, mode: ContestMode = 'normal'): { cleared: boolean; elapsed: number; hats: number } {
   const order = eliminate(defaultContest(), seed).order;
   const mine = playerStations({ ...defaultContest(), round: round as ContestRound, order });
-  return playStage(createStage(round, course, roundChefs(round, createRng(seed)), mine, seed), speed);
+  return playStage(createStage(round, course, roundChefs(round, createRng(seed)), mine, seed, mode), speed);
 }
 
 /** A whole round (three courses in a row) with one station order; cleared only if all three are. */
-export function playRoundLikeAHuman(round: number, seed: number, speed: number): { cleared: boolean; elapsed: number[] } {
+export function playRoundLikeAHuman(round: number, seed: number, speed: number, mode: ContestMode = 'normal'): { cleared: boolean; elapsed: number[] } {
   const elapsed: number[] = [];
   for (const course of ['appetizer', 'main', 'dessert'] as const) {
-    const r = playStageLikeAHuman(round, course, seed * 7 + elapsed.length, speed);
+    const r = playStageLikeAHuman(round, course, seed * 7 + elapsed.length, speed, mode);
     if (!r.cleared) return { cleared: false, elapsed };
     elapsed.push(r.elapsed);
   }
