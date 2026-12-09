@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
 import { CHEF_WALK_SEC, YES_CHEF_SEC } from '../core/contest/config';
 import { COURSES, component, roundChefs, type CookStation, type Course } from '../core/contest/menu';
-import { clearRound, eliminate, playerStations, roundSeed, startRound } from '../core/contest/progress';
+import { clearRound, eliminate, loseHat, playerStations, roundSeed, startRound } from '../core/contest/progress';
 import { createRng } from '../core/rng';
 import {
   createStage, plateAdd, plateClear, plateDish, serveTo, stageParts, startCook, takeCooked, tickStage, trashSlot,
@@ -304,6 +304,8 @@ export class ContestScene extends Phaser.Scene {
           break;
         }
         case 'mistake': {
+          // remembered at once: closing the app after this counts as a loss
+          if (!getSave().contest.hatLost) updateSave((sv) => ({ ...sv, contest: loseHat(sv.contest) }));
           sfx('angry');
           this.cameras.main.shake(180, 0.006);
           const v = this.chefs.get(e.ticketId);

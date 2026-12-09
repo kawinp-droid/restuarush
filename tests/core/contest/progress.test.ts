@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import {
-  applyTestLink, clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, resumeAfterClose, roundSeed, startRound,
+  applyTestLink, clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, loseHat, resumeAfterClose, roundSeed, startRound,
   type ContestSave,
 } from '../../../src/core/contest/progress';
 import { COOK_STATIONS } from '../../../src/core/contest/menu';
@@ -54,8 +54,29 @@ describe('contest progress', () => {
 
   it('a round left mid-play replays with no time added and no loss', () => {
     const before = at(3, { runMs: 2000 });
-    const c = resumeAfterClose(startRound(before));
+    const c = resumeAfterClose(startRound(before), 7);
     expect(c).toEqual(before);
+  });
+
+  it('closing the app after losing a hat in the round counts as elimination', () => {
+    const playing = loseHat(startRound(at(4, { runMs: 9000, wins: 1, bestMs: 5000 })));
+    const c = resumeAfterClose(playing, 7);
+    expect(c.round).toBe(1);
+    expect(c.runMs).toBe(0);
+    expect(c.playing).toBe(false);
+    expect(c.hatLost).toBe(false);
+    expect(c.lostOnClose).toBe(true);
+    // a win and the best time are never taken away
+    expect(c.wins).toBe(1);
+    expect(c.bestMs).toBe(5000);
+  });
+
+  it('a lost hat is forgotten once the round ends either way', () => {
+    const r = clearRound(loseHat(startRound(at(2))), 100000, 7);
+    expect(r.contest.hatLost).toBe(false);
+    expect(eliminate(loseHat(startRound(at(2))), 7).hatLost).toBe(false);
+    expect(startRound(at(2, { hatLost: true })).hatLost).toBe(false);
+    expect(parseContest({ hatLost: true, lostOnClose: true })).toMatchObject({ hatLost: true, lostOnClose: true });
   });
 
   it('mergeContest keeps the better wins/bestMs/seen from either side', () => {

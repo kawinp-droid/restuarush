@@ -79,6 +79,11 @@ export class ContestHubScene extends Phaser.Scene {
     } else if (r === 'out') {
       sfx('lose');
       this.card(tx('contest.hub.outTitle'), tx('contest.hub.outBody'));
+    } else if (c.lostOnClose) {
+      // the app was closed after a lost hat: say once why the run is back at round 1
+      updateSave((s) => ({ ...s, contest: { ...s.contest, lostOnClose: false } }));
+      sfx('lose');
+      this.card(tx('contest.hub.outTitle'), tx('contest.hub.outClosed'));
     }
   }
 

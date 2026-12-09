@@ -28,10 +28,14 @@ export interface ContestSave {
   open: boolean;
   /** This run skipped rounds by the test link: winning it records no win and no time. */
   jumped: boolean;
+  /** A hat was lost in the round being played: closing the app now counts as elimination. */
+  hatLost: boolean;
+  /** The last run ended because the app was closed after a lost hat (the hub says so once). */
+  lostOnClose: boolean;
 }
 
 export const defaultContest = (): ContestSave => ({
-  seen: false, introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, open: false, jumped: false,
+  seen: false, introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, open: false, jumped: false, hatLost: false, lostOnClose: false,
 });
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -54,6 +58,8 @@ export function parseContest(raw: unknown): ContestSave {
   if (isCount(r.bestMs) && r.bestMs > 0) out.bestMs = r.bestMs;
   if (typeof r.open === 'boolean') out.open = r.open;
   if (typeof r.jumped === 'boolean') out.jumped = r.jumped;
+  if (typeof r.hatLost === 'boolean') out.hatLost = r.hatLost;
+  if (typeof r.lostOnClose === 'boolean') out.lostOnClose = r.lostOnClose;
   return out;
 }
 
@@ -80,7 +86,10 @@ export function playerStations(c: ContestSave): Station[] {
   return ['plate', ...c.order.slice(0, c.round - 1)];
 }
 
-export const startRound = (c: ContestSave): ContestSave => ({ ...c, playing: true });
+export const startRound = (c: ContestSave): ContestSave => ({ ...c, playing: true, hatLost: false });
+
+/** A mistake in the round being played (saved at once, so a closed app still knows). */
+export const loseHat = (c: ContestSave): ContestSave => (c.hatLost ? c : { ...c, hatLost: true });
 
 function shuffled(seed: number): CookStation[] {
   const rng = createRng(seed);
@@ -92,12 +101,12 @@ function shuffled(seed: number): CookStation[] {
   return a;
 }
 
-const freshRun = (c: ContestSave, seed: number): ContestSave => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false, jumped: false });
+const freshRun = (c: ContestSave, seed: number): ContestSave => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false, jumped: false, hatLost: false });
 
 /** A round's three courses all served: on to the next round, or a win after round 5. */
 export function clearRound(c: ContestSave, roundMs: number, seed: number): { contest: ContestSave; won: boolean } {
   const runMs = c.runMs + Math.max(0, Math.round(roundMs));
-  if (c.round < CONTEST_ROUNDS) return { contest: { ...c, round: (c.round + 1) as ContestRound, runMs, playing: false }, won: false };
+  if (c.round < CONTEST_ROUNDS) return { contest: { ...c, round: (c.round + 1) as ContestRound, runMs, playing: false, hatLost: false }, won: false };
   if (c.jumped) return { contest: freshRun(c, seed), won: true };
   const bestMs = c.bestMs === null ? runMs : Math.min(c.bestMs, runMs);
   return { contest: freshRun({ ...c, wins: c.wins + 1, bestMs }, seed), won: true };
@@ -106,8 +115,15 @@ export function clearRound(c: ContestSave, roundMs: number, seed: number): { con
 /** Out of the contest: the run starts again at round 1. */
 export const eliminate = (c: ContestSave, seed: number): ContestSave => freshRun(c, seed);
 
-/** The app was closed mid-round: that round replays, with no loss and none of its time counted. */
-export const resumeAfterClose = (c: ContestSave): ContestSave => (c.playing ? { ...c, playing: false } : c);
+/**
+ * The app was closed mid-round. With no hat lost, that round replays (no loss, none of its time
+ * counted). After a lost hat it counts as elimination, so closing the app cannot dodge a loss.
+ */
+export function resumeAfterClose(c: ContestSave, seed: number): ContestSave {
+  if (!c.playing) return c;
+  if (c.hatLost) return { ...eliminate(c, seed), lostOnClose: true };
+  return { ...c, playing: false };
+}
 
 /** The run from `kept`; a win, the best time and the intro only ever move forward. */
 export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave {

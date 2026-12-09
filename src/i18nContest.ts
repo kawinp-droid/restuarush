@@ -149,6 +149,7 @@ export const contestTh = {
   'contest.art.cut_player_shock': 'ตัวเราตกใจ',
   'contest.menuLocked': 'ศึกเชฟเดือด · ผ่านด่าน 250',
   'contest.lockedNote': 'ผ่านด่าน 250 เพื่อปลดล็อกศึกเชฟเดือด',
+  'contest.hub.outClosed': 'ออกจากเกมกลางรอบหลังเสียหมวก\nนับว่าตกรอบ เริ่มใหม่ที่รอบ 1',
 } as const;
 
 export const contestEn: Record<keyof typeof contestTh, string> = {
@@ -301,4 +302,5 @@ export const contestEn: Record<keyof typeof contestTh, string> = {
   'contest.art.cut_player_shock': 'you, shocked',
   'contest.menuLocked': 'Chef Showdown · clear level 250',
   'contest.lockedNote': 'Clear level 250 to unlock the Chef Showdown',
+  'contest.hub.outClosed': 'You left mid-round after losing a hat:\nthat counts as out. Back to round 1',
 };
