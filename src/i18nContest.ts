@@ -147,6 +147,8 @@ export const contestTh = {
   'contest.art.cut_bg_frame': 'ภาพในกรอบแชมป์',
   'contest.art.cut_player_trophy': 'ตัวเราชูถ้วย',
   'contest.art.cut_player_shock': 'ตัวเราตกใจ',
+  'contest.menuLocked': 'ศึกเชฟเดือด · ผ่านด่าน 250',
+  'contest.lockedNote': 'ผ่านด่าน 250 เพื่อปลดล็อกศึกเชฟเดือด',
 } as const;
 
 export const contestEn: Record<keyof typeof contestTh, string> = {
@@ -297,4 +299,6 @@ export const contestEn: Record<keyof typeof contestTh, string> = {
   'contest.art.cut_bg_frame': 'champion frame picture',
   'contest.art.cut_player_trophy': 'you lifting the cup',
   'contest.art.cut_player_shock': 'you, shocked',
+  'contest.menuLocked': 'Chef Showdown · clear level 250',
+  'contest.lockedNote': 'Clear level 250 to unlock the Chef Showdown',
 };

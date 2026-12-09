@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { centerView, edges } from '../view/screen';
 import { playMusic, setMusicMuted } from '../music';
-import { setMuted } from '../audio';
+import { setMuted, sfx } from '../audio';
 import { askShopName } from '../install/nameDialog';
 import { isInstalled, showInstallGuide } from '../install/installGuide';
 import { syncShop } from '../net/ranking';
@@ -19,7 +19,7 @@ import { keepCloud, keepLocal, syncOnBoot } from '../net/account';
 /** The cloud save is checked once each time the game is opened. */
 let bootSynced = false;
 import { button, COLORS, INK, nightBg, text, TXT } from '../view/ui';
-import { getLang, setLang, t } from '../i18n';
+import { getLang, setLang, t, type TextKey } from '../i18n';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -51,17 +51,19 @@ export class MenuScene extends Phaser.Scene {
     title.setShadow(0, 8, '#000000', 0, true, true);
     this.tweens.add({ targets: title, scale: 1.04, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
-    // the chef contest, once level 250 is cleared: a lasting button that says which round is next
+    button(this, 850, 292, t('menu.challenge'), () => this.scene.start('LevelMap'), { w: 420, h: 88, size: 46 });
+    // the chef contest, right under Challenge: always there, locked until level 250 is cleared
     const contestOpen = contestUnlocked(save);
     if (contestOpen) {
-      burger.setScale(0.74);
-      const b = button(this, 330, 232, t('contest.menu', { n: save.contest.round }), () => this.scene.start('ContestHub', {}), { w: 400, h: 76, size: 26, fill: 0xd6336c });
-      this.tweens.add({ targets: b, scale: 1.04, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      const b = button(this, 850, 390, t('contest.menu', { n: save.contest.round }), () => this.scene.start('ContestHub', {}), { w: 420, h: 76, size: 30, fill: 0xd6336c });
+      this.tweens.add({ targets: b, scale: 1.03, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    } else {
+      const b = button(this, 850, 390, t('contest.menuLocked' as TextKey), () => this.lockedToast(), { w: 420, h: 76, size: 28, fill: COLORS.grey });
+      b.add(padlock(this, -186, 0));
     }
-    button(this, 850, 306, t('menu.challenge'), () => this.scene.start('LevelMap'), { w: 420, h: 96, size: 46 });
-    button(this, 850, 420, t('menu.openShop'), () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 96, size: 46, fill: COLORS.lettuce });
-    button(this, 745, 532, t('common.upgrades'), () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 84, size: 34, fill: COLORS.mustard });
-    button(this, 955, 532, t('common.ranking'), () => this.scene.start('Ranking'), { w: 205, h: 84, size: 34, fill: COLORS.sky });
+    button(this, 850, 486, t('menu.openShop'), () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 88, size: 46, fill: COLORS.lettuce });
+    button(this, 745, 588, t('common.upgrades'), () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 80, size: 34, fill: COLORS.mustard });
+    button(this, 955, 588, t('common.ranking'), () => this.scene.start('Ranking'), { w: 205, h: 80, size: 34, fill: COLORS.sky });
     // daily missions, with a red count of rewards waiting to be claimed
     const daily = updateSave((d) => ({ ...d, daily: refreshDaily(d.daily, dayKey(new Date()), highestUnlockedLevel(d)) })).daily;
     const missions = button(this, 78, 652, t('menu.missions'), () => this.scene.start('Missions'), { w: 148, h: 80, size: 23, fill: COLORS.indigo });
@@ -75,16 +77,18 @@ export class MenuScene extends Phaser.Scene {
       text(this, bx, by, String(ready), 28, TXT.main, true);
       this.tweens.add({ targets: missions, scale: 1.04, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
-    const sound = button(this, 745, 636, t(save.muted ? 'menu.soundOff' : 'menu.soundOn'), () => {
-      const s = updateSave((d) => ({ ...d, muted: !d.muted }));
-      setMuted(s.muted);
-      (sound.getData('label') as Phaser.GameObjects.Text).setText(t(s.muted ? 'menu.soundOff' : 'menu.soundOn'));
-    }, { w: 205, h: 68, size: 28, fill: 0xffffff });
-    const music = button(this, 955, 636, t(save.musicMuted ? 'menu.musicOff' : 'menu.musicOn'), () => {
-      const s = updateSave((d) => ({ ...d, musicMuted: !d.musicMuted }));
-      setMusicMuted(s.musicMuted);
-      (music.getData('label') as Phaser.GameObjects.Text).setText(t(s.musicMuted ? 'menu.musicOff' : 'menu.musicOn'));
-    }, { w: 205, h: 68, size: 28, fill: 0xffffff });
+    // sound and music: two round icons in the top bar, left of the language switch
+    const R = edges(this).right;
+    soundIcon(this, R - 480, 55, 'sound', () => {
+      const v = updateSave((d) => ({ ...d, muted: !d.muted }));
+      setMuted(v.muted);
+      return !v.muted;
+    }, !save.muted);
+    soundIcon(this, R - 565, 55, 'music', () => {
+      const v = updateSave((d) => ({ ...d, musicMuted: !d.musicMuted }));
+      setMusicMuted(v.musicMuted);
+      return !v.musicMuted;
+    }, !save.musicMuted);
     // once a day: the check-in reward (after the shop has a name)
     const checkin = () => { if (save.shopName !== null) showCheckin(this, (coins) => coinLabel.setText(String(coins))); };
     // the contest invitation comes once, before the check-in
@@ -113,6 +117,13 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
+  private lockedToast(): void {
+    sfx('reject');
+    const m = text(this, 850, 390, t('contest.lockedNote' as TextKey), 26, '#ffffff', true).setDepth(200);
+    m.setBackgroundColor('#2a1430').setPadding(16, 8, 16, 8);
+    this.tweens.add({ targets: m, alpha: 0, delay: 1600, duration: 400, onComplete: () => m.destroy() });
+  }
+
   private rename(label: Phaser.GameObjects.Text): void {
     void askShopName(getSave().shopName).then((name) => {
       const s = updateSave((d) => (d.shopName === name ? d : { ...d, shopName: name, syncPending: true }));
@@ -123,6 +134,46 @@ export class MenuScene extends Phaser.Scene {
 }
 
 /** TH | EN pill left of the coin badge; tapping switches language and redraws the menu. */
+/** A small grey lock, drawn (no picture needed). */
+function padlock(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics({ x, y });
+  g.lineStyle(6, 0xffffff, 1).beginPath().arc(0, -8, 11, Math.PI, 0).strokePath();
+  g.lineBetween(-11, -8, -11, 0).lineBetween(11, -8, 11, 0);
+  g.fillStyle(0xffffff, 1).fillRoundedRect(-17, -2, 34, 26, 6);
+  g.fillStyle(COLORS.grey, 1).fillCircle(0, 9, 4);
+  return g;
+}
+
+/** A round on/off icon: a speaker for sound, a note for music; struck through when off. */
+function soundIcon(scene: Phaser.Scene, x: number, y: number, kind: 'sound' | 'music', toggle: () => boolean, on: boolean): void {
+  const g = scene.add.graphics({ x, y }).setDepth(100);
+  const draw = (isOn: boolean) => {
+    g.clear();
+    g.fillStyle(COLORS.ink, 1).fillCircle(0, 0, 35);
+    g.fillStyle(isOn ? COLORS.panel : COLORS.grey, 1).fillCircle(0, 0, 31);
+    g.fillStyle(0xffffff, isOn ? 1 : 0.55);
+    if (kind === 'sound') {
+      g.fillRect(-15, -7, 9, 14);
+      g.fillTriangle(-8, 0, 4, -15, 4, 15);
+      if (isOn) {
+        g.lineStyle(3, 0xffffff, 1);
+        g.beginPath().arc(6, 0, 9, -0.8, 0.8).strokePath();
+        g.beginPath().arc(6, 0, 15, -0.8, 0.8).strokePath();
+      }
+    } else {
+      g.fillEllipse(-7, 11, 14, 11).fillEllipse(11, 7, 14, 11);
+      g.fillRect(-2, -15, 4, 26).fillRect(16, -19, 4, 26);
+      g.fillTriangle(-2, -15, 20, -19, 20, -11).fillTriangle(-2, -15, -2, -7, 20, -11);
+    }
+    if (!isOn) g.lineStyle(6, COLORS.tomato, 1).lineBetween(-20, -20, 20, 20);
+  };
+  draw(on);
+  scene.add.zone(x, y, 76, 76).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+    draw(toggle());
+    sfx('tap');
+  });
+}
+
 function langSwitch(scene: Phaser.Scene, redraw: () => void): void {
   const R = edges(scene).right;
   const cx = R - 345;
