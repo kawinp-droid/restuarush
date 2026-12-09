@@ -1,0 +1,117 @@
+import Phaser from 'phaser';
+import { sfx } from '../audio';
+import { roundChefs } from '../core/contest/menu';
+import { playerStations, roundSeed } from '../core/contest/progress';
+import { TEAMMATE_AT } from '../core/contest/teammates';
+import { createRng } from '../core/rng';
+import { t, type TextKey } from '../i18n';
+import { playMusic } from '../music';
+import { getSave } from '../saveStore';
+import { contestImage, dropContestArt, queueContestArt } from '../view/contestArt';
+import { W } from '../view/layout';
+import { centerView, FULL } from '../view/screen';
+import { burst, button, COLORS, nightBg, panel, text, TXT } from '../view/ui';
+import { clock } from './ContestScene';
+
+const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
+
+/** `runMs`: the whole winning run's time (shown on the champion screen). */
+export interface ContestHubData { result?: 'cleared' | 'out' | 'won'; runMs?: number }
+
+/** Between rounds: who runs the kitchen next, which stations are the player's, and the round's result. */
+export class ContestHubScene extends Phaser.Scene {
+  private data0: ContestHubData = {};
+
+  constructor() {
+    super('ContestHub');
+  }
+
+  init(data: ContestHubData): void {
+    this.data0 = data ?? {};
+  }
+
+  preload(): void {
+    queueContestArt(this);
+  }
+
+  create(): void {
+    centerView(this);
+    playMusic('menu');
+    nightBg(this);
+    this.events.once('shutdown', () => dropContestArt(this));
+    if (this.data0.result === 'won') this.champion();
+    else this.hub();
+  }
+
+  private hub(): void {
+    const c = getSave().contest;
+    const r = this.data0.result;
+    text(this, W / 2, 70, tx('contest.title'), 60, TXT.gold, true).setStroke('#2a1430', 10);
+    text(this, W / 2, 128, tx('contest.hud.round', { n: c.round }), 34, '#ffffff', true);
+    if (c.wins > 0 && c.bestMs) text(this, W / 2, 168, tx('contest.hub.best', { n: c.wins, time: clock(c.bestMs / 1000) }), 22, TXT.soft);
+
+    panel(this, W / 2, 400, 1000, 380, COLORS.panel);
+    // the round's two head chefs
+    text(this, 330, 248, tx('contest.hub.chefs'), 24, TXT.soft, true);
+    const chefs = roundChefs(c.round, createRng(roundSeed(c)));
+    chefs.forEach((id, i) => {
+      const x = 230 + i * 200;
+      contestImage(this, x, 380, `chef_${id}_idle`, 140, 190);
+      text(this, x, 500, tx(`contest.chef.${id}`), 22, '#ffffff', true);
+      text(this, x, 528, tx(`contest.chefFrom.${id}`), 16, TXT.soft);
+    });
+    // the player's stations, the newest one called out
+    const mine = playerStations(c);
+    const names = mine.map((st) => tx(`contest.station.${st}`)).join(' · ');
+    text(this, 850, 270, tx('contest.hub.yourStations', { list: names }), 24, '#ffffff', true).setWordWrapWidth(460).setAlign('center');
+    const newest = mine[mine.length - 1];
+    const lead = c.round === 1 || newest === 'plate'
+      ? tx('contest.hub.firstRound')
+      : tx('contest.hub.newStation', { name: tx(`contest.tm.${TEAMMATE_AT[newest]}`), station: tx(`contest.station.${newest}`) });
+    text(this, 850, 340, lead, 24, TXT.gold, true).setWordWrapWidth(460).setAlign('center');
+    text(this, 850, 420, tx('contest.hub.rules'), 20, TXT.soft).setWordWrapWidth(460).setAlign('center');
+    button(this, 850, 520, tx('contest.hub.start', { n: c.round }), () => this.scene.start('Contest'), { w: 380, h: 90, size: 38, fill: COLORS.lettuce });
+    button(this, 120, 660, t('common.back'), () => this.scene.start('Menu'), { w: 180, h: 70, size: 30, fill: 0xffffff });
+
+    if (r === 'cleared') {
+      sfx('win');
+      this.toast(tx('contest.hub.cleared', { n: c.round - 1 }), TXT.good);
+    } else if (r === 'out') {
+      sfx('lose');
+      this.card(tx('contest.hub.outTitle'), tx('contest.hub.outBody'));
+    }
+  }
+
+  private toast(msg: string, color: string): void {
+    const w = text(this, W / 2, 620, msg, 34, color, true).setStroke('#2a1430', 8).setDepth(50);
+    this.tweens.add({ targets: w, alpha: 0, delay: 2200, duration: 600 });
+  }
+
+  private card(title: string, body: string): void {
+    const layer = this.add.container(0, 0).setDepth(100);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.6).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
+    layer.add([bg, panel(this, W / 2, 360, 640, 340, 0x3a1d2e),
+      text(this, W / 2, 270, title, 60, TXT.bad, true).setStroke('#2a1430', 10),
+      text(this, W / 2, 360, body, 30, '#ffffff', true),
+      button(this, W / 2, 460, 'OK', () => layer.destroy(), { w: 220, h: 80, fill: COLORS.lettuce })]);
+  }
+
+  /** Round 5 won: trophy, frame, picture, title and the times. */
+  private champion(): void {
+    const c = getSave().contest;
+    sfx('win');
+    text(this, W / 2, 70, tx('contest.win.title'), 56, TXT.gold, true).setStroke('#2a1430', 10);
+    contestImage(this, 300, 360, 'champion_frame', 300, 360);
+    contestImage(this, 640, 330, 'trophy', 200, 240);
+    contestImage(this, 980, 300, 'avatar_contest_champion', 160, 160);
+    text(this, 980, 410, tx('contest.champion'), 24, TXT.gold, true).setStroke('#2a1430', 6);
+    if (this.data0.runMs) text(this, 640, 492, tx('contest.win.time', { time: clock(this.data0.runMs / 1000) }), 32, '#ffffff', true);
+    if (c.bestMs) text(this, 640, 528, tx('contest.win.best', { time: clock(c.bestMs / 1000) }), 24, TXT.gold, true);
+    text(this, 640, 560, tx('contest.win.rewards'), 22, TXT.soft).setWordWrapWidth(900).setAlign('center');
+    text(this, 640, 596, tx('contest.win.again'), 20, TXT.soft);
+    button(this, W / 2, 666, 'OK', () => this.scene.start('ContestHub', {}), { w: 260, h: 76, fill: COLORS.lettuce });
+    for (let i = 0; i < 6; i++) this.time.delayedCall(i * 350, () => burst(this, 200 + Math.random() * 880, 120 + Math.random() * 300, 18));
+  }
+}

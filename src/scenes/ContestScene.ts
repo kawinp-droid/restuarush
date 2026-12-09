@@ -350,7 +350,7 @@ export class ContestScene extends Phaser.Scene {
         u.label.setText(slot.comp ? (slot.phase === 'burnt' ? `${tx('contest.burnt')}\n${tx('contest.trash')}` : tx(`contest.part.${slot.comp}`)) : '');
       });
     }
-    this.plateUi.list.setText(s.plate.map((c) => tx(`contest.part.${c}`)).join('\n'));
+    this.plateUi.list.setText(s.plate.map((c) => tx(`contest.part.${c}`)).join(' + '));
     this.plateUi.hint.setText(plateDish(s) ? tx('contest.serveHint') : '');
   }
 
@@ -368,9 +368,10 @@ export class ContestScene extends Phaser.Scene {
       return;
     }
     const c = getSave().contest;
+    const runMs = c.runMs + this.roundMs;
     const r = clearRound(c, this.roundMs, Date.now() >>> 0);
     updateSave((sv) => ({ ...sv, contest: r.contest, syncPending: r.won ? true : sv.syncPending }));
-    this.time.delayedCall(900, () => this.scene.start('ContestHub', { result: r.won ? 'won' : 'cleared', roundMs: this.roundMs }));
+    this.time.delayedCall(900, () => this.scene.start('ContestHub', { result: r.won ? 'won' : 'cleared', runMs }));
   }
 
   private out(reason: 'hats' | 'time'): void {
