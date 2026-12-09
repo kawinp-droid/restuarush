@@ -16,7 +16,7 @@ import { playSong, stopMusic, musicJingle } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { fit } from '../view/art';
-import { BIN_H, BLOCK_BOTTOM, BLOCK_TOP, branchLayout, COUNTER_Y, MACHINE_BOTTOM, MACHINE_TOP, SLOT_Y, KITCHEN_Y, TABLE_TOP, type Bin, type BranchLayout } from '../view/branchLayout';
+import { BIN_H, BLOCK_BOTTOM, BLOCK_TOP, branchLayout, COUNTER_Y, MACHINE_BOTTOM, MACHINE_TOP, SLOT_Y, KITCHEN_Y, type Bin, type BranchLayout } from '../view/branchLayout';
 import { makeSource, type DropTarget } from '../view/drag';
 import { block, stretchPanel, tray, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
@@ -33,6 +33,8 @@ type Obj = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transfo
 const HUD_H = 64;
 const CUST_Y = 222;
 const BUBBLE_Y = 106;
+/** Amphawa: the middle of a boat's hull, in its order's container. */
+const BOAT_Y = CUST_Y + 40;
 
 const spotX = (spot: number, wave: boolean): number => (wave ? 120 + spot * 190 : 190 + spot * 260);
 
@@ -206,14 +208,15 @@ export class BranchScene extends Phaser.Scene {
 
   private buildPlates(): void {
     const tb = this.lay.table;
-    this.counterBlock([tb.x, BLOCK_TOP, tb.w, BLOCK_BOTTOM - BLOCK_TOP], TABLE);
+    const blockTop = Math.min(BLOCK_TOP, tb.top - 12);
+    this.counterBlock([tb.x, blockTop, tb.w, BLOCK_BOTTOM - blockTop], TABLE);
     // the plates sit on a tray inset in the counter, as in the main shop
-    const box: Box = [tb.x + 8, TABLE_TOP, tb.w - 16, tb.bottom - TABLE_TOP];
+    const box: Box = [tb.x + 8, tb.top, tb.w - 16, tb.bottom - tb.top];
     if (this.textures.exists('tray')) stretchPanel(this, 'tray', box, 0.5, [52, 52, 50, 56], 3).setTint(shade(TABLE.color, 1.45));
     else tray(this.add.graphics().setDepth(3), box, TABLE.color);
     const step = tb.plates.length > 1 ? Math.abs(tb.plates[1].x - tb.plates[0].x) || 186 : 186;
     // a shorter plate tray (two rows of sauce trays below) takes smaller plates
-    const rowH = (tb.bottom - TABLE_TOP) / (tb.plates.length > 2 ? 2 : 1);
+    const rowH = (tb.bottom - tb.top) / (tb.plates.length > 2 ? 2 : 1);
     const pw = Math.min(170, step - 14, rowH * 1.6);
     tb.plates.forEach((spot, i) => {
       if (i >= this.k.plates.length) return;
@@ -237,7 +240,7 @@ export class BranchScene extends Phaser.Scene {
     if (tb.bins.length) {
       const xs = tb.bins.map((b) => b.x);
       const ys = tb.bins.map((b) => b.y);
-      const half = this.lay.binW / 2 + 6;
+      const half = tb.binW / 2 + 6;
       const g = this.add.graphics().setDepth(3);
       const x0 = Math.min(...xs) - half, x1 = Math.max(...xs) + half;
       const y0 = Math.min(...ys) - tb.bins[0].h / 2 - 6, y1 = Math.max(...ys) + tb.bins[0].h / 2 + 6;
@@ -246,14 +249,23 @@ export class BranchScene extends Phaser.Scene {
     }
     for (const bin of tb.bins) this.buildBin(bin, true);
     const t = tb.trash;
-    if (this.textures.exists('trash_can')) fit(this.add.image(t.x, t.y, 'trash_can'), this.lay.binW, t.h).setDepth(4);
+    if (this.textures.exists('trash_can')) fit(this.add.image(t.x, t.y, 'trash_can'), tb.binW, Math.min(t.h, 130)).setDepth(4);
     else text(this, t.x, t.y, '🗑', 40, '#ffffff').setDepth(4);
+  }
+
+  /** A tray picture made fat: it fills its slot's width, stretched up to half as wide again as drawn. */
+  private fatTray(pic: Phaser.GameObjects.GameObject, w: number, h: number): Phaser.GameObjects.GameObject {
+    if (!(pic instanceof Phaser.GameObjects.Image)) return pic;
+    const f = pic.frame;
+    const sh = h / f.height;
+    pic.setDisplaySize(Math.min(w, f.width * sh * 1.5), h);
+    return pic;
   }
 
   /** One bin of an item: a tray picture or the ice bucket stands as it is, anything else sits in a pot. */
   private buildBin(bin: Bin, on: boolean): void {
     const it = bin.item;
-    const w = this.lay.binW;
+    const w = bin.w;
     const key = binArt(this.b, it);
     const small = bin.h < BIN_H;
     const standing = key.includes('_tray_') || key.includes('_bin_') || it === ICE;
@@ -266,10 +278,10 @@ export class BranchScene extends Phaser.Scene {
       g.fillStyle(0xa8a2c2, 1).fillRoundedRect(bin.x - w / 2, bin.y + bin.h / 2 - 9, w, 9, { tl: 0, tr: 0, bl: 8, br: 8 });
     }
     const pic = standing
-      ? branchImage(this, bin.x, bin.y, key, w + 4, bin.h).setDepth(26)
+      ? this.fatTray(branchImage(this, bin.x, bin.y, key, w + 4, bin.h).setDepth(26), w + 4, bin.h)
       : branchImage(this, bin.x, bin.y - (small ? 6 : 8), key, w - (small ? 10 : 6), bin.h - (small ? 16 : 22)).setDepth(26);
     const name = it === ICE ? tx('branch.part.ice') : tx(`branch.part.${it}`);
-    const label = text(this, bin.x, bin.y + bin.h / 2 - (small ? 7 : 12), name, small ? 12 : 13, '#ffffff', true)
+    const label = text(this, bin.x, Math.min(bin.y + bin.h / 2 - (small ? 7 : 12), H - 16), name, small ? 12 : 13, '#ffffff', true)
       .setStroke('#2a1430', 4).setWordWrapWidth(w + 6).setAlign('center').setDepth(27);
     if (!on) {
       (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);
@@ -352,7 +364,7 @@ export class BranchScene extends Phaser.Scene {
 
   private binTarget(): DropTarget {
     const t = this.lay.table.trash;
-    return { id: 'bin', bounds: () => new Phaser.Geom.Rectangle(t.x - this.lay.binW / 2 - 6, t.y - t.h / 2, this.lay.binW + 12, t.h) };
+    return { id: 'bin', bounds: () => new Phaser.Geom.Rectangle(t.x - this.lay.table.binW / 2 - 6, t.y - t.h / 2, this.lay.table.binW + 12, t.h) };
   }
 
   /** The plate a part should go to: one it completes or fits, else any plate with room. */
@@ -710,7 +722,7 @@ export class BranchScene extends Phaser.Scene {
     const c = this.add.container(drift && o.kind !== 'boss' ? DRIFT_START_X : this.orderX(o), 0).setDepth(10);
     let boat: Obj | null = null;
     if (drift) {
-      boat = branchImage(this, 0, CUST_Y + 40, `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 260, 104) as Obj;
+      boat = branchImage(this, 0, BOAT_Y, `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 260, 104) as Obj;
       c.add(boat);
     }
     const patience = this.add.graphics();
@@ -727,7 +739,12 @@ export class BranchScene extends Phaser.Scene {
 
   /** The customer's picture; in a boat they sit behind its hull, low enough that it hides their legs. */
   private person(v: OrderView, mood: 'happy' | 'wait1' | 'wait2' | 'angry'): Obj {
-    const who = branchImage(this, 0, v.boat ? CUST_Y + 14 : CUST_Y, this.moodKey(v.o, mood), 150, 170) as Obj;
+    const who = branchImage(this, 0, v.boat ? CUST_Y + 6 : CUST_Y, this.moodKey(v.o, mood), 150, 170) as Obj;
+    // in a boat, cut the person off at the hull's middle so no leg pokes out under the boat
+    if (v.boat && who instanceof Phaser.GameObjects.Image) {
+      const cut = BOAT_Y - (who.y - who.displayHeight / 2);
+      who.setCrop(0, 0, who.frame.width, Math.max(1, cut / who.scaleY));
+    }
     v.c.addAt(who, 0);
     return who;
   }

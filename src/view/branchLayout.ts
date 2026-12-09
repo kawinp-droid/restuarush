@@ -22,28 +22,32 @@ export const STANDS: Record<BranchId, readonly (readonly string[])[]> = {
 export const COUNTER_Y = 296;
 export const KITCHEN_Y = 336;
 /** Top of a machine picture (it may rise over the counter, like the main shop's soda machine). */
+/** The highest a machine picture may reach: tall ones rise over their counter, like the main shop's soda machine. */
 export const MACHINE_TOP = 300;
-/** Each station is a counter block like the main shop's, from the kitchen line to the screen's foot. */
-export const BLOCK_TOP = 336;
-export const BLOCK_BOTTOM = 714;
-/** Machines stand on their counter down to here; the trays sit in the counter's front row, below. */
-export const MACHINE_BOTTOM = 584;
-/** The food cooks on the machine itself, on this row, as in the example pictures. */
-export const SLOT_Y = 460;
-export const BIN_Y = 648;
-export const BIN_H = 112;
-/** The plate tray's top and bottom on the plate counter. */
-export const TABLE_TOP = 346;
-export const TABLE_BOTTOM = 584;
+/** Each station is a counter block like the main shop's, low, running off the foot of the screen. */
+export const BLOCK_TOP = 452;
+export const BLOCK_BOTTOM = 740;
+/** Machines stand on their counter, their foot here, the trays in front of them below. */
+export const MACHINE_BOTTOM = 586;
+/** Where the food cooks when a machine has no picture yet (it cooks on the machine's top otherwise). */
+export const SLOT_Y = 470;
+/** The trays: big, their bottoms spilling off the screen. */
+export const BIN_Y = 676;
+export const BIN_H = 160;
+/** The plate tray on the plate counter. */
+export const TABLE_TOP = 462;
+export const TABLE_BOTTOM = 590;
 
-const BIN_STEP = 86;
+const BIN_STEP = 104;
+/** A tray is never wider than this, however wide its counter. */
+const BIN_MAX = 132;
 const SLOT_STEP = 96;
 const PLATE_STEP = 186;
 const PAD = 10;
 const GAP = 8;
 const MIN_STATION = 150;
 
-export interface Bin { item: string; x: number; y: number; h: number }
+export interface Bin { item: string; x: number; y: number; w: number; h: number }
 export interface Spot { x: number; y: number }
 export interface Box { x: number; y: number; w: number; h: number }
 /**
@@ -51,7 +55,7 @@ export interface Box { x: number; y: number; w: number; h: number }
  * boiler's one picture per machine (empty for other stations).
  */
 export interface StationStand { st: StationDef; x: number; w: number; bins: Bin[]; slots: Spot[]; machine: Box | null; machines: Box[] }
-export interface PlateTable { x: number; w: number; bins: Bin[]; plates: Spot[]; trash: Spot & { h: number }; bottom: number }
+export interface PlateTable { x: number; w: number; bins: Bin[]; plates: Spot[]; trash: Spot & { h: number }; top: number; bottom: number; binW: number }
 export interface BranchLayout { stations: StationStand[]; table: PlateTable; binW: number; scale: number }
 
 const plateGrid = (n: number): { cols: number; rows: number } => (n > 2 ? { cols: 2, rows: 2 } : { cols: Math.max(1, n), rows: 1 });
@@ -101,16 +105,18 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
     const { x: sx, w } = placed.get(id)!;
     const cx = sx + w / 2;
     const items = binsOf(b, id);
-    const bins = row(items.length, cx, binStep).map((bx, j) => ({ item: items[j], x: bx, y: BIN_Y, h: BIN_H }));
+    // the trays spread over their whole counter, as wide as it allows
+    const step = Math.min(BIN_MAX, (w - PAD * 2) / Math.max(1, items.length));
+    const bins = row(items.length, cx, step).map((bx, j) => ({ item: items[j], x: bx, y: BIN_Y, w: step - 8, h: BIN_H }));
     const n = spotsOf(st);
     if (st.kind === 'batch') {
-      const step = (w - PAD * 2) / n;
-      const xs = row(n, cx, step);
+      const mStep = (w - PAD * 2) / n;
+      const xs = row(n, cx, mStep);
       return {
         st, x: sx, w, bins,
         slots: xs.map((mx) => ({ x: mx, y: SLOT_Y })),
         machine: null,
-        machines: xs.map((mx) => ({ x: mx, y: (MACHINE_TOP + MACHINE_BOTTOM) / 2, w: step - 6, h: MACHINE_BOTTOM - MACHINE_TOP })),
+        machines: xs.map((mx) => ({ x: mx, y: (MACHINE_TOP + MACHINE_BOTTOM) / 2, w: mStep - 6, h: MACHINE_BOTTOM - MACHINE_TOP })),
       };
     }
     const slotY = SLOT_Y;
@@ -121,23 +127,28 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   }));
   const { x: px, w: pw } = placed.get('plates')!;
   const pcx = px + pw / 2;
-  const binXs = row(binCols + extra, pcx, binStep);
-  // two rows of trays keep their full height: the plate tray above gives up the room
-  const smallH = 100;
-  const binYs = binRows > 1 ? [BIN_Y - smallH - 6, BIN_Y] : [BIN_Y];
-  const bottom = binRows > 1 ? binYs[0] - smallH / 2 - 10 : TABLE_BOTTOM;
+  const sStep = Math.min(BIN_MAX, (pw - PAD * 2) / (binCols + extra));
+  const binXs = row(binCols + extra, pcx, sStep);
+  // two rows of trays: shorter ones, the plate tray above gives up the room
+  const smallH = 112;
+  const binYs = binRows > 1 ? [BIN_Y - smallH - 4, BIN_Y + 10] : [BIN_Y];
+  const bottom = binRows > 1 ? binYs[0] - smallH / 2 - 6 : TABLE_BOTTOM;
+  // and rises over its counter, as a tall machine does, to keep the plates big
+  const top = binRows > 1 ? bottom - 150 : TABLE_TOP;
   const stepX = Math.min(PLATE_STEP * scale, (pw - PAD * 2) / grid.cols);
-  const ys = grid.rows > 1 ? [TABLE_TOP + (bottom - TABLE_TOP) * 0.28, TABLE_TOP + (bottom - TABLE_TOP) * 0.72] : [(TABLE_TOP + bottom) / 2];
+  const ys = grid.rows > 1 ? [top + (bottom - top) * 0.28, top + (bottom - top) * 0.72] : [(top + bottom) / 2];
   const platesAt: Spot[] = [];
   for (let r = 0; r < grid.rows; r++) for (const sx of row(grid.cols, pcx, stepX)) platesAt.push({ x: sx, y: ys[r] });
   return {
     stations,
     table: {
       x: px, w: pw,
-      bins: sauces.map((item, j) => ({ item, x: binXs[j % binCols], y: binYs[Math.floor(j / binCols)], h: binRows > 1 ? smallH : BIN_H })),
+      bins: sauces.map((item, j) => ({ item, x: binXs[j % binCols], y: binYs[Math.floor(j / binCols)], w: sStep - 8, h: binRows > 1 ? smallH : BIN_H })),
       plates: platesAt.slice(0, Math.max(1, plates)),
+      top,
       bottom,
       trash: trashInBox ? { x: binXs[binCols - 1], y: binYs[1], h: smallH } : { x: binXs[binXs.length - 1], y: BIN_Y, h: BIN_H },
+      binW: sStep - 8,
     },
     binW: binStep - 6,
     scale,
