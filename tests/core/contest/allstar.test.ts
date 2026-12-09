@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activeMode, allStarUnlocked, applyTestLink, defaultContest, defaultRun, eliminate, mergeContest, parseContest, resumeAfterClose, runOf, withRun,
+  activeMode, allStarUnlocked, applyTestLink, defaultContest, defaultRun, eliminate, mergeContest, parseContest, restartRun, resumeAfterClose, runOf, withRun,
   type ContestSave,
 } from '../../../src/core/contest/progress';
 
@@ -46,21 +46,23 @@ describe('All Star save run', () => {
     const c = { ...won(), round: 3 as const, allStar: { ...defaultRun(), round: 4 as const, introSeen: true } };
     expect(runOf(c, 'normal').round).toBe(3);
     expect(runOf(c, 'allStar').round).toBe(4);
-    const out = withRun(c, 'allStar', eliminate(runOf(c, 'allStar'), 1, false));
+    const out = withRun(c, 'allStar', eliminate(runOf(c, 'allStar'), 3000));
     expect(out.round).toBe(3);
     expect(out.wins).toBe(2);
-    expect(out.allStar.round).toBe(1);
+    expect(out.allStar.round).toBe(4); // checkpoint: round 4 again
+    expect(out.allStar.runMs).toBe(3000);
     expect(out.allStar.introSeen).toBe(true); // the All Star opening plays only the first time
-    const n = withRun(c, 'normal', eliminate(runOf(c, 'normal'), 1));
+    const n = withRun(c, 'normal', restartRun(runOf(c, 'normal'), 1));
     expect(n.round).toBe(1);
     expect(n.allStar.round).toBe(4);
     expect(n.mode).toBe(c.mode);
   });
 
   it('closed mid-round after a lost hat: only that run is out', () => {
-    const c = { ...won(), round: 3 as const, allStar: { ...defaultRun(), round: 4 as const, playing: true, hatLost: true } };
-    const out = withRun(c, 'allStar', resumeAfterClose(runOf(c, 'allStar'), 1));
-    expect(out.allStar.round).toBe(1);
+    const c = { ...won(), round: 3 as const, allStar: { ...defaultRun(), round: 4 as const, playing: true, hatLost: true, attemptMs: 8000, runMs: 1000 } };
+    const out = withRun(c, 'allStar', resumeAfterClose(runOf(c, 'allStar')));
+    expect(out.allStar.round).toBe(4);
+    expect(out.allStar.runMs).toBe(9000);
     expect(out.allStar.lostOnClose).toBe(true);
     expect(out.round).toBe(3);
   });

@@ -83,9 +83,9 @@ export class BootScene extends Phaser.Scene {
     this.input.once('pointerup', () => {
       unlockAudio();
       sfx('tap');
-      // a contest round the app was closed in the middle of: replays, or is a loss if a hat was lost
-      if (getSave().contest.playing) updateSave((s) => ({ ...s, contest: resumeAfterClose(s.contest, Date.now() >>> 0) }));
-      if (getSave().contest.allStar.playing) updateSave((s) => ({ ...s, contest: { ...s.contest, allStar: resumeAfterClose(s.contest.allStar, Date.now() >>> 0, false) } }));
+      // a contest round the app was closed in the middle of: replays, or is a knock-out (same round, time added) if a hat was lost
+      if (getSave().contest.playing) updateSave((s) => ({ ...s, contest: resumeAfterClose(s.contest) }));
+      if (getSave().contest.allStar.playing) updateSave((s) => ({ ...s, contest: { ...s.contest, allStar: resumeAfterClose(s.contest.allStar) } }));
       // ?contest=1(&allstar=1)(&round=N): open the contest (or All Star) on this device for testing (never a win or a time)
       const link = new URLSearchParams(location.search);
       if (link.get('contest') === '1') updateSave((s) => ({ ...s, contest: applyTestLink(s.contest, link) }));

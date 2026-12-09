@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
 import { roundChefs } from '../core/contest/menu';
-import { activeMode, allStarUnlocked, playerStations, roundSeed, runOf, withRun, type ContestMode } from '../core/contest/progress';
+import { activeMode, allStarUnlocked, playerStations, restartRun, roundSeed, runOf, withRun, type ContestMode } from '../core/contest/progress';
 import { castKey, castName } from '../core/contest/cast';
 import { TEAMMATE_AT } from '../core/contest/teammates';
 import { createRng } from '../core/rng';
@@ -84,7 +84,14 @@ export class ContestHubScene extends Phaser.Scene {
       : tx('contest.hub.newStation', { name: tx(castName(this.mode, 'tm', TEAMMATE_AT[newest])), station: tx(`contest.station.${newest}`) });
     text(this, 850, 340, lead, 24, TXT.gold, true).setWordWrapWidth(460).setAlign('center');
     text(this, 850, 420, tx('contest.hub.rules'), 20, TXT.soft).setWordWrapWidth(460).setAlign('center');
-    button(this, 850, 520, tx(c.round === 1 && !c.introSeen ? 'contest.hub.enter' : 'contest.hub.start', { n: c.round }), () => this.begin(), { w: 380, h: 90, size: 38, fill: COLORS.lettuce });
+    const retry = r === 'out' || c.lostOnClose;
+    const label = c.round === 1 && !c.introSeen ? 'contest.hub.enter' : retry ? 'contest.hub.retry' : 'contest.hub.start';
+    button(this, 850, 520, tx(label, { n: c.round }), () => this.begin(), { w: 380, h: 90, size: label === 'contest.hub.retry' ? 32 : 38, fill: COLORS.lettuce });
+    // checkpoint (v0.7.0): a knock-out replays the round; the time so far keeps counting, or start the run over
+    if (c.runMs > 0) text(this, 850, 466, tx('contest.hub.runTime', { time: clock(c.runMs / 1000) }), 20, TXT.gold, true);
+    if (c.round > 1 || c.runMs > 0) {
+      button(this, 850, 602, tx('contest.hub.restart'), () => this.confirmRestart(), { w: 320, h: 52, size: 22, fill: 0xffffff });
+    }
     button(this, 120, 660, t('common.back'), () => { dropContestArtOnClose(this); this.scene.start('Menu'); }, { w: 180, h: 70, size: 30, fill: 0xffffff });
     if (all) {
       // both All Star cutscenes can be watched again
@@ -97,12 +104,12 @@ export class ContestHubScene extends Phaser.Scene {
       this.toast(tx('contest.hub.cleared', { n: c.round - 1 }), TXT.good);
     } else if (r === 'out') {
       sfx('lose');
-      this.card(tx('contest.hub.outTitle'), tx('contest.hub.outBody'));
+      this.card(tx('contest.hub.outTitle'), tx('contest.hub.outBody', { n: c.round }));
     } else if (c.lostOnClose) {
       // the app was closed after a lost hat: say once why the run is back at round 1
       updateSave((s) => ({ ...s, contest: withRun(s.contest, this.mode, { ...runOf(s.contest, this.mode), lostOnClose: false }) }));
       sfx('lose');
-      this.card(tx('contest.hub.outTitle'), tx('contest.hub.outClosed'));
+      this.card(tx('contest.hub.outTitle'), tx('contest.hub.outClosed', { n: c.round }));
     }
   }
 
@@ -124,6 +131,21 @@ export class ContestHubScene extends Phaser.Scene {
       // the All Star badge (art request 16, set G) on its tab once open
       else if (m === 'allStar') b.add(contestImage(this, -58, 0, 'as_badge', 30, 30) as unknown as Phaser.GameObjects.GameObject);
     });
+  }
+
+  /** "เริ่มใหม่ตั้งแต่รอบ 1": asks first, since the run's time goes back to zero. */
+  private confirmRestart(): void {
+    const layer = this.add.container(0, 0).setDepth(100);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.6).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
+    layer.add([bg, panel(this, W / 2, 360, 700, 320, 0x3a1d2e),
+      text(this, W / 2, 310, tx('contest.hub.restartAsk'), 34, '#ffffff', true).setAlign('center'),
+      button(this, W / 2 - 150, 440, tx('contest.hub.cancel'), () => layer.destroy(), { w: 240, h: 80, size: 30, fill: 0xffffff }),
+      button(this, W / 2 + 150, 440, 'OK', () => {
+        updateSave((s) => ({ ...s, contest: withRun(s.contest, this.mode, restartRun(runOf(s.contest, this.mode), Date.now() >>> 0)) }));
+        this.scene.restart({});
+      }, { w: 240, h: 80, fill: COLORS.lettuce })]);
   }
 
   /** Watch an All Star cutscene again, back to the hub after. */

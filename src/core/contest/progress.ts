@@ -31,6 +31,8 @@ export interface ContestRun {
   jumped: boolean;
   /** A hat was lost in the round being played: closing the app now counts as elimination. */
   hatLost: boolean;
+  /** In-play ms of the round being played when its last hat was lost (added to runMs if the app is closed). */
+  attemptMs: number;
   /** The last run ended because the app was closed after a lost hat (the hub says so once). */
   lostOnClose: boolean;
 }
@@ -52,7 +54,7 @@ export interface ContestSave extends ContestRun {
 }
 
 export const defaultRun = (): ContestRun => ({
-  introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, jumped: false, hatLost: false, lostOnClose: false,
+  introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, jumped: false, hatLost: false, attemptMs: 0, lostOnClose: false,
 });
 
 export const defaultContest = (): ContestSave => ({
@@ -78,6 +80,7 @@ export function parseRun(raw: unknown): ContestRun {
   if (isCount(r.bestMs) && r.bestMs > 0) out.bestMs = r.bestMs;
   if (typeof r.jumped === 'boolean') out.jumped = r.jumped;
   if (typeof r.hatLost === 'boolean') out.hatLost = r.hatLost;
+  if (isCount(r.attemptMs)) out.attemptMs = r.attemptMs;
   if (typeof r.lostOnClose === 'boolean') out.lostOnClose = r.lostOnClose;
   return out;
 }
@@ -143,10 +146,10 @@ export function playerStations(c: ContestRun): Station[] {
   return ['plate', ...c.order.slice(0, c.round - 1)];
 }
 
-export const startRound = <T extends ContestRun>(c: T): T => ({ ...c, playing: true, hatLost: false });
+export const startRound = <T extends ContestRun>(c: T): T => ({ ...c, playing: true, hatLost: false, attemptMs: 0 });
 
 /** A mistake in the round being played (saved at once, so a closed app still knows). */
-export const loseHat = <T extends ContestRun>(c: T): T => (c.hatLost ? c : { ...c, hatLost: true });
+export const loseHat = <T extends ContestRun>(c: T, attemptMs = 0): T => ({ ...c, hatLost: true, attemptMs: Math.max(c.attemptMs, Math.round(attemptMs)) });
 
 function shuffled(seed: number): CookStation[] {
   const rng = createRng(seed);
@@ -158,7 +161,10 @@ function shuffled(seed: number): CookStation[] {
   return a;
 }
 
-const freshRun = <T extends ContestRun>(c: T, seed: number): T => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false, jumped: false, hatLost: false });
+const freshRun = <T extends ContestRun>(c: T, seed: number): T => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false, jumped: false, hatLost: false, attemptMs: 0 });
+
+/** "เริ่มใหม่ตั้งแต่รอบ 1" on the hub: a fresh run (time back to zero, a new station order; the opening does not replay). */
+export const restartRun = <T extends ContestRun>(c: T, seed: number): T => freshRun(c, seed);
 
 /** A round's three courses all served: on to the next round, or a win after round 5. */
 export function clearRound<T extends ContestRun>(c: T, roundMs: number, seed: number): { contest: T; won: boolean } {
@@ -169,16 +175,20 @@ export function clearRound<T extends ContestRun>(c: T, roundMs: number, seed: nu
   return { contest: freshRun({ ...c, wins: c.wins + 1, bestMs }, seed), won: true };
 }
 
-/** Knocked out: back to round 1; with `replayIntro` (normal mode) signing up again plays the opening once more. */
-export const eliminate = <T extends ContestRun>(c: T, seed: number, replayIntro = true): T => ({ ...freshRun(c, seed), introSeen: replayIntro ? false : c.introSeen });
+/**
+ * Knocked out (v0.7.0 checkpoint, both modes): the same round again with the same stations. The
+ * lost attempt's in-play `lostMs` is added to the run's time, so retries make the final time longer.
+ */
+export const eliminate = <T extends ContestRun>(c: T, lostMs: number): T =>
+  ({ ...c, runMs: c.runMs + Math.max(0, Math.round(lostMs)), playing: false, hatLost: false, attemptMs: 0 });
 
 /**
  * The app was closed mid-round. With no hat lost, that round replays (no loss, none of its time
  * counted). After a lost hat it counts as elimination, so closing the app cannot dodge a loss.
  */
-export function resumeAfterClose<T extends ContestRun>(c: T, seed: number, replayIntro = true): T {
+export function resumeAfterClose<T extends ContestRun>(c: T): T {
   if (!c.playing) return c;
-  if (c.hatLost) return { ...eliminate(c, seed, replayIntro), lostOnClose: true };
+  if (c.hatLost) return { ...eliminate(c, c.attemptMs), lostOnClose: true };
   return { ...c, playing: false };
 }
 

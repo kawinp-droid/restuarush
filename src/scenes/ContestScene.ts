@@ -125,9 +125,15 @@ export class ContestScene extends Phaser.Scene {
     updateSave((sv) => ({ ...sv, contest: withRun(sv.contest, this.mode, f(runOf(sv.contest, this.mode))) }));
   }
 
-  /** Out: back to round 1 (the All Star opening does not play again). */
+  /** In-play ms of this attempt at the round: the courses done plus the one being played. */
+  private attemptMs(): number {
+    return this.roundMs + (this.s?.elapsed ?? 0) * 1000;
+  }
+
+  /** Out: this round again (checkpoint), the attempt's time added to the run. */
   private knockOut(): void {
-    this.setRun((r) => eliminate(r, Date.now() >>> 0, this.mode === 'normal'));
+    const lost = this.attemptMs();
+    this.setRun((r) => eliminate(r, lost));
   }
 
   private get course(): Course {
@@ -550,7 +556,7 @@ export class ContestScene extends Phaser.Scene {
         }
         case 'mistake': {
           // remembered at once: closing the app after this counts as a loss
-          if (!this.run().hatLost) this.setRun(loseHat);
+          { const at = this.attemptMs(); this.setRun((r) => loseHat(r, at)); }
           sfx('angry');
           this.cameras.main.shake(260, 0.01);
           this.redFlash();

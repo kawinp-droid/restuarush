@@ -1,5 +1,5 @@
 import { COOK_STATIONS, component, roundChefs, type CookStation, type Course } from '../../../src/core/contest/menu';
-import { defaultContest, eliminate, playerStations, type ContestMode, type ContestRound } from '../../../src/core/contest/progress';
+import { defaultContest, playerStations, restartRun, type ContestMode, type ContestRound } from '../../../src/core/contest/progress';
 import {
   createStage, plateAdd, plateClear, plateDish, serveTo, startCook, takeCooked, tickStage, trashSlot, type StageState,
 } from '../../../src/core/contest/stage';
@@ -64,7 +64,7 @@ export function playStage(s: StageState, speed: number): { cleared: boolean; ela
 }
 
 export function playStageLikeAHuman(round: number, course: Course, seed: number, speed: number, mode: ContestMode = 'normal'): { cleared: boolean; elapsed: number; hats: number } {
-  const order = eliminate(defaultContest(), seed).order;
+  const order = restartRun(defaultContest(), seed).order;
   const mine = playerStations({ ...defaultContest(), round: round as ContestRound, order });
   return playStage(createStage(round, course, roundChefs(round, createRng(seed)), mine, seed, mode), speed);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import {
-  applyTestLink, clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, loseHat, resumeAfterClose, roundSeed, seeTip, startRound,
+  applyTestLink, clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, loseHat, restartRun, resumeAfterClose, roundSeed, seeTip, startRound,
   type ContestSave,
 } from '../../../src/core/contest/progress';
 import { COOK_STATIONS } from '../../../src/core/contest/menu';
@@ -46,49 +46,64 @@ describe('contest progress', () => {
     expect(slower.contest.wins).toBe(2);
   });
 
-  it('eliminate goes back to round 1 with a new order and zero time', () => {
-    const c = eliminate(startRound(at(4, { runMs: 7000, wins: 1, bestMs: 3000 })), 99);
-    expect(c.round).toBe(1);
-    expect(c.runMs).toBe(0);
+  it('knocked out: the same round again, same stations, the lost attempt time added (checkpoint, v0.7.0)', () => {
+    const order = ['veg', 'sauce', 'protein', 'pastry'] as const;
+    const c = eliminate(startRound(at(4, { runMs: 7000, wins: 1, bestMs: 3000, order: [...order] })), 2500.4);
+    expect(c.round).toBe(4);
+    expect(c.runMs).toBe(9500);
+    expect(c.order).toEqual([...order]);
     expect(c.playing).toBe(false);
-    expect([...c.order].sort()).toEqual([...COOK_STATIONS].sort());
     expect(c.wins).toBe(1);
     expect(c.bestMs).toBe(3000);
   });
 
+  it('restartRun: a fresh run at round 1 with zero time and a new order', () => {
+    const c = restartRun(at(4, { runMs: 7000, wins: 1, bestMs: 3000, jumped: true, introSeen: true }), 99);
+    expect(c.round).toBe(1);
+    expect(c.runMs).toBe(0);
+    expect(c.jumped).toBe(false);
+    expect([...c.order].sort()).toEqual([...COOK_STATIONS].sort());
+    expect(c.wins).toBe(1);
+    expect(c.introSeen).toBe(true); // the opening does not play again
+  });
+
   it('a round left mid-play replays with no time added and no loss', () => {
     const before = at(3, { runMs: 2000 });
-    const c = resumeAfterClose(startRound(before), 7);
+    const c = resumeAfterClose(startRound(before));
     expect(c).toEqual(before);
   });
 
-  it('closing the app after losing a hat in the round counts as elimination', () => {
-    const playing = loseHat(startRound(at(4, { runMs: 9000, wins: 1, bestMs: 5000 })));
-    const c = resumeAfterClose(playing, 7);
-    expect(c.round).toBe(1);
-    expect(c.runMs).toBe(0);
+  it('closing the app after losing a hat counts as a knock-out: same round, the time up to the last lost hat added', () => {
+    const playing = loseHat(loseHat(startRound(at(4, { runMs: 9000, wins: 1, bestMs: 5000 })), 4000), 12000);
+    expect(playing.attemptMs).toBe(12000);
+    const c = resumeAfterClose(playing);
+    expect(c.round).toBe(4);
+    expect(c.runMs).toBe(21000);
     expect(c.playing).toBe(false);
     expect(c.hatLost).toBe(false);
+    expect(c.attemptMs).toBe(0);
     expect(c.lostOnClose).toBe(true);
     // a win and the best time are never taken away
     expect(c.wins).toBe(1);
     expect(c.bestMs).toBe(5000);
   });
 
-  it('being knocked out means signing up again: the opening plays once more', () => {
-    expect(eliminate(at(3, { introSeen: true }), 7).introSeen).toBe(false);
-    expect(resumeAfterClose(loseHat(startRound(at(2, { introSeen: true }))), 7).introSeen).toBe(false);
-    // winning keeps it: the next run starts straight away
+  it('a knock-out does not play the opening again', () => {
+    expect(eliminate(at(3, { introSeen: true }), 0).introSeen).toBe(true);
+    expect(resumeAfterClose(loseHat(startRound(at(2, { introSeen: true })), 10)).introSeen).toBe(true);
     expect(clearRound(at(5, { introSeen: true }), 1000, 7).contest.introSeen).toBe(true);
-    // the opening belongs to the run: an older cloud save that saw it does not skip it again
-    expect(mergeContest(eliminate(at(3, { introSeen: true }), 7), at(3, { introSeen: true })).introSeen).toBe(false);
+  });
+
+  it('a new attempt starts with no attempt time', () => {
+    expect(startRound(at(2, { attemptMs: 500 })).attemptMs).toBe(0);
+    expect(parseContest({ attemptMs: 1234 }).attemptMs).toBe(1234);
   });
 
   it('station tips are remembered once seen and survive a new run', () => {
     expect(defaultContest().tips).toEqual([]);
     const c = seeTip(seeTip(at(2), 'veg'), 'veg');
     expect(c.tips).toEqual(['veg']);
-    expect(eliminate(c, 7).tips).toEqual(['veg']);
+    expect(eliminate(c, 0).tips).toEqual(['veg']);
     expect(parseContest({ tips: ['plate', 3, 'veg'] }).tips).toEqual(['plate', 'veg']);
     expect(mergeContest(at(1, { tips: ['veg'] }), at(1, { tips: ['plate'] })).tips.sort()).toEqual(['plate', 'veg']);
   });
@@ -96,7 +111,7 @@ describe('contest progress', () => {
   it('a lost hat is forgotten once the round ends either way', () => {
     const r = clearRound(loseHat(startRound(at(2))), 100000, 7);
     expect(r.contest.hatLost).toBe(false);
-    expect(eliminate(loseHat(startRound(at(2))), 7).hatLost).toBe(false);
+    expect(eliminate(loseHat(startRound(at(2))), 0).hatLost).toBe(false);
     expect(startRound(at(2, { hatLost: true })).hatLost).toBe(false);
     expect(parseContest({ hatLost: true, lostOnClose: true })).toMatchObject({ hatLost: true, lostOnClose: true });
   });
