@@ -1,4 +1,4 @@
-# ขอภาพเพิ่ม #15: ถาดวัตถุดิบที่ยังขาด + เครื่องปั่นแบบกว้าง (v0.6.0)
+# ขอภาพเพิ่ม #15: ถาดวัตถุดิบที่ยังขาด + เครื่องครัวแบบวางบนเคาน์เตอร์ (v0.6.0)
 
 > ในครัวสาขา ของทุกอย่างที่หยิบได้ต้องวางเป็นถาด เหมือนชุด `*_trays` ที่ส่งมาแล้ว (ถาดสแตนเลสสีม่วงอ่อน มองจากด้านหน้า มีของเต็มถาด)
 > ตอนนี้มีถาดแค่สาขาละ 6 ใบ ของที่เหลือ (ซอส ท็อปปิ้ง ผลไม้บางอย่าง) ยังไม่มีถาด
@@ -13,9 +13,12 @@
 | B | 1 ภาพ | ถาดอิซากายะเกียวโต 5 ใบ (แถวเดียว) |
 | C | 1 ภาพ | ถาดภัตตาคารดาดฟ้า 7 ใบ (แถวเดียว) |
 | D | 1 ภาพ | ถาดตลาดน้ำอัมพวา 7 ใบ (แถวเดียว) |
-| E | 1 ภาพ | สถานีน้ำปั่นคาเฟ่ริมหาดแบบกว้าง (1 ชิ้น) |
+| E | 1 ภาพ | เครื่องครัวคาเฟ่ริมหาด 4 ชิ้น แบบวางบนเคาน์เตอร์ (แถวเดียว) |
+| F | 1 ภาพ | เครื่องครัวอิซากายะ 4 ชิ้น |
+| G | 1 ภาพ | เครื่องครัวภัตตาคารดาดฟ้า 4 ชิ้น |
+| H | 1 ภาพ | เครื่องครัวตลาดน้ำ 6 ชิ้น |
 
-รวม 5 ภาพ ส่งเซ็ตไหนเสร็จก่อนก็ได้ ตั้งชื่อไฟล์ตามเซ็ต (เช่น `trays-A.png`, `blender-E.png`) วางไว้ที่ `art-src/branches/`
+รวม 8 ภาพ ส่งเซ็ตไหนเสร็จก่อนก็ได้ ตั้งชื่อไฟล์ตามเซ็ต (เช่น `trays-A.png`, `machines-E.png`) วางไว้ที่ `art-src/branches/`
 
 ## วิธีสร้าง (เหมือนชุดก่อน)
 
@@ -67,12 +70,18 @@ A row of 7 identical tall lavender stainless-steel food trays seen from the fron
 6. chopped scallion and sweet corn, 7. sticky rice
 ```
 
-## ชุด E: สถานีน้ำปั่นคาเฟ่ริมหาด (1 ชิ้น แบบกว้าง)
+## ชุด E–H: เครื่องครัวแบบวางบนเคาน์เตอร์ (สาขาละ 1 แผ่น)
 
-ภาพเดิมแคบและสูง วางในครัวแล้วดูเล็ก ขอแบบกว้างประมาณ 4:3 (กว้างกว่าสูง)
+ตอนนี้ครัวสาขาใช้บล็อกเคาน์เตอร์สีแบบร้านหลักแล้ว แต่รูปเครื่องเดิมเป็นตู้สูงยืนบนพื้น พอใส่ในบล็อกเลยดูเล็กและกดยาก
+ขอวาดใหม่เป็น **เครื่องเตี้ยและกว้าง (ประมาณ 4:3) วางบนเคาน์เตอร์** แบบหม้อทอดกับเตาอบพิซซ่าของร้านหลัก
+มองจากด้านหน้าเอียงลงเล็กน้อย ให้เห็นพื้นที่ทำอาหารด้านบนชัด ๆ (ตะแกรง ตะกร้า ช่องใส่ของ) และไม่ต้องมีอาหารอยู่บนเครื่อง เพราะเกมวางอาหารเอง
 
 ```
-A wide pastel-blue smoothie bar counter seen from the front, about 4:3 wider than tall:
-two blenders side by side on the counter top, glass jars of mango, pineapple and strawberry on a shelf behind,
-small paper umbrellas and straws in a cup, wooden cabinet doors below, beach cafe style
+A row of N kitchen machines for a cooking game, each short and wide (about 4:3), made to sit on top of a counter,
+front view tilted slightly down so the cooking surface is clearly visible, empty (no food on them), same size each:
 ```
+
+- **E คาเฟ่ริมหาด (4):** 1. soft-serve ice cream machine (pastel pink) with 2 nozzles, 2. smoothie station with 2 blenders side by side (pastel blue), 3. stainless deep fryer with one basket, 4. seafood grill with a wide grate
+- **F อิซากายะ (4):** 1. Japanese tea station with tea urn and dango display, 2. ramen noodle boiler with one basket, 3. takoyaki griddle pan, 4. charcoal yakitori grill (brick)
+- **G ดาดฟ้า (4):** 1. mocktail bar with syrup dispensers (gold), 2. small luxury oven with glass door, 3. pasta boiler with one basket (black marble), 4. steak grill with flames (gold and black)
+- **H ตลาดน้ำ (6):** 1. noodle boiler with one basket, 2. oyster omelette flat griddle, 3. deep fryer with one basket, 4. charcoal grill for skewers (brick), 5. coconut milk clay jar on a small stand, 6. Thai dessert glass display case

@@ -47,32 +47,38 @@ const CHEFS = ['fr', 'jp', 'th'] as const;
  * (pictures cut at the waist) stand behind it, as in the kitchen, instead of floating.
  */
 const COUNTER: Layer[] = [
-  { key: 'counter', to: { x: 640, y: 566 }, w: 1500, h: 70, stretch: true },
-  { key: 'bg_kitchen', to: { x: 640, y: 672 }, w: 1500, h: 144, stretch: true },
+  // high enough that the caption box (from y ~560) does not hide it
+  { key: 'counter', to: { x: 640, y: 500 }, w: 1500, h: 70, stretch: true },
+  { key: 'bg_kitchen', to: { x: 640, y: 628 }, w: 1500, h: 186, stretch: true },
 ];
 
-/** Amphawa's customers come by boat: the person, then the boat in front so it hides their waist. */
-const byBoat = (person: string, i: number, from: Point, to: Point, delay = 0): Layer[] => [
-  { key: `${person}_happy`, from: { x: from.x, y: from.y - 80 }, to: { x: to.x, y: to.y - 80 }, w: 150, h: 190, delay },
-  { key: `br_amphawa_boat_${i % 2 ? 'awning' : 'classic'}`, from, to, w: 320, h: 130, delay },
-];
+/** Amphawa's customers come by boat: the person, then the boat in front so it hides their waist; the pier's counter is in front of both, as in the kitchen. */
+const byBoat = (person: string, i: number, from: Point, to: Point, delay = 0, size = 1): Layer[] => {
+  const h = 190 * size;
+  // the person sits in the boat: their seat at the boat's middle, the hull in front hides the rest
+  const up = h / 2 - 5 * size;
+  return [
+    { key: `${person}_happy`, from: { x: from.x, y: from.y - up }, to: { x: to.x, y: to.y - up }, w: 150 * size, h, delay },
+    { key: `br_amphawa_boat_${i % 2 ? 'awning' : 'classic'}`, from, to, w: 320 * size, h: 130 * size, delay },
+  ];
+};
 
 function branchOpening(b: BranchId): Shot[] {
   const people = BRANCHES[b].customers;
   const twist: Record<BranchId, Pick<Shot, 'layers' | 'fx'>> = {
     // the tourists rush in all at once
-    beach: { layers: [...people.map((c, i) => ({ key: `${c}_happy`, from: { x: 1500 + i * 80, y: 440 }, to: { x: 560 + i * 170, y: 440 }, w: 170, h: 220, delay: i * 0.1 })), ...COUNTER], fx: ['shake', 'confetti'] },
+    beach: { layers: [...people.map((c, i) => ({ key: `${c}_happy`, from: { x: 1500 + i * 80, y: 420 }, to: { x: 560 + i * 170, y: 420 }, w: 200, h: 260, delay: i * 0.1 })), ...COUNTER], fx: ['shake', 'confetti'] },
     // a bowl of ramen, steaming on the counter
-    kyoto: { layers: [...COUNTER, { key: 'br_kyoto_dish_shoyu_ramen', from: { x: 820, y: 640 }, to: { x: 820, y: 420 }, w: 300, h: 260 }], fx: ['flash', 'confetti'] },
+    kyoto: { layers: [...COUNTER, { key: 'br_kyoto_dish_shoyu_ramen', from: { x: 820, y: 640 }, to: { x: 820, y: 390 }, w: 300, h: 240 }], fx: ['flash', 'confetti'] },
     // the critic walks in with his notebook
     rooftop: { layers: [{ key: 'critic_ok', from: { x: 1500, y: 420 }, to: { x: 860, y: 420 }, w: 230, h: 300 }, ...COUNTER], fx: ['shake'] },
     // boats drift in along the canal
-    amphawa: { layers: [0, 1].flatMap((i) => byBoat(people[i + 1], i, { x: 1550 + i * 360, y: 470 }, { x: 640 + i * 330, y: 470 }, i * 0.4)), fx: ['confetti'] },
+    amphawa: { layers: [...[0, 1].flatMap((i) => byBoat(people[i + 1], i, { x: 1550 + i * 360, y: 400 }, { x: 640 + i * 330, y: 400 }, i * 0.4, 1.2)), ...COUNTER], fx: ['confetti'] },
   };
-  // the first customer: one person comes up to the counter (by boat at Amphawa)
+  // the first customer: one person comes up to the counter (by boat at Amphawa), as big as the rooftop's critic
   const first: Layer[] = b === 'amphawa'
-    ? byBoat(people[0], 0, { x: 1500, y: 470 }, { x: 760, y: 470 })
-    : [{ key: `${people[0]}_happy`, from: { x: 1450, y: 440 }, to: { x: 760, y: 440 }, w: 170, h: 220 }, ...COUNTER];
+    ? [...byBoat(people[0], 0, { x: 1500, y: 400 }, { x: 800, y: 400 }, 0, 1.4), ...COUNTER]
+    : [{ key: `${people[0]}_happy`, from: { x: 1450, y: 420 }, to: { x: 800, y: 420 }, w: 230, h: 300 }, ...COUNTER];
   return [
     { bg: `cut_ext_${b}`, layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: 'branch.cut.ext' }, sec: 3 },
     {
@@ -83,7 +89,7 @@ function branchOpening(b: BranchId): Shot[] {
     },
     {
       bg: `br_${b}_bg`,
-      layers: [...first, { key: 'cut_player_wow', to: { x: 300, y: 470 }, w: 230, h: 340, bob: true }],
+      layers: [...first, { key: 'cut_player_wow', to: { x: 300, y: 500 }, w: 280, h: 420, bob: true }],
       say: { who: '', textKey: 'branch.cut.customers' },
       sec: 3.5,
     },

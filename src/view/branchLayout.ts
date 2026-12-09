@@ -22,16 +22,19 @@ export const STANDS: Record<BranchId, readonly (readonly string[])[]> = {
 export const COUNTER_Y = 296;
 export const KITCHEN_Y = 336;
 /** Top of a machine picture (it may rise over the counter, like the main shop's soda machine). */
-export const MACHINE_TOP = 262;
-/** Machines stand on the floor down to here; their trays stand in front, below. */
-export const MACHINE_BOTTOM = 598;
+export const MACHINE_TOP = 300;
+/** Each station is a counter block like the main shop's, from the kitchen line to the screen's foot. */
+export const BLOCK_TOP = 336;
+export const BLOCK_BOTTOM = 714;
+/** Machines stand on their counter down to here; the trays sit in the counter's front row, below. */
+export const MACHINE_BOTTOM = 584;
 /** The food cooks on the machine itself, on this row, as in the example pictures. */
-export const SLOT_Y = 452;
-export const BIN_Y = 650;
+export const SLOT_Y = 460;
+export const BIN_Y = 648;
 export const BIN_H = 112;
-/** The plate table's top and bottom. */
-export const TABLE_TOP = 344;
-export const TABLE_BOTTOM = 590;
+/** The plate tray's top and bottom on the plate counter. */
+export const TABLE_TOP = 346;
+export const TABLE_BOTTOM = 584;
 
 const BIN_STEP = 86;
 const SLOT_STEP = 96;

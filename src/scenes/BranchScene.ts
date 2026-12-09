@@ -16,12 +16,12 @@ import { playSong, stopMusic, musicJingle } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { fit } from '../view/art';
-import { BIN_H, branchLayout, COUNTER_Y, MACHINE_BOTTOM, SLOT_Y, KITCHEN_Y, TABLE_BOTTOM, TABLE_TOP, type Bin, type BranchLayout } from '../view/branchLayout';
+import { BIN_H, BLOCK_BOTTOM, BLOCK_TOP, branchLayout, COUNTER_Y, MACHINE_BOTTOM, MACHINE_TOP, SLOT_Y, KITCHEN_Y, TABLE_BOTTOM, TABLE_TOP, type Bin, type BranchLayout } from '../view/branchLayout';
 import { makeSource, type DropTarget } from '../view/drag';
-import { block, stretchPanel, type Box } from '../view/StationZones';
+import { block, stretchPanel, tray, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
-import { bar, burst, button, COLORS, panel, text, TXT } from '../view/ui';
+import { bar, burst, button, COLORS, panel, shade, text, TXT } from '../view/ui';
 
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
 
@@ -37,7 +37,16 @@ const BUBBLE_Y = 106;
 const spotX = (spot: number, wave: boolean): number => (wave ? 120 + spot * 190 : 190 + spot * 260);
 
 /** The plate table: the main shop's steel counter. */
-const TABLE = { art: 'counter_steel', color: 0x9a94b8 };
+const TABLE = { art: 'counter_green', color: 0x92d6a4 };
+/** Each station's counter block, in the main shop's colours (docs/art-request-02). */
+const COUNTER_OF: Record<StationDef['kind'], { art: string; color: number }> = {
+  grill: { art: 'counter_steel', color: 0x9a94b8 },
+  oven: { art: 'counter_wood', color: 0xd99a62 },
+  batch: { art: 'counter_yellow', color: 0xf0bf55 },
+  blend: { art: 'counter_blue', color: 0x8fcfee },
+  fill: { art: 'counter_blue', color: 0x8fcfee },
+  shelf: { art: 'counter_wood', color: 0xd99a62 },
+};
 /** The kitchen floor takes a colour of its branch. */
 const FLOOR_TINT: Record<BranchId, number> = { beach: 0xffe6c2, kyoto: 0xe8d6c8, rooftop: 0xc4bcdc, amphawa: 0xd6ecc8 };
 
@@ -125,9 +134,10 @@ export class BranchScene extends Phaser.Scene {
     for (const img of strip('bg_kitchen', KITCHEN_Y + 8, H - KITCHEN_Y - 8, 1)) img.setTint(FLOOR_TINT[this.b]);
   }
 
-  /** A soft shadow on the floor under a stand. */
-  private shadow(x: number, y: number, w: number): void {
-    this.add.graphics().setDepth(2).fillStyle(0x1a1430, 0.28).fillEllipse(x, y, w, 26);
+  /** A station's counter block, like the main shop's. */
+  private counterBlock(box: Box, c: { art: string; color: number }): void {
+    if (this.textures.exists(c.art)) stretchPanel(this, c.art, box, 0.55, [56, 56, 48, 78], 2);
+    else block(this.add.graphics().setDepth(2), box, c.color);
   }
 
   private buildStations(): void {
@@ -140,8 +150,8 @@ export class BranchScene extends Phaser.Scene {
       if (!stand.machine && !stand.machines.length) for (const sp of stand.slots) sp.y = lastSurface;
       const boxes = stand.machine ? [stand.machine] : stand.machines;
       const pics: Phaser.GameObjects.GameObject[] = [];
+      this.counterBlock([stand.x, BLOCK_TOP, stand.w, BLOCK_BOTTOM - BLOCK_TOP], COUNTER_OF[st.kind]);
       for (const m of boxes) {
-        this.shadow(m.x, m.y + m.h / 2 + 4, m.w - 12);
         // the machine stands on the floor, as big as it fits, its foot on the floor line
         const pic = branchImage(this, m.x, m.y, `br_${this.b}_station_${st.pic}`, m.w, m.h).setDepth(21);
         let top = m.y - m.h / 2;
@@ -177,12 +187,14 @@ export class BranchScene extends Phaser.Scene {
           if (v) this.tapSlot(v);
         });
       }
-      const r = Math.min(38, (stand.slots.length > 1 ? stand.slots[1].x - stand.slots[0].x : 96) / 2 - 4);
+      const step = stand.slots.length > 1 ? stand.slots[1].x - stand.slots[0].x : stand.w - 16;
+      const r = Math.min(48, step / 2 - 4);
       stand.slots.forEach((spot, i) => {
         const ring = this.add.graphics().setDepth(23);
         const view: SlotView = { st, i, x: spot.x, y: spot.y, r, sig: '', pic: null, ring };
         this.slots.push(view);
-        const zone = this.add.zone(spot.x, spot.y, r * 2 + 8, r * 2 + 8).setInteractive({ useHandCursor: true });
+        // the whole column of the machine above and below the spot takes its tap, so it is easy to hit
+        const zone = this.add.zone(spot.x, (MACHINE_TOP + MACHINE_BOTTOM) / 2, Math.max(r * 2 + 8, step - 4), MACHINE_BOTTOM - MACHINE_TOP).setInteractive({ useHandCursor: true });
         makeSource(this, zone, {
           ghost: (gx, gy) => this.ghostOf(this.slotPart(view) ?? '', gx, gy),
           canDrag: () => this.live() && this.slotPhase(view) === 'ready',
@@ -196,10 +208,11 @@ export class BranchScene extends Phaser.Scene {
 
   private buildPlates(): void {
     const tb = this.lay.table;
-    const box: Box = [tb.x, TABLE_TOP, tb.w, TABLE_BOTTOM - TABLE_TOP];
-    this.shadow(tb.x + tb.w / 2, TABLE_BOTTOM + 4, tb.w - 20);
-    if (this.textures.exists(TABLE.art)) stretchPanel(this, TABLE.art, box, 0.55, [56, 56, 48, 78], 2);
-    else block(this.add.graphics().setDepth(2), box, TABLE.color);
+    this.counterBlock([tb.x, BLOCK_TOP, tb.w, BLOCK_BOTTOM - BLOCK_TOP], TABLE);
+    // the plates sit on a tray inset in the counter, as in the main shop
+    const box: Box = [tb.x + 8, TABLE_TOP, tb.w - 16, TABLE_BOTTOM - TABLE_TOP];
+    if (this.textures.exists('tray')) stretchPanel(this, 'tray', box, 0.5, [52, 52, 50, 56], 3).setTint(shade(TABLE.color, 1.45));
+    else tray(this.add.graphics().setDepth(3), box, TABLE.color);
     const step = tb.plates.length > 1 ? Math.abs(tb.plates[1].x - tb.plates[0].x) || 186 : 186;
     const pw = Math.min(170, step - 14);
     tb.plates.forEach((spot, i) => {
