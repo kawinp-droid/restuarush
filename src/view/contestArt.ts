@@ -2,10 +2,14 @@ import type Phaser from 'phaser';
 import { CONTEST_ART_KEYS, artLabel, keepOnDrop } from './contestArtKeys';
 import { RASTER, fit } from './art';
 import { FONT, INK } from './ui';
+import { resolveArt } from '../core/contest/cast';
 
 export { CONTEST_ART_KEYS, artLabel, keepOnDrop };
 
-const isBackground = (key: string): boolean => key === 'contest_bg' || key.startsWith('cut_bg_');
+const isBackground = (key: string): boolean => key === 'contest_bg' || key === 'allstar_bg' || key.startsWith('cut_bg_') || key.startsWith('as_bg_');
+
+/** The picture in the build that stands for `key` (an All Star key falls back to the normal art). */
+const inBuild = (key: string): string => resolveArt(key, (k) => !!RASTER[k]);
 
 /** Placeholder colour by kind of picture. */
 function tint(key: string): number {
@@ -20,12 +24,12 @@ function tint(key: string): number {
 
 /** Load the contest pictures that are in the build (call from preload). */
 export function queueContestArt(scene: Phaser.Scene, keys: readonly string[] = CONTEST_ART_KEYS): void {
-  for (const key of keys) if (RASTER[key] && !scene.textures.exists(key)) scene.load.image(key, `assets/${key}.webp`);
+  for (const k of new Set(keys.map(inBuild))) if (RASTER[k] && !scene.textures.exists(k)) scene.load.image(k, `assets/${k}.webp`);
 }
 
 /** Load `keys` now (outside preload) and call `done` once they are in; at once if nothing is missing. */
 export function loadContestArt(scene: Phaser.Scene, keys: readonly string[], done: () => void): void {
-  const missing = keys.filter((k) => RASTER[k] && !scene.textures.exists(k));
+  const missing = [...new Set(keys.map(inBuild))].filter((k) => RASTER[k] && !scene.textures.exists(k));
   if (missing.length === 0) return done();
   for (const k of missing) scene.load.image(k, `assets/${k}.webp`);
   scene.load.once('complete', done);
@@ -46,7 +50,8 @@ export function dropContestArtOnClose(scene: Phaser.Scene): void {
 }
 
 /** The picture `key` fitted in a w×h box, or a labelled box while the art is not in yet. */
-export function contestImage(scene: Phaser.Scene, x: number, y: number, key: string, w: number, h: number): Phaser.GameObjects.Image | Phaser.GameObjects.Container {
+export function contestImage(scene: Phaser.Scene, x: number, y: number, wanted: string, w: number, h: number): Phaser.GameObjects.Image | Phaser.GameObjects.Container {
+  const key = resolveArt(wanted, (k) => scene.textures.exists(k));
   if (scene.textures.exists(key)) {
     const img = scene.add.image(x, y, key);
     // a background covers its whole box (cropped at the edges) instead of fitting inside it

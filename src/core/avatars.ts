@@ -10,7 +10,8 @@ export type AvatarUnlock =
   | { kind: 'regular'; id: RegularId }
   | { kind: 'critic' }
   | { kind: 'boss'; boss: BossKind }
-  | { kind: 'contest' };
+  | { kind: 'contest' }
+  | { kind: 'allStar' };
 
 export interface AvatarDef { id: string; art: string; unlock: AvatarUnlock }
 
@@ -22,6 +23,8 @@ export const AVATARS: readonly AvatarDef[] = [
   ...BOSS_KINDS.map((boss): AvatarDef => ({ id: `boss_${boss}`, art: `boss_${boss}_happy`, unlock: { kind: 'boss', boss } })),
   // the chef contest's champion picture (a contest art key, kept loaded once won)
   { id: 'contest_champion', art: 'avatar_contest_champion', unlock: { kind: 'contest' } },
+  // the All Star champion's picture (falls back to the contest one until its art is in)
+  { id: 'allstar_champion', art: 'avatar_allstar_champion', unlock: { kind: 'allStar' } },
 ];
 
 const byId = new Map(AVATARS.map((a) => [a.id, a]));
@@ -43,6 +46,7 @@ export function avatarUnlocked(save: AvatarSave, id: string): boolean {
     case 'regular': return friendLevel(save.friends[u.id] ?? 0) >= 3;
     case 'critic': return save.tips.includes('critic');
     case 'contest': return save.contest.wins > 0;
+    case 'allStar': return save.contest.allStar.wins > 0;
     case 'boss': return Object.entries(save.stars).some(([lvl, st]) => (st ?? 0) > 0 && bossKind(Number(lvl)) === u.boss);
   }
 }

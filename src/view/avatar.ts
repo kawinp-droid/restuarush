@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { avatarArt } from '../core/avatars';
+import { resolveArt } from '../core/contest/cast';
 import { COLORS } from './ui';
 
 /** Size of the round picture textures, in pixels. */
@@ -17,7 +18,7 @@ export function defaultAvatar(seed: string): string {
  * mask (masks do not nest inside the ranking's clipped list).
  */
 function roundTexture(scene: Phaser.Scene, id: string | null): string {
-  const art = avatarArt(id);
+  const art = resolveArt(avatarArt(id), (k) => scene.textures.exists(k));
   if (!scene.textures.exists(art)) return placeholderTexture(scene);
   const key = `avatar_round_${art}`;
   if (scene.textures.exists(key)) return key;
