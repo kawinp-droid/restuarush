@@ -10,6 +10,8 @@ import { claimable, dayKey, refreshDaily } from '../core/missions';
 import { highestUnlockedLevel } from '../core/save';
 import { burgerStack } from '../view/items';
 import { showCheckin } from '../view/checkinPopup';
+import { showContestIntro } from '../view/contestPopup';
+import { contestUnlocked } from '../core/contest/progress';
 import { avatarFace } from '../view/avatar';
 import { showSavePicker } from '../view/savePicker';
 import { keepCloud, keepLocal, syncOnBoot } from '../net/account';
@@ -49,6 +51,13 @@ export class MenuScene extends Phaser.Scene {
     title.setShadow(0, 8, '#000000', 0, true, true);
     this.tweens.add({ targets: title, scale: 1.04, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
+    // the chef contest, once level 250 is cleared: a lasting button that says which round is next
+    const contestOpen = contestUnlocked(save);
+    if (contestOpen) {
+      burger.setScale(0.74);
+      const b = button(this, 330, 232, t('contest.menu', { n: save.contest.round }), () => this.scene.start('ContestHub', {}), { w: 400, h: 76, size: 26, fill: 0xd6336c });
+      this.tweens.add({ targets: b, scale: 1.04, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
     button(this, 850, 306, t('menu.challenge'), () => this.scene.start('LevelMap'), { w: 420, h: 96, size: 46 });
     button(this, 850, 420, t('menu.openShop'), () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 96, size: 46, fill: COLORS.lettuce });
     button(this, 745, 532, t('common.upgrades'), () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 84, size: 34, fill: COLORS.mustard });
@@ -77,7 +86,10 @@ export class MenuScene extends Phaser.Scene {
       (music.getData('label') as Phaser.GameObjects.Text).setText(t(s.musicMuted ? 'menu.musicOff' : 'menu.musicOn'));
     }, { w: 205, h: 68, size: 28, fill: 0xffffff });
     // once a day: the check-in reward (after the shop has a name)
-    if (save.shopName !== null) showCheckin(this, (coins) => coinLabel.setText(String(coins)));
+    const checkin = () => { if (save.shopName !== null) showCheckin(this, (coins) => coinLabel.setText(String(coins))); };
+    // the contest invitation comes once, before the check-in
+    if (contestOpen && !save.contest.seen) showContestIntro(this, () => this.scene.start('ContestHub', {}), checkin);
+    else checkin();
     if (!bootSynced) {
       bootSynced = true;
       void syncOnBoot().then((r) => {

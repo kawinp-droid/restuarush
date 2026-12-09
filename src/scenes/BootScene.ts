@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { centerView } from '../view/screen';
 import { setMusicMuted } from '../music';
-import { getSave } from '../saveStore';
+import { getSave, updateSave } from '../saveStore';
+import { resumeAfterClose } from '../core/contest/progress';
 import { ASSET_KEYS } from '../assets';
 import { RASTER, rasterKeys } from '../view/art';
 import { isThemeKey, queueTheme } from '../view/themes';
@@ -74,6 +75,8 @@ export class BootScene extends Phaser.Scene {
     this.input.once('pointerup', () => {
       unlockAudio();
       sfx('tap');
+      // a contest round the app was closed in the middle of replays (no loss, its time not counted)
+      if (getSave().contest.playing) updateSave((s) => ({ ...s, contest: resumeAfterClose(s.contest) }));
       void syncShop(); // anything that failed to upload last time
       const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get('level') : null;
       if (dev) this.scene.start('Game', dev === 'endless' ? { mode: 'endless' } : { mode: 'challenge', level: Number(dev) });

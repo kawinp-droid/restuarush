@@ -117,6 +117,12 @@ export const contestTh = {
   'contest.win.rewards': 'ได้รับ: ถ้วยรางวัล · กรอบรูปแชมป์ · รูปโปรไฟล์ · ชื่อตำแหน่ง',
   'contest.win.again': 'แข่งใหม่ทำเวลาให้ดีขึ้นได้ทุกเมื่อ',
   'contest.champion': 'แชมป์ศึกเชฟเดือด',
+  'contest.intro.title': 'อีเวนต์ใหม่! ศึกเชฟเดือด',
+  'contest.intro.body': 'คุณผ่านด่าน 250 แล้ว ได้รับเชิญเข้าแข่งในครัวของเชฟใหญ่ 3 คน\n5 รอบ · ทุกรอบมีคนถูกคัดออก · รอบสุดท้ายคุณต้องทำทั้งครัวคนเดียว\nแพ้เมื่อไหร่ เริ่มใหม่รอบ 1!',
+  'contest.intro.reward': 'แชมป์ได้ ถ้วยรางวัล · กรอบรูปแชมป์ · รูปโปรไฟล์ · ชื่อตำแหน่ง',
+  'contest.intro.go': 'ไปดูเลย',
+  'contest.intro.later': 'ไว้ก่อน',
+  'contest.menu': 'ศึกเชฟเดือด · รอบ {n}/5',
 } as const;
 
 export const contestEn: Record<keyof typeof contestTh, string> = {
@@ -237,4 +243,10 @@ export const contestEn: Record<keyof typeof contestTh, string> = {
   'contest.win.rewards': 'You got: trophy · champion frame · profile picture · title',
   'contest.win.again': 'Play again any time to beat your time',
   'contest.champion': 'Chef Showdown Champion',
+  'contest.intro.title': 'New event! Chef Showdown',
+  'contest.intro.body': 'You cleared level 250 and got invited to cook for 3 head chefs.\n5 rounds · someone is eliminated each round · in the last one you run the whole kitchen.\nLose once and you start again at round 1!',
+  'contest.intro.reward': 'The champion gets a trophy · champion frame · profile picture · title',
+  'contest.intro.go': 'Take a look',
+  'contest.intro.later': 'Later',
+  'contest.menu': 'Chef Showdown · round {n}/5',
 };
