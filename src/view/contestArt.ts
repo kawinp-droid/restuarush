@@ -12,7 +12,7 @@ function tint(key: string): number {
   if (key.startsWith('chef_')) return 0xffffff;
   if (key.startsWith('tm') || key === 'contest_player') return 0xb8e0ff;
   if (key.startsWith('station_') || key === 'contest_plate') return 0xc9c3d6;
-  if (key === 'contest_bg') return 0x3a3150;
+  if (key === 'contest_bg' || key.startsWith('cut_bg_')) return 0x3a3150;
   return 0xffd23f;
 }
 
@@ -32,13 +32,15 @@ export function contestImage(scene: Phaser.Scene, x: number, y: number, key: str
   const c = scene.add.container(x, y);
   const g = scene.add.graphics();
   const fill = tint(key);
-  g.fillStyle(fill, key === 'contest_bg' ? 1 : 0.92).fillRoundedRect(-w / 2, -h / 2, w, h, Math.min(18, w / 6, h / 6));
+  g.fillStyle(fill, fill === 0x3a3150 ? 1 : 0.92).fillRoundedRect(-w / 2, -h / 2, w, h, Math.min(18, w / 6, h / 6));
   g.lineStyle(3, 0x2a1430, 0.5).strokeRoundedRect(-w / 2, -h / 2, w, h, Math.min(18, w / 6, h / 6));
   const size = Math.max(14, Math.min(28, Math.floor(Math.min(w / 5, h / 3))));
   const label = scene.add.text(0, 0, artLabel(key), {
-    fontFamily: FONT, fontSize: `${size}px`, color: key === 'contest_bg' ? '#ffffff' : INK, align: 'center', wordWrap: { width: w - 8 },
+    fontFamily: FONT, fontSize: `${size}px`, color: fill === 0x3a3150 ? '#ffffff' : INK, align: 'center', wordWrap: { width: w - 8 },
   }).setOrigin(0.5);
   label.setVisible(w >= 60 && h >= 36 && key !== 'contest_bg');
+  // a background's name sits at its top, out of the way of the characters
+  if (fill === 0x3a3150) label.setY(-h / 2 + 70).setAlpha(0.6);
   c.add([g, label]);
   c.setSize(w, h);
   return c;

@@ -189,7 +189,7 @@ export class ContestScene extends Phaser.Scene {
   }
 
   private bubble(x: number, y: number): Phaser.GameObjects.Text {
-    return text(this, x, y, tx('contest.yesChef'), 22, '#2a1430', true).setBackgroundColor('#ffffff').setPadding(10, 6, 10, 6).setDepth(40).setVisible(false);
+    return text(this, x, y, tx('contest.yesChef'), 22, '#2a1430', true).setStroke('#2a1430', 0).setBackgroundColor('#ffffff').setPadding(10, 6, 10, 6).setDepth(40).setVisible(false);
   }
 
   private buildStation(st: CookStation, x: number, w: number): void {
@@ -371,7 +371,10 @@ export class ContestScene extends Phaser.Scene {
     const runMs = c.runMs + this.roundMs;
     const r = clearRound(c, this.roundMs, Date.now() >>> 0);
     updateSave((sv) => ({ ...sv, contest: r.contest, syncPending: r.won ? true : sv.syncPending }));
-    this.time.delayedCall(900, () => this.scene.start('ContestHub', { result: r.won ? 'won' : 'cleared', runMs }));
+    this.time.delayedCall(900, () => {
+      if (r.won) this.scene.start('Cutscene', { id: 'champion', vars: { time: clock(runMs / 1000) }, next: { scene: 'ContestHub', data: { result: 'won', runMs } } });
+      else this.scene.start('ContestHub', { result: 'cleared', runMs });
+    });
   }
 
   private out(reason: 'hats' | 'time'): void {

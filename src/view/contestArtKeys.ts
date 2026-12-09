@@ -15,6 +15,10 @@ export const CONTEST_ART_KEYS: readonly string[] = [
   ...COMPONENTS.map((c) => `comp_${c.id}`),
   ...DISHES.map((d) => `dish_${d.id}`),
   'hat', 'trophy', 'champion_frame', 'avatar_contest_champion',
+  // cutscenes
+  ...['door', 'lineup', 'stage', 'spotlight', 'ceremony', 'frame'].map((b) => `cut_bg_${b}`),
+  'cut_player_trophy', 'cut_player_shock',
+  ...CHEFS.flatMap((c) => [`cut_chef_${c}_clap`, `cut_chef_${c}_point`]),
 ];
 
 /** Pictures the shop and the profile use too: they stay loaded after the contest. */
@@ -29,6 +33,8 @@ export function artLabel(key: string): string {
   if ((m = /^comp_(.+)$/.exec(key))) return tx(`contest.part.${m[1]}`);
   if ((m = /^dish_(.+)$/.exec(key))) return tx(`contest.dish.${m[1]}`);
   if ((m = /^chef_(fr|jp|th)_(\w+)$/.exec(key))) return `${tx(`contest.chef.${m[1]}`)} (${tx(`contest.art.${m[2]}`)})`;
+  if ((m = /^cut_chef_(fr|jp|th)_(\w+)$/.exec(key))) return `${tx(`contest.chef.${m[1]}`)} (${tx(`contest.art.${m[2]}`)})`;
+  if (key.startsWith('cut_')) return tx(`contest.art.${key}`);
   if ((m = /^station_(\w+)$/.exec(key))) return tx(`contest.station.${m[1]}`);
   if (/^tm\d$/.test(key)) return tx(`contest.tm.${key}`);
   const fixed: Record<string, string> = {

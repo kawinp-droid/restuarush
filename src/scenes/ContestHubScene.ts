@@ -6,7 +6,8 @@ import { TEAMMATE_AT } from '../core/contest/teammates';
 import { createRng } from '../core/rng';
 import { t, type TextKey } from '../i18n';
 import { playMusic } from '../music';
-import { getSave } from '../saveStore';
+import { getSave, updateSave } from '../saveStore';
+import type { CutsceneData } from './CutsceneScene';
 import { contestImage, dropContestArt, queueContestArt } from '../view/contestArt';
 import { W } from '../view/layout';
 import { centerView, FULL } from '../view/screen';
@@ -70,7 +71,7 @@ export class ContestHubScene extends Phaser.Scene {
       : tx('contest.hub.newStation', { name: tx(`contest.tm.${TEAMMATE_AT[newest]}`), station: tx(`contest.station.${newest}`) });
     text(this, 850, 340, lead, 24, TXT.gold, true).setWordWrapWidth(460).setAlign('center');
     text(this, 850, 420, tx('contest.hub.rules'), 20, TXT.soft).setWordWrapWidth(460).setAlign('center');
-    button(this, 850, 520, tx('contest.hub.start', { n: c.round }), () => this.scene.start('Contest'), { w: 380, h: 90, size: 38, fill: COLORS.lettuce });
+    button(this, 850, 520, tx('contest.hub.start', { n: c.round }), () => this.begin(), { w: 380, h: 90, size: 38, fill: COLORS.lettuce });
     button(this, 120, 660, t('common.back'), () => this.scene.start('Menu'), { w: 180, h: 70, size: 30, fill: 0xffffff });
 
     if (r === 'cleared') {
@@ -80,6 +81,27 @@ export class ContestHubScene extends Phaser.Scene {
       sfx('lose');
       this.card(tx('contest.hub.outTitle'), tx('contest.hub.outBody'));
     }
+  }
+
+  /** Into the kitchen: the opening cutscene before the very first round 1, the elimination one before rounds 2–5. */
+  private begin(): void {
+    const c = getSave().contest;
+    const next = { scene: 'Contest' };
+    if (c.round === 1 && !c.introSeen) {
+      updateSave((s) => ({ ...s, contest: { ...s.contest, introSeen: true } }));
+      this.scene.start('Cutscene', { id: 'opening', next } satisfies CutsceneData);
+      return;
+    }
+    if (c.round > 1) {
+      const st = playerStations(c)[c.round - 1];
+      if (st && st !== 'plate') {
+        const tm = TEAMMATE_AT[st];
+        const vars = { tm, name: tx(`contest.tm.${tm}`), station: tx(`contest.station.${st}`) };
+        this.scene.start('Cutscene', { id: 'elimination', vars, next } satisfies CutsceneData);
+        return;
+      }
+    }
+    this.scene.start('Contest');
   }
 
   private toast(msg: string, color: string): void {

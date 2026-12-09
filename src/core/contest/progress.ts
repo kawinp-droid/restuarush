@@ -12,6 +12,8 @@ export const CONTEST_UNLOCK_LEVEL = 250;
 export interface ContestSave {
   /** The one-time intro popup has been shown. */
   seen: boolean;
+  /** The opening cutscene has played (before the first round 1). */
+  introSeen: boolean;
   /** The round to play next. */
   round: ContestRound;
   /** The cook stations the player takes over, in order (one more each round after the first). */
@@ -29,7 +31,7 @@ export interface ContestSave {
 }
 
 export const defaultContest = (): ContestSave => ({
-  seen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, open: false, jumped: false,
+  seen: false, introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, open: false, jumped: false,
 });
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -43,6 +45,7 @@ export function parseContest(raw: unknown): ContestSave {
   if (typeof raw !== 'object' || raw === null) return out;
   const r = raw as Record<string, unknown>;
   if (typeof r.seen === 'boolean') out.seen = r.seen;
+  if (typeof r.introSeen === 'boolean') out.introSeen = r.introSeen;
   if (isCount(r.round) && r.round >= 1 && r.round <= CONTEST_ROUNDS) out.round = r.round as ContestRound;
   if (isOrder(r.order)) out.order = [...r.order];
   if (isCount(r.runMs)) out.runMs = r.runMs;
@@ -112,6 +115,7 @@ export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave
   return {
     ...kept,
     seen: kept.seen || other.seen,
+    introSeen: kept.introSeen || other.introSeen,
     open: kept.open || other.open,
     wins: Math.max(kept.wins, other.wins),
     bestMs: times.length ? Math.min(...times) : null,
