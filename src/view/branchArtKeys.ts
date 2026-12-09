@@ -1,0 +1,37 @@
+import { BRANCHES, BRANCH_IDS, type BranchId } from '../core/branch/data';
+
+/** Pictures on each branch's `*_stations` sheet, in reading order (beach's first is its counter). */
+export const STATION_PICS: Record<BranchId, number> = { beach: 5, kyoto: 4, rooftop: 4, amphawa: 6 };
+export const MOODS = ['happy', 'wait1', 'wait2', 'angry'] as const;
+export type Mood = (typeof MOODS)[number];
+export const BOATS = ['classic', 'awning'] as const;
+export const CUT_PLAYER = ['suitcase', 'wow', 'apron', 'cheer'] as const;
+
+/** Every picture of one branch's kitchen (docs: art-src/branches/<branch>). */
+export function branchArtKeys(b: BranchId): string[] {
+  const d = BRANCHES[b];
+  return [
+    `br_${b}_bg`,
+    ...d.dishes.map((x) => `br_${b}_dish_${x.id}`),
+    ...d.parts.map((x) => `br_${b}_part_${x.id}`),
+    ...Array.from({ length: STATION_PICS[b] }, (_, i) => `br_${b}_station_${i}`),
+    ...d.trays.map((_, i) => `br_${b}_tray_${i}`),
+    ...d.customers.flatMap((c) => MOODS.map((m) => `${c}_${m}`)),
+    ...(b === 'amphawa' ? BOATS.map((x) => `br_amphawa_boat_${x}`) : []),
+  ];
+}
+
+/** The opening cutscene's own pictures for a branch (the kitchen ones come from branchArtKeys). */
+export function branchCutKeys(b: BranchId): string[] {
+  return [`cut_ext_${b}`, `cut_arrive_${b}`, ...CUT_PLAYER.map((p) => `cut_player_${p}`)];
+}
+
+/** Every branch picture the cutting script writes. */
+export const ALL_BRANCH_KEYS: readonly string[] = [...new Set(BRANCH_IDS.flatMap((b) => [...branchArtKeys(b), ...branchCutKeys(b)]))];
+
+/** The main shop's boss and critic pictures a branch kitchen borrows. */
+export const BORROWED_KEYS: readonly string[] = [];
+
+/** The screens that share a branch's pictures; leaving them frees the pictures. */
+const BRANCH_SCENES = new Set(['Branch', 'BranchHub', 'BranchMap', 'BranchShop', 'Cutscene']);
+export const leavesBranch = (nextScene: string): boolean => !BRANCH_SCENES.has(nextScene);

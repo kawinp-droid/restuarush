@@ -7,6 +7,7 @@ import { ASSET_KEYS } from '../assets';
 import { RASTER, rasterKeys } from '../view/art';
 import { isThemeKey, queueTheme } from '../view/themes';
 import { CONTEST_ART_KEYS, keepOnDrop } from '../view/contestArtKeys';
+import { ALL_BRANCH_KEYS } from '../view/branchArtKeys';
 import { sfx, unlockAudio } from '../audio';
 import { syncShop } from '../net/ranking';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
@@ -47,8 +48,10 @@ export class BootScene extends Phaser.Scene {
     }
     // theme pictures: only the one in use (the others load in the Decor page)
     // contest pictures load with the contest screens; only its rewards (shop, profile, ranking) load here
+    // branch pictures load with the branch screens
     const contest = new Set<string>(CONTEST_ART_KEYS);
-    for (const key of rasterKeys(ASSET_KEYS)) if (!isThemeKey(key) && (!contest.has(key) || keepOnDrop(key))) this.load.image(key, `assets/${key}.webp`);
+    const branch = new Set<string>(ALL_BRANCH_KEYS);
+    for (const key of rasterKeys(ASSET_KEYS)) if (!isThemeKey(key) && !branch.has(key) && (!contest.has(key) || keepOnDrop(key))) this.load.image(key, `assets/${key}.webp`);
     queueTheme(this, getSave().themes.current);
   }
 
