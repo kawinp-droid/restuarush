@@ -52,7 +52,7 @@ export class MenuScene extends Phaser.Scene {
     this.tweens.add({ targets: title, scale: 1.04, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
     button(this, 850, 292, t('menu.challenge'), () => this.scene.start('LevelMap'), { w: 420, h: 88, size: 46 });
-    // the chef contest, right under Challenge: always there, locked until level 250 is cleared
+    // the chef contest, right under Challenge: always there, locked until the shop has 500 stars
     const contestOpen = contestUnlocked(save);
     if (contestOpen) {
       const b = button(this, 850, 390, t('contest.menu', { n: save.contest.round }), () => this.scene.start('ContestHub', {}), { w: 420, h: 76, size: 30, fill: 0xd6336c });

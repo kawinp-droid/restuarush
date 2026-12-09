@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { iceScoops, type IceCream } from '../core/stations';
 import { fit } from './art';
 import { makeDraggable, type DropTarget } from './drag';
-import { coneAt, ICE, MACHINE, sideItemW } from './layout';
+import { coneAt, ICE, MACHINE, sideItemH, sideItemW } from './layout';
 import { createPointerOwner } from './pointerOwner';
 
 /** Ice cream machine with one cone spot per owned unit. Tapping a waiting cone adds a scoop. */
@@ -31,7 +31,7 @@ export class IceCreamView {
     const w = sideItemW(ices.length);
     ices.forEach((m, i) => {
       // cones share one canvas sized from the 1-scoop cone: more scoops rise above it
-      const cone = fit(scene.add.image(spots[i].x, spots[i].y, 'cone_1'), w, 100).setDepth(33);
+      const cone = fit(scene.add.image(spots[i].x, spots[i].y, 'cone_1'), w, sideItemH(ices.length) + 4).setDepth(33);
       cone.setInteractive({ useHandCursor: true });
       makeDraggable(scene, cone, {
         canDrag: () => m.cone > 0, targets: h.targets, onDrop: (t) => h.onConeDrop(i, t), onTap: () => h.onConeTap(i),

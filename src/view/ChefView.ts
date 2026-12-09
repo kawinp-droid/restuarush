@@ -23,6 +23,8 @@ export class ChefView {
   private readonly bars: Phaser.GameObjects.Graphics;
   private stepT = 0;
   private leaving = false;
+  private hovered = false;
+  private glow: Phaser.FX.Glow | null = null;
 
   constructor(private scene: Phaser.Scene, readonly ticket: Ticket, private spotX: number, private baseY: number, onTap: () => void,
     parent?: Phaser.GameObjects.Container) {
@@ -47,6 +49,7 @@ export class ChefView {
     if (m === 'walk' && !this.leaving && 'setFlipX' in img) (img as unknown as Phaser.GameObjects.Image).setFlipX(true);
     this.body = img as unknown as Phaser.GameObjects.GameObject & { destroy(): void };
     this.root.addAt(this.body, 0);
+    if (this.hovered) this.setGlow(true);
   }
 
   /** Follow the ticket: walking in while `walkLeft` > 0, then standing with the patience bar. */
@@ -75,10 +78,29 @@ export class ChefView {
     this.scene.tweens.add({ targets: w, y: HEAD_Y - 52, alpha: 0, delay: 1100, duration: 400, onComplete: () => w.destroy() });
   }
 
+  /** Picked out while a finished plate is dragged over him: bigger, glowing and in front of the others. */
+  hover(on: boolean): void {
+    if (this.leaving || on === this.hovered) return;
+    this.hovered = on;
+    this.scene.tweens.killTweensOf(this.root);
+    this.scene.tweens.add({ targets: this.root, scale: on ? 1.12 : 1, duration: 120, ease: 'Back.out' });
+    if (on) this.root.parentContainer?.bringToTop(this.root);
+    this.setGlow(on);
+  }
+
+  private setGlow(on: boolean): void {
+    const fx = (this.body as unknown as Phaser.GameObjects.Image | null)?.preFX;
+    if (this.glow) { fx?.remove(this.glow); this.glow = null; }
+    if (on && fx) this.glow = fx.addGlow(0xffd23f, 6, 0, false, 0.1, 12);
+  }
+
   /** Walk out to the right; `mad` shows an angry word first. */
   leave(mad: string | null): void {
     if (this.leaving) return;
     this.leaving = true;
+    this.hovered = false;
+    this.root.setScale(1);
+    this.setGlow(false);
     this.bars.clear();
     if (mad) {
       this.setMood('angry');

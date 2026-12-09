@@ -10,9 +10,13 @@ import { withContestFrom } from '../../../src/core/cloudSync';
 const at = (round: 1 | 2 | 3 | 4 | 5, extra: Partial<ContestSave> = {}): ContestSave => ({ ...defaultContest(), round, ...extra });
 
 describe('contest progress', () => {
-  it('opens once level 250 has a star', () => {
-    expect(contestUnlocked({ stars: { 249: 3 } })).toBe(false);
-    expect(contestUnlocked({ stars: { 250: 1 } })).toBe(true);
+  it('opens once the shop has 500 stars in all', () => {
+    const stars = (n: number) => Object.fromEntries(Array.from({ length: Math.ceil(n / 3) }, (_, i) => [i + 1, Math.min(3, n - i * 3)]));
+    expect(contestUnlocked({ stars: stars(499) })).toBe(false);
+    expect(contestUnlocked({ stars: stars(500) })).toBe(true);
+    expect(contestUnlocked({ stars: { 250: 1 } })).toBe(false); // the old rule (a star on level 250) is gone
+    // a shop that already got in under the old rule keeps it
+    expect(contestUnlocked({ stars: { 250: 1 }, contest: { ...defaultContest(), seen: true } })).toBe(true);
   });
 
   it('playerStations: round 1 = plate only; round 5 = plate + all 4', () => {

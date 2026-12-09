@@ -338,13 +338,20 @@ export class ContestScene extends Phaser.Scene {
       if (this.frozen || !d) return;
       ghost = this.pic(p.worldX, p.worldY, `dish_${d.id}`, 160, 90).setDepth(300).setAlpha(0.9);
     });
-    hit.on('drag', (p: Phaser.Input.Pointer) => ghost?.setPosition(p.worldX, p.worldY));
+    hit.on('drag', (p: Phaser.Input.Pointer) => {
+      if (!ghost) return;
+      ghost.setPosition(p.worldX, p.worldY);
+      // the chef the plate would go to grows and glows, so a crowded pass is easy to aim at
+      const near = this.chefUnder(p.worldX, p.worldY);
+      for (const [id, v] of this.chefs) v.hover(id === near);
+    });
     hit.on('dragend', (p: Phaser.Input.Pointer) => {
       if (!ghost) return;
       ghost.destroy();
       ghost = null;
-      const near = [...this.chefs.entries()].find(([, v]) => Math.abs(v.root.x - p.worldX) < CHEF_W / 2 + 10 && p.worldY < COUNTER_TOP + 30);
-      if (near) this.tapChef(near[0]);
+      for (const v of this.chefs.values()) v.hover(false);
+      const near = this.chefUnder(p.worldX, p.worldY);
+      if (near !== null) this.tapChef(near);
     });
 
     const garnish = [...stageParts(this.s)].filter((c) => component(c).station === 'plate');
@@ -361,6 +368,18 @@ export class ContestScene extends Phaser.Scene {
       sfx('trash');
       this.sync();
     }, { w: 124, h: 80, size: 26, fill: COLORS.tomato }).setDepth(14));
+  }
+
+  /** The ticket of the chef nearest to a dragged plate at (x, y), or null when it is not over any. */
+  private chefUnder(x: number, y: number): number | null {
+    if (y > COUNTER_TOP + 30) return null;
+    let best: number | null = null;
+    let dist = CHEF_W / 2 + 10;
+    for (const [id, v] of this.chefs) {
+      const d = Math.abs(v.root.x - x);
+      if (d < dist) { dist = d; best = id; }
+    }
+    return best;
   }
 
   /** A part that is dragged onto the plate (from the pass, or a garnish from the plate station). */

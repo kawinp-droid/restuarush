@@ -3,7 +3,7 @@ import type { Soda } from '../core/stations';
 import type { KitchenStats } from '../core/types';
 import { fit } from './art';
 import { makeDraggable, type DropTarget } from './drag';
-import { cupAt, MACHINE, sideItemW, SODA } from './layout';
+import { cupAt, MACHINE, sideItemH, sideItemW, SODA } from './layout';
 import { bar, COLORS } from './ui';
 
 /** Soda machine with one cup per owned tap. */
@@ -24,7 +24,7 @@ export class SodaView {
     const box = sideItemW(sodas.length);
     sodas.forEach((s, i) => {
       const { x, y } = this.spots[i];
-      const cup = fit(scene.add.image(x, y, 'soda_cup'), box, 96).setDepth(33);
+      const cup = fit(scene.add.image(x, y, 'soda_cup'), box, sideItemH(sodas.length)).setDepth(33);
       cup.setInteractive({ useHandCursor: true });
       makeDraggable(scene, cup, { canDrag: () => s.phase === 'full', targets: h.targets, onDrop: (t) => h.onCupDrop(i, t) });
       this.cups.push(cup);
@@ -38,7 +38,7 @@ export class SodaView {
       const { x, y } = this.spots[i];
       cup.setVisible(s.phase !== 'empty');
       cup.setAlpha(s.phase === 'full' ? 1 : 0.5);
-      if (s.phase === 'filling') bar(this.g, x, y + 50, sideItemW(this.sodas.length) - 4, 10, s.t / this.stats.sodaFillSec, COLORS.sky);
+      if (s.phase === 'filling') bar(this.g, x, y + sideItemH(this.sodas.length) / 2 + 2, sideItemW(this.sodas.length) - 4, 10, s.t / this.stats.sodaFillSec, COLORS.sky);
     });
   }
 }

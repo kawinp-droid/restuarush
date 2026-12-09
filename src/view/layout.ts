@@ -38,14 +38,20 @@ type Pt = { x: number; y: number };
 // 1. Drinks (top) and ice cream (bottom): machine on the left, what it makes beside it
 export let SODA = { x: 92, y: 342 };
 export let ICE = { x: 92, y: 518 };
-const besideMachine = (n: number, y: number): Pt[] => (n > 1 ? [{ x: kx(150), y }, { x: kx(182), y }] : [{ x: kx(166), y }]);
+/** One, two side by side, or three-four in two rows (soda2 / ice2 upgrades). */
+const besideMachine = (n: number, y: number): Pt[] => {
+  if (n > 2) return [{ x: kx(148), y: y - 34 }, { x: kx(186), y: y - 34 }, { x: kx(148), y: y + 30 }, { x: kx(186), y: y + 30 }].slice(0, n);
+  return n > 1 ? [{ x: kx(150), y }, { x: kx(182), y }] : [{ x: kx(166), y }];
+};
 export const cupAt = (n: number): Pt[] => besideMachine(n, 452);
 export const coneAt = (n: number): Pt[] => besideMachine(n, 628);
 /** Machine picture box. Each machine stands at the back-left corner of its tray, its top rising past the tray (over the customers for the soda one). */
 export const MACHINE = { w: 120, h: 132 };
 const machineAt = (trayTop: number): Pt => ({ x: kx(32) + MACHINE.w / 2, y: trayTop + 80 - MACHINE.h / 2 });
 /** Width of a cup or cone picture for one or two units. */
-export const sideItemW = (n: number) => (n > 1 ? 40 : 62);
+export const sideItemW = (n: number) => (n > 2 ? 36 : n > 1 ? 40 : 62);
+/** Height of a cup or cone picture (smaller in two rows). */
+export const sideItemH = (n: number) => (n > 2 ? 58 : 96);
 
 // 2. Fryers: what they fried on top, one or two fryers, potatoes and chicken below
 export const fryerAt = (n: number): Pt[] => (n > 1 ? [{ x: kx(305 - 44), y: 516 }, { x: kx(305 + 44), y: 516 }] : [{ x: kx(305), y: 516 }]);

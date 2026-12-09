@@ -3,7 +3,8 @@ import { COOK_STATIONS, type CookStation, type Station } from './menu';
 
 export type ContestRound = 1 | 2 | 3 | 4 | 5;
 export const CONTEST_ROUNDS = 5;
-export const CONTEST_UNLOCK_LEVEL = 250;
+/** Stars in all (every Challenge level's best) that open the contest. */
+export const CONTEST_UNLOCK_STARS = 500;
 
 /**
  * Where the player is in the chef contest. Saved only between rounds: `playing` marks a round that
@@ -24,7 +25,7 @@ export interface ContestSave {
   wins: number;
   /** Fastest winning run; null before the first win. */
   bestMs: number | null;
-  /** Opened by the `?contest=1` test link (before level 250). */
+  /** Opened by the `?contest=1` test link (before 500 stars). */
   open: boolean;
   /** This run skipped rounds by the test link: winning it records no win and no time. */
   jumped: boolean;
@@ -67,7 +68,9 @@ export function parseContest(raw: unknown): ContestSave {
 }
 
 export function contestUnlocked(save: { stars: Record<number, number | undefined>; contest?: ContestSave }): boolean {
-  return (save.stars[CONTEST_UNLOCK_LEVEL] ?? 0) > 0 || save.contest?.open === true;
+  const stars = Object.values(save.stars).reduce<number>((a, b) => a + (b ?? 0), 0);
+  // `seen`: the invitation was already shown, so a shop let in by an older rule keeps its place
+  return stars >= CONTEST_UNLOCK_STARS || save.contest?.open === true || save.contest?.seen === true;
 }
 
 /**

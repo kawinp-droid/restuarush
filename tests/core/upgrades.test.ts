@@ -152,3 +152,12 @@ test('a recipe level makes a round customer pay more', () => {
   };
   expect(run({ recipeFries: 4 }) - run({})).toBeGreaterThanOrEqual(4);
 });
+
+test('soda taps and ice cream taps upgrade up to four at once', () => {
+  expect(def('soda2').maxLevel).toBe(3);
+  expect(def('ice2').maxLevel).toBe(3);
+  const s = kitchenStats({ soda2: 3, ice2: 3 });
+  expect(s.sodaCups).toBe(4);
+  expect(s.iceMachines).toBe(4);
+  expect(createRound(20, s, 1).sodas).toHaveLength(4);
+});

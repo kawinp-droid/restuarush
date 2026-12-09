@@ -9,7 +9,7 @@ import { burst, button, COLORS, panel, text, TXT } from './ui';
 
 const tx = (k: string) => t(k as TextKey);
 
-/** The one-time invitation to the chef contest (after level 250). Marks it seen; `onClose` runs after either button. */
+/** The one-time invitation to the chef contest (after 500 stars). Marks it seen; `onClose` runs after either button. */
 export function showContestIntro(scene: Phaser.Scene, onGo: () => void, onClose: () => void): void {
   updateSave((s) => ({ ...s, contest: { ...s.contest, seen: true } }));
   sfx('win');
