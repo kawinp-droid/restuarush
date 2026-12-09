@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRANCHES, BRANCH_IDS, branchDish, branchPart, isPart, stationOf, trayItems } from '../../../src/core/branch/data';
+import { BRANCHES, BRANCH_IDS, branchDish, branchPart, isPart, itemArt, potItems, stationOf, trayItems } from '../../../src/core/branch/data';
 
 describe('branch data', () => {
   it('gates and prices come from the user docs', () => {
@@ -32,7 +32,7 @@ describe('branch data', () => {
   it.each(BRANCH_IDS)('%s: 6 trays, every station input can be reached, every tray item is used', (b) => {
     const d = BRANCHES[b];
     expect(d.trays).toHaveLength(6);
-    const reachable = new Set([...trayItems(b), ...d.parts.filter((p) => p.from === 'pot').map((p) => p.id)]);
+    const reachable = new Set([...trayItems(b), ...potItems(b)]);
     for (const p of d.parts) {
       if (p.from === 'tray') expect(d.trays).toContain(p.id);
       if (p.input) expect(reachable.has(p.input)).toBe(true);
@@ -62,6 +62,12 @@ describe('branch data', () => {
     expect(BRANCH_IDS.map((b) => BRANCHES[b].gimmick)).toEqual(['wave', 'hot', 'vip', 'drift']);
     expect(BRANCHES.beach.dishes.filter((x) => x.quick).length).toBeGreaterThanOrEqual(4);
     expect(BRANCHES.kyoto.dishes.filter((x) => x.hot).map((x) => x.id)).toEqual(expect.arrayContaining(['tonkotsu_ramen', 'yakitori', 'unadon', 'takoyaki']));
+  });
+
+  it('every item in hand has a picture', () => {
+    expect(itemArt('beach', 'fish_battered')).toBe('br_beach_tray_2');
+    expect(itemArt('rooftop', 'cake_mix')).toBe('br_rooftop_part_lava_cake');
+    expect(itemArt('kyoto', 'dango')).toBe('br_kyoto_part_dango');
   });
 
   it('lookups throw on unknown ids', () => {

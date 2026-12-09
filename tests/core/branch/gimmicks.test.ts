@@ -69,12 +69,12 @@ describe('rooftop VIP', () => {
   it('prices ×1.5, patience ×0.9, critic chance doubled', () => {
     const roof = quiet('rooftop', 3);
     const beach = quiet('beach', 3);
-    const o = newOrder(roof, 0, 'normal', ['wagyu_steak']);
+    const o = newOrder(roof, 0, 'normal', ['blue_mocktail']);
     const ob = newOrder(beach, 0, 'normal', ['mango_smoothie']); // same 2 parts
     expect(o.patienceMax).toBeCloseTo(ob.patienceMax * VIP_PATIENCE * (roof.spec.patienceSec / beach.spec.patienceSec));
-    plate(roof, 0, 'wagyu_steak');
+    plate(roof, 0, 'blue_mocktail');
     const paid = serve(roof, 0, o.id).find((e) => e.type === 'paid') as { coins: number };
-    expect(paid.coins).toBeGreaterThanOrEqual(Math.round(branchDish('rooftop', 'wagyu_steak').price * VIP_PRICE));
+    expect(paid.coins).toBeGreaterThanOrEqual(Math.round(branchDish('rooftop', 'blue_mocktail').price * VIP_PRICE));
     expect(VIP_CRITIC).toBe(2);
     // over many seeds about twice the main chance (capped at 1)
     let n = 0;

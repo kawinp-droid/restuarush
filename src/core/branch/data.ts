@@ -48,6 +48,8 @@ export interface BranchDef {
   parts: readonly PartDef[];
   /** What each of the six trays gives, left to right (a part, or a raw item for a station). */
   trays: readonly string[];
+  /** Raw items kept in a pot (not on a tray), each drawn with the picture of the part it becomes. */
+  potRaws?: Readonly<Record<string, string>>;
   dishes: readonly DishDef[];
   /** The 9 dish ids in the order they open. */
   unlockOrder: readonly string[];
@@ -139,6 +141,7 @@ const kyoto: BranchDef = {
   customers: custs('kyoto'),
 };
 
+// the rooftop sheets came out a little different from its doc: the recipes follow the pictures
 const rooftop: BranchDef = {
   id: 'rooftop', unlockLevel: 250, cost: 200000, gimmick: 'vip',
   stations: [
@@ -148,37 +151,39 @@ const rooftop: BranchDef = {
     st('bar', 'fill', 3, ['cocktail_glass']),
   ],
   parts: [
-    p('wagyu_raw', 'tray'), p('wagyu_seared', 'steak_grill', 'wagyu_raw'), p('lobster_raw', 'tray'), p('lobster_baked', 'oven', 'lobster_raw'),
-    p('pasta', 'pasta', 'pasta_raw'), p('truffle_cream', 'pot'), p('truffle_slices', 'tray'), p('herb_butter', 'pot'),
-    p('red_wine_sauce', 'pot'), p('cheese_grated', 'tray'), p('cocktail_glass', 'bar'), p('berry_syrup', 'pot'),
-    p('lava_batter', 'pot'), p('lava_cake', 'oven', 'lava_batter'), p('whipped_berries', 'tray'), p('gold_leaf', 'pot'),
+    p('wagyu_raw', 'tray'), p('wagyu_seared', 'steak_grill', 'wagyu_raw'), p('rosemary_garlic', 'pot'), p('asparagus', 'tray'),
+    p('lobster_raw', 'tray'), p('lobster_baked', 'oven', 'lobster_raw'), p('cheese_grated', 'pot'), p('lemon', 'pot'),
+    p('pasta', 'pasta', 'pasta_raw'), p('truffle', 'tray'), p('cream_sauce', 'pot'), p('cocktail_glass', 'bar'),
+    p('red_syrup', 'pot'), p('blue_syrup', 'pot'), p('lava_cake', 'oven', 'cake_mix'), p('gold_berry', 'tray'),
   ],
-  trays: ['wagyu_raw', 'lobster_raw', 'pasta_raw', 'truffle_slices', 'cheese_grated', 'whipped_berries'],
+  trays: ['wagyu_raw', 'lobster_raw', 'pasta_raw', 'truffle', 'asparagus', 'gold_berry'],
+  potRaws: { cake_mix: 'lava_cake' },
   dishes: [
-    dish('wagyu_steak', ['wagyu_seared', 'red_wine_sauce']),
-    dish('ribeye_steak', ['wagyu_seared', 'herb_butter']),
+    dish('wagyu_steak', ['wagyu_seared', 'asparagus', 'rosemary_garlic']),
+    dish('fillet_mash', ['wagyu_seared', 'cream_sauce']),
+    dish('surf_turf', ['wagyu_seared', 'lobster_baked', 'lemon']),
     dish('lobster_thermidor', ['lobster_baked', 'cheese_grated']),
-    dish('truffle_pasta', ['pasta', 'truffle_cream', 'truffle_slices']),
-    dish('seafood_spaghetti', ['pasta', 'lobster_baked', 'herb_butter']),
-    dish('truffle_soup', ['truffle_cream', 'truffle_slices']),
-    dish('blue_mocktail', ['cocktail_glass', 'gold_leaf'], { quick: true }),
-    dish('berry_mocktail', ['cocktail_glass', 'berry_syrup'], { quick: true }),
-    dish('lava_cake', ['lava_cake', 'whipped_berries', 'gold_leaf']),
+    dish('truffle_pasta', ['pasta', 'truffle', 'cream_sauce', 'cheese_grated']),
+    dish('caviar_scallops', ['truffle', 'lemon']),
+    dish('rose_mocktail', ['cocktail_glass', 'red_syrup'], { quick: true }),
+    dish('blue_mocktail', ['cocktail_glass', 'blue_syrup'], { quick: true }),
+    dish('lava_cake', ['lava_cake', 'gold_berry']),
   ],
-  unlockOrder: ['wagyu_steak', 'blue_mocktail', 'berry_mocktail', 'ribeye_steak', 'truffle_soup', 'truffle_pasta', 'lobster_thermidor', 'lava_cake', 'seafood_spaghetti'],
+  unlockOrder: ['wagyu_steak', 'blue_mocktail', 'rose_mocktail', 'fillet_mash', 'caviar_scallops', 'lobster_thermidor', 'truffle_pasta', 'lava_cake', 'surf_turf'],
   customers: custs('rooftop'),
 };
 
 const amphawa: BranchDef = {
   id: 'amphawa', unlockLevel: 300, cost: 250000, gimmick: 'drift',
-  // the grill-and-fry stove and the dessert cabinet each play two ways (two stations, one picture)
+  // the sheet has two rows of three: boiler, gas grill (unused), charcoal / griddle, fryer, dessert
+  // cabinet; the cabinet plays two ways (two stations, one picture)
   stations: [
     st('boiler', 'batch', 0, ['noodles', 'pork_meatball'], 2),
-    st('griddle', 'grill', 1, ['oysters_mussels'], 1),
-    st('fryer', 'batch', 1, ['pork_cracklings']),
+    st('griddle', 'grill', 3, ['oysters_mussels'], 1),
+    st('fryer', 'batch', 4, ['pork_cracklings']),
     st('charcoal', 'grill', 2, ['blood_cockles', 'pork_skewers']),
-    st('coconut_jar', 'fill', 3, ['coconut_milk']),
-    st('dessert_case', 'shelf', 3, ['khanom_krok']),
+    st('coconut_jar', 'fill', 5, ['coconut_milk']),
+    st('dessert_case', 'shelf', 5, ['khanom_krok']),
   ],
   parts: [
     p('noodles', 'boiler', 'noodles_raw'), p('pork_meatball', 'boiler', 'pork_raw'), p('morning_glory', 'pot'), p('pork_cracklings', 'fryer', 'pork_raw'),
@@ -235,8 +240,17 @@ export function stationOf(b: BranchId, part: string): string | null {
 /** The items the six trays give. */
 export const trayItems = (b: BranchId): readonly string[] => BRANCHES[b].trays;
 
-/** The parts kept in pots on the counter. */
-export const potParts = (b: BranchId): string[] => BRANCHES[b].parts.filter((x) => x.from === 'pot').map((x) => x.id);
+/** What the pots on the counter give: parts, then raw items for a station. */
+export const potItems = (b: BranchId): string[] => [...BRANCHES[b].parts.filter((x) => x.from === 'pot').map((x) => x.id), ...Object.keys(BRANCHES[b].potRaws ?? {})];
+
+/** The picture of anything the player can hold: a part's own, a tray item's tray, a pot raw's part. */
+export function itemArt(b: BranchId, item: string): string {
+  if (isPart(b, item)) return `br_${b}_part_${item}`;
+  const tray = BRANCHES[b].trays.indexOf(item);
+  if (tray >= 0) return `br_${b}_tray_${tray}`;
+  const like = BRANCHES[b].potRaws?.[item];
+  return like ? `br_${b}_part_${like}` : `br_${b}_part_${item}`;
+}
 
 /** The stations the dishes in `menu` need. */
 export function stationsFor(b: BranchId, menu: readonly string[]): Set<string> {
