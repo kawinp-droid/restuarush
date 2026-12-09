@@ -496,7 +496,7 @@ export class ContestScene extends Phaser.Scene {
     this.time.delayedCall(1300, () => {
       go.destroy();
       this.frozen = false;
-      playSong(contestSong({ screen: 'kitchen' }));
+      playSong(contestSong({ screen: 'kitchen', mode: this.mode }));
     });
   }
 
@@ -731,6 +731,6 @@ export class ContestScene extends Phaser.Scene {
     unlockAudio();
     this.pauseLayer?.destroy();
     this.pauseLayer = null;
-    playSong(contestSong({ screen: 'kitchen' }));
+    playSong(contestSong({ screen: 'kitchen', mode: this.mode }));
   }
 }

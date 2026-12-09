@@ -4,7 +4,7 @@ import { CUTSCENES, cutsceneKeys, fill, isBranchCutscene, type CutsceneId, type 
 import { branchSongFile } from '../core/branch/songs';
 import type { BranchId } from '../core/branch/data';
 import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
-import { contestSong } from '../core/contest/songs';
+import { contestSong, contestSongPitch } from '../core/contest/songs';
 import { t, type TextKey } from '../i18n';
 import { playSong } from '../music';
 import { contestImage, dropContestArtOnClose, queueContestArt } from '../view/contestArt';
@@ -59,7 +59,8 @@ export class CutsceneScene extends Phaser.Scene {
 
   create(): void {
     centerView(this);
-    playSong(isBranchCutscene(this.d.id) ? branchSongFile(this.d.id.slice(7) as BranchId) : contestSong({ screen: 'cutscene', cutscene: this.d.id }));
+    if (isBranchCutscene(this.d.id)) playSong(branchSongFile(this.d.id.slice(7) as BranchId));
+    else playSong(contestSong({ screen: 'cutscene', cutscene: this.d.id }), contestSongPitch({ screen: 'cutscene', cutscene: this.d.id }));
     this.add.rectangle(FULL.x, FULL.y, FULL.w, FULL.h, 0x120a1c).setOrigin(0);
     const { right: R } = edges(this);
     button(this, R - 90, 46, t('contest.skip' as TextKey), () => this.leave(), { w: 150, h: 64, size: 28, fill: 0xffffff }).setDepth(100);

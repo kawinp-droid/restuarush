@@ -1,4 +1,305 @@
 {
+ "allstar_bg": {
+  "w": 1920,
+  "h": 1072,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_badge": {
+  "w": 349,
+  "h": 344,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_bg_ceremony": {
+  "w": 1300,
+  "h": 643,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_bg_frame": {
+  "w": 1300,
+  "h": 643,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_bg_gate": {
+  "w": 1300,
+  "h": 782,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_bg_judges": {
+  "w": 1300,
+  "h": 643,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_bg_runway": {
+  "w": 1300,
+  "h": 1185,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_bg_spot": {
+  "w": 1300,
+  "h": 948,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_champion_frame": {
+  "w": 301,
+  "h": 400,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_fr_angry": {
+  "w": 294,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_fr_clap": {
+  "w": 165,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_fr_idle": {
+  "w": 134,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_fr_point": {
+  "w": 229,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_fr_walk": {
+  "w": 215,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_jp_angry": {
+  "w": 313,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_jp_clap": {
+  "w": 193,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_jp_idle": {
+  "w": 171,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_jp_point": {
+  "w": 314,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_jp_walk": {
+  "w": 237,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_th_angry": {
+  "w": 319,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_th_clap": {
+  "w": 184,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_th_idle": {
+  "w": 167,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_th_point": {
+  "w": 319,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_chef_th_walk": {
+  "w": 242,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_player": {
+  "w": 195,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_player_cook": {
+  "w": 196,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_player_intro": {
+  "w": 194,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_player_shock": {
+  "w": 237,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_player_trophy": {
+  "w": 212,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm1": {
+  "w": 185,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm1_cook": {
+  "w": 262,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm1_intro": {
+  "w": 281,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm2": {
+  "w": 129,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm2_cook": {
+  "w": 192,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm2_intro": {
+  "w": 215,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm3": {
+  "w": 160,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm3_cook": {
+  "w": 183,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm3_intro": {
+  "w": 163,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm4": {
+  "w": 262,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm4_cook": {
+  "w": 249,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_tm4_intro": {
+  "w": 274,
+  "h": 520,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "as_trophy": {
+  "w": 249,
+  "h": 400,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "avatar_allstar_champion": {
+  "w": 362,
+  "h": 400,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "avatar_contest_champion": {
   "w": 377,
   "h": 400,
@@ -2078,6 +2379,13 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_beef_fillet": {
+  "w": 240,
+  "h": 151,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_berries": {
   "w": 225,
   "h": 186,
@@ -2092,6 +2400,20 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_bisque": {
+  "w": 240,
+  "h": 225,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_bua_loy": {
+  "w": 240,
+  "h": 184,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_caramel_top": {
   "w": 213,
   "h": 206,
@@ -2099,9 +2421,23 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_chervil": {
+  "w": 201,
+  "h": 240,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_coconut_cream": {
   "w": 195,
   "h": 183,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_cognac_cream": {
+  "w": 240,
+  "h": 226,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -2120,6 +2456,13 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_cucumber_flower": {
+  "w": 240,
+  "h": 227,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_custard": {
   "w": 229,
   "h": 215,
@@ -2127,9 +2470,86 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_duxelles": {
+  "w": 240,
+  "h": 169,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_edible_flower": {
+  "w": 240,
+  "h": 240,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_fondant_cake": {
+  "w": 226,
+  "h": 240,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_garlic_rice": {
+  "w": 240,
+  "h": 207,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_glazed_carrot": {
+  "w": 240,
+  "h": 186,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_gold_leaf": {
   "w": 136,
   "h": 120,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_grilled_lime": {
+  "w": 240,
+  "h": 226,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_jasmine_flower": {
+  "w": 240,
+  "h": 225,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_khao_tang": {
+  "w": 240,
+  "h": 208,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_kinako_crumble": {
+  "w": 240,
+  "h": 220,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_kinome": {
+  "w": 218,
+  "h": 240,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_kuromitsu": {
+  "w": 240,
+  "h": 218,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -2197,9 +2617,37 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_mochi": {
+  "w": 240,
+  "h": 182,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_mung_bean": {
   "w": 240,
   "h": 163,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_na_tang": {
+  "w": 240,
+  "h": 219,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_otoro": {
+  "w": 240,
+  "h": 161,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_pandan_coconut_milk": {
+  "w": 240,
+  "h": 221,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -2239,9 +2687,23 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_puff_lid": {
+  "w": 240,
+  "h": 210,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_pumpkin_puree": {
   "w": 216,
   "h": 168,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_raspberries": {
+  "w": 240,
+  "h": 200,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -2260,6 +2722,27 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_riceberry": {
+  "w": 240,
+  "h": 203,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_river_prawn": {
+  "w": 234,
+  "h": 240,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_sakura_petal": {
+  "w": 240,
+  "h": 192,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_salmon": {
   "w": 240,
   "h": 142,
@@ -2270,6 +2753,13 @@
  "comp_shallots": {
   "w": 234,
   "h": 197,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_shishito": {
+  "w": 240,
+  "h": 218,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -2295,9 +2785,37 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_tamarind_glaze": {
+  "w": 240,
+  "h": 218,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_thai_basil": {
+  "w": 240,
+  "h": 214,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_toasted_coconut": {
   "w": 240,
   "h": 171,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_truffle_jus": {
+  "w": 240,
+  "h": 225,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_tuile": {
+  "w": 240,
+  "h": 184,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -2309,9 +2827,44 @@
   "bh": 1,
   "by": 0.5
  },
+ "comp_wagyu_a5": {
+  "w": 240,
+  "h": 205,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_wasabi_butter": {
+  "w": 187,
+  "h": 173,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "comp_wine_sauce": {
   "w": 170,
   "h": 166,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_young_coconut": {
+  "w": 240,
+  "h": 173,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_yuzu_daikon": {
+  "w": 220,
+  "h": 211,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "comp_yuzu_soy": {
+  "w": 240,
+  "h": 221,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -2750,6 +3303,27 @@
   "bh": 0.9362,
   "by": 0.5319
  },
+ "dish_beef_wellington": {
+  "w": 360,
+  "h": 357,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "dish_bua_loy_coconut": {
+  "w": 360,
+  "h": 356,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "dish_chocolate_fondant": {
+  "w": 360,
+  "h": 357,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "dish_creme_brulee": {
   "w": 360,
   "h": 257,
@@ -2757,9 +3331,30 @@
   "bh": 1,
   "by": 0.5
  },
+ "dish_khao_tang_na_tang": {
+  "w": 360,
+  "h": 356,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "dish_kinako_mochi": {
+  "w": 360,
+  "h": 358,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "dish_lamb_massaman": {
   "w": 360,
   "h": 262,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "dish_lobster_bisque": {
+  "w": 360,
+  "h": 357,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -2799,6 +3394,13 @@
   "bh": 1,
   "by": 0.5
  },
+ "dish_otoro_carpaccio": {
+  "w": 360,
+  "h": 358,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "dish_pumpkin_soup": {
   "w": 360,
   "h": 257,
@@ -2806,9 +3408,23 @@
   "bh": 1,
   "by": 0.5
  },
+ "dish_river_prawn_tamarind": {
+  "w": 360,
+  "h": 356,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "dish_tuna_tartare": {
   "w": 360,
   "h": 260,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "dish_wagyu_garlic_rice": {
+  "w": 360,
+  "h": 358,
   "bw": 1,
   "bh": 1,
   "by": 0.5

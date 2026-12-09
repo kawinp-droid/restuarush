@@ -46,8 +46,6 @@ DISHES = ['lobster_bisque', 'beef_wellington', 'chocolate_fondant',
 # sheet letter -> (columns, rows, keys row by row)
 GRIDS = {
     'B': (3, 3, [f'as_chef_{c}_{m}' for c in CHEFS for m in ('walk', 'idle', 'angry')]),
-    'F': (4, 2, ['as_player_trophy', 'as_player_shock', 'as_chef_fr_clap', 'as_chef_jp_clap',
-                 'as_chef_th_clap', 'as_chef_fr_point', 'as_chef_jp_point', 'as_chef_th_point']),
     'I': (6, 6, [f'comp_{p}' for p in PARTS]),
     'J': (3, 3, [f'dish_{d}' for d in DISHES]),
 }
@@ -58,6 +56,9 @@ ROWS = {
     'G': ['as_trophy', 'as_champion_frame', 'avatar_allstar_champion', 'as_badge'],
     'H': [f'{k}_cook' for k in CAST],
 }
+# set F as drawn: the two big player poses on the left, the judges 3x2 on the right (clap row, point row)
+F_LEFT = ['as_player_trophy', 'as_player_shock']
+F_RIGHT = [['as_chef_fr_clap', 'as_chef_jp_clap', 'as_chef_th_clap'], ['as_chef_fr_point', 'as_chef_jp_point', 'as_chef_th_point']]
 # set E: 5 backgrounds, 3 on the top row and 2 below, divided by thick green lines
 PANELS = [['as_bg_gate', 'as_bg_runway', 'as_bg_spot'], ['as_bg_judges', 'as_bg_ceremony']]
 INSET = 6
@@ -121,6 +122,23 @@ def panels(img):
     return out
 
 
+def set_f(im):
+    """Set F: the two player poses touch (the trophy over the other one's hair) and the judges overlap a
+    little, so cut at fractions of the sheet, each at the emptiest column/row near it."""
+    rgba = cut.key_out(im)
+    w, h = rgba.size
+    mid = round(w * 0.488)
+    left = cut.split_at(rgba.crop((0, 0, mid, h)), [round(w * 0.233)])
+    right = rgba.crop((mid, 0, w, h))
+    ra = right.getchannel('A').point(lambda v: 255 if v > 60 else 0).resize((1, h), Image.BOX)
+    g = round(h * 0.5)
+    y = min(range(g - 120, g + 121), key=lambda yy: ra.getpixel((0, yy)))
+    out = list(left)
+    for band in (right.crop((0, 0, right.width, y)), right.crop((0, y, right.width, h))):
+        out += cut.split_at(band, [round(w * 0.645) - mid, round(w * 0.81) - mid])
+    return out
+
+
 def main():
     with open(cut.MANIFEST, encoding='utf-8') as f:
         manifest = json.load(f)
@@ -141,6 +159,10 @@ def main():
             raise SystemExit(f'allstar-{letter}: found {len(items)} items, expected {len(keys)}')
         for key, img in zip(keys, items):
             sprites[key] = img.crop(contest.solid_bbox(img))
+    f = sheet('F')
+    if f is not None:
+        for key, img in zip(F_LEFT + [k for row in F_RIGHT for k in row], set_f(f)):
+            sprites[key] = img.crop(contest.solid_bbox(img))
     for key, img in sprites.items():
         save(key, img, manifest)
         done.append(key)
@@ -152,6 +174,8 @@ def main():
     e = sheet('E')
     if e is not None:
         found = panels(e)
+        # an extra panel row (a spare background) is fine: only the first rows are used
+        found = found[:len(PANELS)]
         if [len(r) for r in found] != [len(r) for r in PANELS]:
             raise SystemExit(f'allstar-E: found panels {[len(r) for r in found]}, expected {[len(r) for r in PANELS]}')
         for keys, imgs in zip(PANELS, found):

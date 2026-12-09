@@ -63,19 +63,26 @@ export function playMusic(track: TrackName): void {
   play(track === 'kitchen' && kitchenSong ? kitchenSong : SRC);
 }
 
-/** A song of its own from public/audio (the chef contest's lobby, battle and champion songs). */
-export function playSong(file: string): void {
-  play(`${import.meta.env.BASE_URL}audio/${file}`);
+/**
+ * A song of its own from public/audio (the chef contest's lobby, battle and champion songs). `pitch` below 1
+ * plays it slower and lower (the All Star elimination at 0.92); the next song is back at 1.
+ */
+export function playSong(file: string, pitch = 1): void {
+  play(`${import.meta.env.BASE_URL}audio/${file}`, pitch);
 }
 
-function play(src: string): void {
+function play(src: string, pitch = 1): void {
   wanted = true;
   const a = audio();
   if (!a.src.endsWith(src)) {
     a.pause();
     a.src = src;
   }
-  if (el) el.playbackRate = 1;
+  if (el) {
+    // a pitch change must lower the pitch too; the kitchen's speed-up keeps it
+    el.preservesPitch = pitch === 1;
+    el.playbackRate = pitch;
+  }
   if (muted) return;
   try { start(); } catch { /* music is optional */ }
 }
