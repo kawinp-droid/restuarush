@@ -1,4 +1,4 @@
-import { BOSS_BONUS, BOSS_PAY, BOSS_SPAWN, BOSS_TARGET, bossCourses } from '../boss';
+import { BOSS_BONUS, BOSS_PAY, BOSS_TARGET, bossCourses } from '../boss';
 import { EPS, MAX_DT, TIP_RATE } from '../config';
 import { comboMultiplier, starsFor } from '../economy';
 import { createRng, pick, type Rng } from '../rng';
@@ -125,7 +125,12 @@ export const CRITIC_PAY = 3;
 export const CRITIC_FINE = 1;
 export const CRITIC_PATIENCE = 0.85;
 /** A boss course's patience, as a share of a one-dish order's. */
-export const BOSS_COURSE_PATIENCE = 1.3;
+export const BOSS_COURSE_PATIENCE = 1.8;
+/** A branch dish is more work than a main-shop one: the boss eats this share of his usual courses. */
+export const BOSS_COURSE_SHARE = 0.5;
+/** Time between other customers while the boss eats (more than the main shop's BOSS_SPAWN). */
+export const BRANCH_BOSS_SPAWN = 1.8;
+export const branchBossCourses = (kind: Parameters<typeof bossCourses>[0], level: number): number => Math.max(3, Math.ceil(bossCourses(kind, level) * BOSS_COURSE_SHARE));
 export const PLATE_MAX = 4;
 
 const emptySlot = (): Slot => ({ part: null, phase: 'empty', t: 0, portions: 0, side: 1, held: false });
@@ -147,7 +152,7 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
     coins: 0, combo: 0, lost: 0, orders: [], stations,
     plates: Array.from({ length: Math.max(1, stats.plates) }, () => ({ parts: [], hotLeft: null })),
     nextSpawnIn: FIRST_SPAWN_SEC, nextOrderId: 1, criticAt,
-    boss: spec.boss ? { total: bossCourses(spec.boss, spec.level), phase: 'coming' } : null,
+    boss: spec.boss ? { total: branchBossCourses(spec.boss, spec.level), phase: 'coming' } : null,
     gimmick,
     ended: false, abandoned: false,
   };
@@ -376,7 +381,7 @@ function trySpawn(k: Kitchen, events: KitchenEvent[]): void {
   const critic = k.criticAt !== null && k.time >= k.criticAt - EPS;
   if (critic) k.criticAt = null;
   const o = newOrder(k, spot, critic ? 'critic' : 'normal');
-  k.nextSpawnIn = pace * (k.boss?.phase === 'here' ? BOSS_SPAWN : 1) * (0.75 + 0.5 * k.rng());
+  k.nextSpawnIn = pace * (k.boss?.phase === 'here' ? BRANCH_BOSS_SPAWN : 1) * (0.75 + 0.5 * k.rng());
   events.push({ type: 'arrive', orderId: o.id });
 }
 

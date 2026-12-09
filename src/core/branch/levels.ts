@@ -24,10 +24,12 @@ export const BRANCH_START_EQUIV: Record<BranchId, number> = { beach: 30, kyoto: 
 export const BRANCH_SECONDS = 60;
 /** Share of a level's possible takings that earns one star. */
 export const BRANCH_TARGET_RATIO = 0.75;
+/** Per branch: what its twist does to takings (VIP prices, hot tips) and to how much one pair of hands gets through. */
+export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 0.6, kyoto: 1.0, rooftop: 1.25, amphawa: 0.85 };
 /** Patience and the time between customers shrink by this share a level, down to the floors. */
 const STEP = 0.004;
-const PATIENCE_FLOOR = 0.75;
-const SPAWN_FLOOR = 0.7;
+const PATIENCE_FLOOR = 0.85;
+const SPAWN_FLOOR = 0.8;
 
 const round5 = (n: number) => Math.round(n / 5) * 5;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -45,7 +47,7 @@ function raw(b: BranchId, level: number): Omit<BranchLevelSpec, 'targetCoins'> &
   const seconds = boss ? BOSS_SECONDS : BRANCH_SECONDS;
   const avgDish = menu.reduce((s, id) => s + branchDish(b, id).price, 0) / menu.length;
   const avgOrder = avgDish * (1 + maxDishes) / 2;
-  const targetCoins = round5(BRANCH_TARGET_RATIO * (BRANCH_SECONDS / spawnSec) * avgOrder);
+  const targetCoins = round5(BRANCH_TARGET_RATIO * BRANCH_TARGET_MULT[b] * (BRANCH_SECONDS / spawnSec) * avgOrder);
   return { branch: b, level, seconds, targetCoins, patienceSec, spawnSec, maxDishes, menu, boss };
 }
 

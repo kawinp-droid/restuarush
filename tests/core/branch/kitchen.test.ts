@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_SECONDS, bossCourses } from '../../../src/core/boss';
+import { BOSS_SECONDS } from '../../../src/core/boss';
 import { branchDish } from '../../../src/core/branch/data';
 import {
-  abandonRound, addToPlate, binPlate, createKitchen, CRITIC_FINE, defaultBranchStats, flip, hold, load, plateDish, plateRuined, roundStars, serve, take,
+  abandonRound, addToPlate, branchBossCourses, binPlate, createKitchen, CRITIC_FINE, defaultBranchStats, flip, hold, load, plateDish, plateRuined, roundStars, serve, take,
   tickKitchen, trash, type Kitchen, type Order,
 } from '../../../src/core/branch/kitchen';
 import { branchLevelSpec } from '../../../src/core/branch/levels';
@@ -180,7 +180,7 @@ describe('boss and the end', () => {
     run(k, 1.5);
     const boss = k.orders.find((o) => o.kind === 'boss')!;
     expect(boss).toBeTruthy();
-    const total = bossCourses(k.spec.boss!, 10);
+    const total = branchBossCourses(k.spec.boss!, 10);
     expect(boss.coursesLeft).toBe(total);
     k.nextSpawnIn = 1e9;
     k.orders = [boss];
