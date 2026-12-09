@@ -39,7 +39,7 @@ export const DRIFT_END_X = 1360;
 /** A boat starts at this speed share and ends at 1 + DRIFT_ACCEL times it as patience runs out. */
 export const DRIFT_ACCEL = 1.5;
 /** Room kept between boats coming in. */
-export const DRIFT_GAP = 280;
+export const DRIFT_GAP = 350;
 /** Px added round a boat's drop zone (it moves under the finger). */
 export const DRIFT_DROP_PAD = 60;
 /** The boss's boat stays moored here. */

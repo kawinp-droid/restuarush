@@ -740,7 +740,10 @@ export class BranchScene extends Phaser.Scene {
 
   /** The customer's picture; in a boat they sit behind its hull, low enough that it hides their legs. */
   private person(v: OrderView, mood: 'happy' | 'wait1' | 'wait2' | 'angry'): Obj {
-    const who = (v.boat ? branchImage(this, 0, CUST_Y, this.moodKey(v.o, mood), 200, 240) : branchImage(this, 0, CUST_Y, this.moodKey(v.o, mood), 180, 205)) as Obj;
+    const tall = v.boat ? 240 : 205;
+    const who = branchImage(this, 0, CUST_Y, this.moodKey(v.o, mood), 260, tall) as Obj;
+    // every picture is drawn at the same height; fitting a box would shrink the wide ones
+    if (who instanceof Phaser.GameObjects.Image) who.setScale(tall / who.height);
     // in a boat they sit down in it: the waist (about 60% down a seated picture) at the hull's rim,
     // and the picture is cut off inside the hull so no leg pokes out under the boat
     if (v.boat && who instanceof Phaser.GameObjects.Image) {
