@@ -31,12 +31,20 @@ test('myRankFilter counts the shops strictly ahead', () => {
   expect(myRankFilter('endless', { stars: 6, best_level: 5, endless_total: 420, contest_ms: null })).toBe('endless_total.gt.420');
 });
 
-test('shopRow sends the best contest time in ms (null before a win)', () => {
+test('shopRow sends the best All Star time in ms (null before a win)', () => {
   const s = { ...save(), shopName: 'x' };
   expect(shopRow(s)!.contest_ms).toBeNull();
-  expect(shopRow({ ...s, contest: { ...s.contest, wins: 1, bestMs: 1234567.8 } })!.contest_ms).toBe(1234568);
+  expect(shopRow({ ...s, contest: { ...s.contest, allStar: { ...s.contest.allStar, wins: 1, bestMs: 1234567.8 } } })!.contest_ms).toBe(1234568);
 });
 
 test('myRankFilter(contest) counts shops with a lower time', () => {
   expect(myRankFilter('contest', { stars: 0, best_level: 0, endless_total: 0, contest_ms: 900000 })).toBe('contest_ms.lt.900000');
+});
+
+test('the contest board counts only All Star: a normal win alone is never uploaded', () => {
+  const base = { ...defaultSave(), shopName: 'ร้านเรา' };
+  const normalWin = { ...base, contest: { ...base.contest, wins: 3, bestMs: 400_000 } };
+  expect(shopRow(normalWin)?.contest_ms).toBe(null);
+  const allStarWin = { ...base, contest: { ...normalWin.contest, allStar: { ...base.contest.allStar, wins: 1, bestMs: 812_345 } } };
+  expect(shopRow(allStarWin)?.contest_ms).toBe(812_345);
 });

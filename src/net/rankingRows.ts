@@ -24,9 +24,9 @@ export function shopRow(save: SaveData): ShopRow | null {
   return { name: save.shopName, stars: totalStars(save), best_level: bestLevel(save), endless_total: Math.floor(save.endless.totalEarned), avatar: save.avatar, contest_ms: contestMs(save) };
 }
 
-/** The best whole contest run in ms, once won (null before). */
+/** The best whole All Star run in ms, once won (null before). A normal-mode run never counts. */
 function contestMs(save: SaveData): number | null {
-  const c = save.contest;
+  const c = save.contest.allStar;
   return c.wins > 0 && c.bestMs !== null && c.bestMs > 0 ? Math.max(1, Math.round(c.bestMs)) : null;
 }
 
