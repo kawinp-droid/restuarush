@@ -3,6 +3,7 @@ import { sfx } from '../audio';
 import { CUTSCENES, cutsceneKeys, fill, type CutsceneId, type Shot } from '../core/contest/cutscenes';
 import { t, type TextKey } from '../i18n';
 import { contestImage, dropContestArt, queueContestArt } from '../view/contestArt';
+import { leavesContest } from '../view/contestArtKeys';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
 import { burst, button, text } from '../view/ui';
@@ -54,7 +55,6 @@ export class CutsceneScene extends Phaser.Scene {
   create(): void {
     centerView(this);
     this.add.rectangle(FULL.x, FULL.y, FULL.w, FULL.h, 0x120a1c).setOrigin(0);
-    this.events.once('shutdown', () => dropContestArt(this, cutsceneKeys(this.d.id, this.d.vars)));
     const { right: R } = edges(this);
     button(this, R - 90, 46, t('contest.skip' as TextKey), () => this.leave(), { w: 150, h: 64, size: 28, fill: 0xffffff }).setDepth(100);
     this.input.on('pointerup', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
@@ -229,6 +229,9 @@ export class CutsceneScene extends Phaser.Scene {
     this.auto?.remove();
     sfx('tap');
     this.cameras.main.fadeOut(220, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.d.next.scene, this.d.next.data ?? {}));
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      if (leavesContest(this.d.next.scene)) dropContestArt(this);
+      this.scene.start(this.d.next.scene, this.d.next.data ?? {});
+    });
   }
 }

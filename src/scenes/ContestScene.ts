@@ -13,7 +13,8 @@ import { t, type TextKey } from '../i18n';
 import { playMusic, stopMusic } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import { ChefView } from '../view/ChefView';
-import { contestImage, dropContestArt, queueContestArt } from '../view/contestArt';
+import { contestImage, queueContestArt } from '../view/contestArt';
+import { partCells } from '../view/contestLayout';
 import { W } from '../view/layout';
 import { centerView, FULL } from '../view/screen';
 import { bar, burst, button, COLORS, panel, text, TXT } from '../view/ui';
@@ -36,8 +37,10 @@ const SHELF_Y = 330;
 const LEFT_W = 850;
 const STATION_TOP = 392;
 const STATION_H = 318;
-const SLOT_Y = 478;
-const PART_Y = 630;
+const SLOT_Y = 474;
+const SLOT_H = 84;
+const PART_TOP = 526;
+const PART_BOTTOM = 696;
 const PLATE_X = 1110;
 const PLATE_PANEL_Y = 540;
 const SIDE_X = 20;
@@ -79,7 +82,7 @@ export class ContestScene extends Phaser.Scene {
     this.chefs.clear();
     this.pauseLayer = null;
     updateSave((s) => ({ ...s, contest: startRound(s.contest) }));
-    this.events.once('shutdown', () => dropContestArt(this));
+    // the pictures stay while moving between the contest screens; the hub frees them on the way out
     this.startStage();
   }
 
@@ -124,7 +127,7 @@ export class ContestScene extends Phaser.Scene {
     const served = this.add2(text(this, 900, 32, '', 28, TXT.good, true));
     const hats = this.add2(this.add.container(1050, 32));
     for (let i = 0; i < 3; i++) hats.add(contestImage(this, i * 44, 0, 'hat', 40, 40) as unknown as Obj);
-    const pauseBtn = this.add2(button(this, 1236, 32, 'II', () => this.pause(t('game.paused')), { w: 64, h: 52, size: 26, fill: COLORS.indigo }));
+    const pauseBtn = this.add2(button(this, 1236, 32, 'II', () => this.pause(t('game.paused')), { w: 84, h: 60, size: 26, fill: COLORS.indigo }));
     void pauseBtn;
     this.hud = { course, time, served, hats };
 
@@ -183,7 +186,7 @@ export class ContestScene extends Phaser.Scene {
       const hit = this.add2(this.add.rectangle(x, 580, 132, 76, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
       hit.on('pointerup', () => this.tapPart(g));
     });
-    this.add2(button(this, PLATE_X, 664, tx('contest.clearPlate'), () => { plateClear(this.s); sfx('trash'); this.sync(); }, { w: 200, h: 58, size: 26, fill: COLORS.tomato }));
+    this.add2(button(this, PLATE_X, 662, tx('contest.clearPlate'), () => { plateClear(this.s); sfx('trash'); this.sync(); }, { w: 220, h: 80, size: 28, fill: COLORS.tomato }));
 
     this.sync();
   }
@@ -203,18 +206,18 @@ export class ContestScene extends Phaser.Scene {
       const sx = x + 12 + i * (slotW + 8);
       const box = this.add2(this.add.graphics());
       const label = this.add2(text(this, sx + slotW / 2, SLOT_Y, '', 18, '#ffffff', true).setWordWrapWidth(slotW - 6).setAlign('center'));
-      const hit = this.add2(this.add.rectangle(sx + slotW / 2, SLOT_Y, slotW, 96, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
+      const hit = this.add2(this.add.rectangle(sx + slotW / 2, SLOT_Y, slotW, SLOT_H, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
       hit.on('pointerup', () => this.tapSlot(st, i));
       slots.push({ box, label, x: sx, w: slotW });
     }
     this.stationUi.push({ st, slots });
     // the raw parts this station makes today: tap one to start cooking it
     const parts = [...stageParts(s)].filter((c) => component(c).station === st);
-    const bw = (w - 16) / Math.max(1, parts.length);
+    const cells = partCells(parts.length, x, w, PART_TOP, PART_BOTTOM);
     parts.forEach((p, i) => {
-      const bx = x + 8 + i * bw + bw / 2;
-      this.add2(contestImage(this, bx, PART_Y, `comp_${p}`, bw - 8, 88) as unknown as Obj);
-      const hit = this.add2(this.add.rectangle(bx, PART_Y, bw - 4, 100, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
+      const c = cells[i];
+      this.add2(contestImage(this, c.x, c.y, `comp_${p}`, c.w, c.h) as unknown as Obj);
+      const hit = this.add2(this.add.rectangle(c.x, c.y, c.w, c.h, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
       hit.on('pointerup', () => {
         if (this.frozen) return;
         if (startCook(this.s, st, p)) sfx('sizzle');
@@ -344,9 +347,9 @@ export class ContestScene extends Phaser.Scene {
         const { x: sx, w } = u;
         u.box.clear();
         const fill = slot.phase === 'ready' ? 0x5ee07a : slot.phase === 'burnt' ? 0x4a2a2a : slot.phase === 'cooking' ? 0xffb347 : 0x564670;
-        u.box.fillStyle(fill, 0.95).fillRoundedRect(sx, SLOT_Y - 48, w, 96, 12);
-        if (slot.phase === 'cooking') bar(u.box, sx + 8, SLOT_Y + 32, w - 16, 8, slot.t / component(slot.comp!).cookSec, 0xffffff);
-        if (slot.phase === 'ready' && component(slot.comp!).burnSec) bar(u.box, sx + 8, SLOT_Y + 32, w - 16, 8, 1 - slot.t / component(slot.comp!).burnSec!, 0xff5d6c);
+        u.box.fillStyle(fill, 0.95).fillRoundedRect(sx, SLOT_Y - SLOT_H / 2, w, SLOT_H, 12);
+        if (slot.phase === 'cooking') bar(u.box, sx + 8, SLOT_Y + 26, w - 16, 8, slot.t / component(slot.comp!).cookSec, 0xffffff);
+        if (slot.phase === 'ready' && component(slot.comp!).burnSec) bar(u.box, sx + 8, SLOT_Y + 26, w - 16, 8, 1 - slot.t / component(slot.comp!).burnSec!, 0xff5d6c);
         u.label.setText(slot.comp ? (slot.phase === 'burnt' ? `${tx('contest.burnt')}\n${tx('contest.trash')}` : tx(`contest.part.${slot.comp}`)) : '');
       });
     }

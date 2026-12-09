@@ -43,3 +43,7 @@ export function artLabel(key: string): string {
   };
   return fixed[key] ? tx(fixed[key]) : key;
 }
+
+/** The screens that share the contest pictures; leaving them frees the pictures. */
+const CONTEST_SCENES = new Set(['Contest', 'ContestHub', 'Cutscene']);
+export const leavesContest = (nextScene: string): boolean => !CONTEST_SCENES.has(nextScene);

@@ -39,7 +39,6 @@ export class ContestHubScene extends Phaser.Scene {
     centerView(this);
     playMusic('menu');
     nightBg(this);
-    this.events.once('shutdown', () => dropContestArt(this));
     if (this.data0.result === 'won') this.champion();
     else this.hub();
   }
@@ -72,7 +71,7 @@ export class ContestHubScene extends Phaser.Scene {
     text(this, 850, 340, lead, 24, TXT.gold, true).setWordWrapWidth(460).setAlign('center');
     text(this, 850, 420, tx('contest.hub.rules'), 20, TXT.soft).setWordWrapWidth(460).setAlign('center');
     button(this, 850, 520, tx('contest.hub.start', { n: c.round }), () => this.begin(), { w: 380, h: 90, size: 38, fill: COLORS.lettuce });
-    button(this, 120, 660, t('common.back'), () => this.scene.start('Menu'), { w: 180, h: 70, size: 30, fill: 0xffffff });
+    button(this, 120, 660, t('common.back'), () => { dropContestArt(this); this.scene.start('Menu'); }, { w: 180, h: 70, size: 30, fill: 0xffffff });
 
     if (r === 'cleared') {
       sfx('win');
