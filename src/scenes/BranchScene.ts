@@ -31,10 +31,11 @@ type Obj = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transfo
 
 // ---- layout (1280×720 design; the kitchen row is in view/branchLayout) ----
 const HUD_H = 64;
-const CUST_Y = 222;
-const BUBBLE_Y = 106;
+/** Customers stand behind the shop counter (COUNTER_Y), low, as in the main shop. */
+const CUST_Y = 318;
+const BUBBLE_Y = 166;
 /** Amphawa: the middle of a boat's hull, in its order's container. */
-const BOAT_Y = CUST_Y + 40;
+const BOAT_Y = CUST_Y + 34;
 
 const spotX = (spot: number, wave: boolean): number => (wave ? 120 + spot * 190 : 190 + spot * 260);
 
@@ -163,7 +164,7 @@ export class BranchScene extends Phaser.Scene {
           // the food cooks on the machine's top, whatever height the picture came out
           const surface = top + pic.displayHeight * 0.32;
           const mine = stand.machine ? stand.slots : stand.slots.filter((sp) => Math.abs(sp.x - m.x) < m.w / 2);
-          lastSurface = Math.max(surface, KITCHEN_Y + 60);
+          lastSurface = Math.max(surface, MACHINE_TOP + 40);
           for (const sp of mine) sp.y = lastSurface;
         }
         pics.push(pic);
@@ -722,7 +723,7 @@ export class BranchScene extends Phaser.Scene {
     const c = this.add.container(drift && o.kind !== 'boss' ? DRIFT_START_X : this.orderX(o), 0).setDepth(10);
     let boat: Obj | null = null;
     if (drift) {
-      boat = branchImage(this, 0, BOAT_Y, `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 260, 104) as Obj;
+      boat = branchImage(this, 0, BOAT_Y, `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 330, 132) as Obj;
       c.add(boat);
     }
     const patience = this.add.graphics();
@@ -739,11 +740,15 @@ export class BranchScene extends Phaser.Scene {
 
   /** The customer's picture; in a boat they sit behind its hull, low enough that it hides their legs. */
   private person(v: OrderView, mood: 'happy' | 'wait1' | 'wait2' | 'angry'): Obj {
-    const who = branchImage(this, 0, v.boat ? CUST_Y + 6 : CUST_Y, this.moodKey(v.o, mood), 150, 170) as Obj;
-    // in a boat, cut the person off at the hull's middle so no leg pokes out under the boat
+    const who = (v.boat ? branchImage(this, 0, CUST_Y, this.moodKey(v.o, mood), 200, 240) : branchImage(this, 0, CUST_Y, this.moodKey(v.o, mood), 180, 205)) as Obj;
+    // in a boat they sit down in it: the waist (about 60% down a seated picture) at the hull's rim,
+    // and the picture is cut off inside the hull so no leg pokes out under the boat
     if (v.boat && who instanceof Phaser.GameObjects.Image) {
-      const cut = BOAT_Y - (who.y - who.displayHeight / 2);
-      who.setCrop(0, 0, who.frame.width, Math.max(1, cut / who.scaleY));
+      // the awning boat's hull sits lower in its picture than the classic one's
+      const rim = BOAT_Y + (v.o.id % 2 ? -26 : 12);
+      const top = rim - who.displayHeight * 0.6;
+      who.setY(top + who.displayHeight / 2);
+      who.setCrop(0, 0, who.frame.width, Math.max(1, (rim + 36 - top) / who.scaleY));
     }
     v.c.addAt(who, 0);
     return who;
@@ -775,7 +780,7 @@ export class BranchScene extends Phaser.Scene {
       o.dishes.forEach((d, i) => v.bubble.add(branchImage(this, (i - (n - 1) / 2) * 74, -2, `br_${this.b}_dish_${d}`, 68, 64) as Obj));
       if (o.kind === 'boss' && o.coursesLeft > 0) v.bubble.add(text(this, w / 2 + 6, -30, `×${o.coursesLeft}`, 22, TXT.gold, true).setStroke('#2a1430', 5));
       // on a boat the order sits beside the head, ahead of the boat, not above it
-      if (v.boat) v.bubble.setPosition(70 + w / 2, CUST_Y - 50);
+      if (v.boat) v.bubble.setPosition(90 + w / 2, CUST_Y - 70);
     }
     v.patience.clear();
     if (!(this.k.gimmick.kind === 'drift' && o.kind !== 'boss')) bar(v.patience, -60, BUBBLE_Y + 46, 120, 10, frac, frac > 0.3 ? COLORS.lettuce : COLORS.tomato);

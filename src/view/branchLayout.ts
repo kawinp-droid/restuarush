@@ -19,11 +19,11 @@ export const STANDS: Record<BranchId, readonly (readonly string[])[]> = {
  * last stand is the plate table, with the sauce box and the trash can in front of it.
  */
 
-export const COUNTER_Y = 296;
-export const KITCHEN_Y = 336;
+export const COUNTER_Y = 404;
+export const KITCHEN_Y = 444;
 /** Top of a machine picture (it may rise over the counter, like the main shop's soda machine). */
 /** The highest a machine picture may reach: tall ones rise over their counter, like the main shop's soda machine. */
-export const MACHINE_TOP = 300;
+export const MACHINE_TOP = 372;
 /** Each station is a counter block like the main shop's, low, running off the foot of the screen. */
 export const BLOCK_TOP = 452;
 export const BLOCK_BOTTOM = 740;
@@ -129,12 +129,11 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   const pcx = px + pw / 2;
   const sStep = Math.min(BIN_MAX, (pw - PAD * 2) / (binCols + extra));
   const binXs = row(binCols + extra, pcx, sStep);
-  // two rows of trays: shorter ones, the plate tray above gives up the room
-  const smallH = 112;
-  const binYs = binRows > 1 ? [BIN_Y - smallH - 4, BIN_Y + 10] : [BIN_Y];
+  // two rows of trays: shorter ones, under a shorter plate tray
+  const smallH = 92;
+  const binYs = binRows > 1 ? [BIN_Y - 68, BIN_Y + 28] : [BIN_Y];
   const bottom = binRows > 1 ? binYs[0] - smallH / 2 - 6 : TABLE_BOTTOM;
-  // and rises over its counter, as a tall machine does, to keep the plates big
-  const top = binRows > 1 ? bottom - 150 : TABLE_TOP;
+  const top = TABLE_TOP;
   const stepX = Math.min(PLATE_STEP * scale, (pw - PAD * 2) / grid.cols);
   const ys = grid.rows > 1 ? [top + (bottom - top) * 0.28, top + (bottom - top) * 0.72] : [(top + bottom) / 2];
   const platesAt: Spot[] = [];
