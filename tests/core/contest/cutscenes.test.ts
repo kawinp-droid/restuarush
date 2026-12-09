@@ -37,9 +37,9 @@ test('every say textKey exists in th and en', () => {
   }
 });
 
-test('introSeen merges forward', () => {
+test('introSeen belongs to the kept run (a knock-out plays the opening again)', () => {
   const seen = { ...defaultContest(), introSeen: true };
-  expect(mergeContest(defaultContest(), seen).introSeen).toBe(true);
+  expect(mergeContest(defaultContest(), seen).introSeen).toBe(false);
   expect(mergeContest(seen, defaultContest()).introSeen).toBe(true);
   expect(parseContest({ introSeen: true }).introSeen).toBe(true);
   expect(parseContest({}).introSeen).toBe(false);

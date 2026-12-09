@@ -116,7 +116,8 @@ export function clearRound(c: ContestSave, roundMs: number, seed: number): { con
 }
 
 /** Out of the contest: the run starts again at round 1. */
-export const eliminate = (c: ContestSave, seed: number): ContestSave => freshRun(c, seed);
+/** Knocked out: back to round 1, and signing up again plays the opening once more. */
+export const eliminate = (c: ContestSave, seed: number): ContestSave => ({ ...freshRun(c, seed), introSeen: false });
 
 /**
  * The app was closed mid-round. With no hat lost, that round replays (no loss, none of its time
@@ -128,13 +129,12 @@ export function resumeAfterClose(c: ContestSave, seed: number): ContestSave {
   return { ...c, playing: false };
 }
 
-/** The run from `kept`; a win, the best time and the intro only ever move forward. */
+/** The run from `kept` (its opening flag too: it plays again after a knock-out); wins and the best time only move forward. */
 export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave {
   const times = [kept.bestMs, other.bestMs].filter((v): v is number => v !== null);
   return {
     ...kept,
     seen: kept.seen || other.seen,
-    introSeen: kept.introSeen || other.introSeen,
     open: kept.open || other.open,
     wins: Math.max(kept.wins, other.wins),
     bestMs: times.length ? Math.min(...times) : null,

@@ -61,7 +61,7 @@ const CHEF_SPOTS = [1045, 1140, 1235];
 const HURRY = 0.3;
 
 type Obj = Phaser.GameObjects.GameObject & { destroy(): void };
-type Pic = Obj & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth;
+type Pic = Obj & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth & Phaser.GameObjects.Components.Visible;
 interface SlotUi { box: Phaser.GameObjects.Graphics; pic: Pic | null; comp: string | null; cx: number; w: number }
 interface CookUi { box: Phaser.GameObjects.Container; who: string; stations: CookStation[]; busy: boolean | null }
 interface RecipeUi { dish: string; frame: Phaser.GameObjects.Graphics; ticks: Phaser.GameObjects.Graphics[]; x: number }
@@ -85,6 +85,7 @@ export class ContestScene extends Phaser.Scene {
   private stationUi: { st: CookStation; slots: SlotUi[] }[] = [];
   private shelfUi = new Map<string, { n: Phaser.GameObjects.Text; pic: Pic }>();
   private recipes: RecipeUi[] = [];
+  private emptyPlate!: Pic;
   private cooks: CookUi[] = [];
   private plateLayer!: Phaser.GameObjects.Container;
   private plateHint!: Phaser.GameObjects.Text;
@@ -129,7 +130,7 @@ export class ContestScene extends Phaser.Scene {
     this.bubbles = [];
     this.plateKey = '';
     this.wasRuined = false;
-    this.lastSec = 0;
+    this.lastSec = -1;
 
     const c = getSave().contest;
     const seed = roundSeed(c);
@@ -155,6 +156,11 @@ export class ContestScene extends Phaser.Scene {
   private build(): void {
     const s = this.s;
     this.pic(W / 2, 360, 'contest_bg', FULL.w, 720).setDepth(-10);
+    // in front of the counter: the shop's kitchen floor, the stations stand on it like the shop's counters
+    const floorTop = COUNTER_TOP + COUNTER_H - 4;
+    if (this.textures.exists('bg_kitchen')) {
+      this.add2(this.add.image(FULL.x, floorTop, 'bg_kitchen').setOrigin(0).setDisplaySize(FULL.w, FULL.y + FULL.h - floorTop).setDepth(-9));
+    }
 
     // HUD
     const hudBg = this.add2(this.add.graphics());
@@ -268,7 +274,7 @@ export class ContestScene extends Phaser.Scene {
   private buildStation(st: CookStation, x: number, w: number): void {
     const s = this.s;
     const mineSt = s.mine.includes(st);
-    this.add2(panel(this, x + w / 2, (STATION_TOP + STATION_BOTTOM) / 2, w, STATION_BOTTOM - STATION_TOP, mineSt ? 0x3b2c50 : 0x2a2236).setDepth(9));
+    this.counterBlock(x, w, 'counter_steel', mineSt ? 0xffffff : 0xb8b0c8);
     const label = mineSt ? tx(`contest.station.${st}`) : tx('contest.teamCooks', { name: tx(`contest.tm.${TEAMMATE_AT[st]}`) });
     this.add2(text(this, x + w / 2, STATION_TOP + 2, label, 17, mineSt ? TXT.gold : '#ffffff', true).setStroke('#2a1430', 0).setBackgroundColor('#1b1028').setPadding(10, 2, 10, 2).setDepth(13));
     const slots: SlotUi[] = [];
@@ -283,7 +289,7 @@ export class ContestScene extends Phaser.Scene {
     }
     this.stationUi.push({ st, slots });
     if (!mineSt) {
-      this.pic(x + w / 2, (PART_TOP + PART_BOTTOM) / 2, `station_${st}`, w - 30, PART_BOTTOM - PART_TOP - 20).setDepth(10).setAlpha(0.75);
+      this.pic(x + w / 2, (PART_TOP + PART_BOTTOM) / 2, `station_${st}`, w - 30, PART_BOTTOM - PART_TOP - 20).setDepth(10);
       return;
     }
     // the raw parts this station makes today: tap one to start cooking it
@@ -292,7 +298,7 @@ export class ContestScene extends Phaser.Scene {
     parts.forEach((p, i) => {
       const c = cells[i];
       const g = this.add2(this.add.graphics().setDepth(10));
-      g.fillStyle(0xffffff, 0.08).fillRoundedRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h, 10);
+      g.fillStyle(0x2a1d3a, 0.22).fillRoundedRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h, 10);
       this.pic(c.x, c.y, `comp_${p}`, c.w - 8, c.h - 8).setDepth(11);
       const hit = this.add2(this.add.rectangle(c.x, c.y, c.w, c.h, 0xffffff, 0.001).setInteractive({ useHandCursor: true }).setDepth(14));
       hit.on('pointerup', () => {
@@ -304,10 +310,23 @@ export class ContestScene extends Phaser.Scene {
     });
   }
 
+  /** A counter block on the floor, like the shop's (the shop's counter picture stretched by its rim). */
+  private counterBlock(x: number, w: number, art: string, tint: number): void {
+    const h = STATION_BOTTOM - STATION_TOP + 14;
+    const y = STATION_TOP - 10;
+    if (!this.textures.exists(art)) {
+      this.add2(panel(this, x + w / 2, y + h / 2, w, h, 0x3b2c50).setDepth(9));
+      return;
+    }
+    const k = 0.55;
+    this.add2(this.add.nineslice(x + w / 2, y + h / 2, art, undefined, w / k, h / k, 56, 56, 48, 78).setScale(k).setTint(tint).setDepth(9));
+  }
+
   /** The plate (drop parts on it, drag or tap a chef to serve), the plate garnishes and the bin. */
   private buildPlate(): void {
-    this.add2(panel(this, PLATE_X, (STATION_TOP + STATION_BOTTOM) / 2, PLATE_R - PLATE_L, STATION_BOTTOM - STATION_TOP, 0x2a1d3a).setDepth(9));
-    this.pic(PLATE_X, PLATE_Y, 'contest_plate', 300, 150).setDepth(10);
+    this.counterBlock(PLATE_L, PLATE_R - PLATE_L, 'counter_wood', 0xffffff);
+    // the empty plate; a finished or ruined dish comes with its own plate, so this one hides then
+    this.emptyPlate = this.pic(PLATE_X, PLATE_Y, 'contest_plate', 300, 150).setDepth(10);
     this.plateLayer = this.add2(this.add.container(PLATE_X, PLATE_Y).setDepth(12));
     // the hint sits on the empty right end of the counter, above the plate
     this.plateHint = this.add2(text(this, PLATE_X, SHELF_Y, '', 22, TXT.gold, true).setStroke('#2a1430', 6).setWordWrapWidth(360).setAlign('center').setDepth(13));
@@ -451,16 +470,13 @@ export class ContestScene extends Phaser.Scene {
         sfx('angry');
       }
     }
-    // the last 20 seconds tick
-    const sec = Math.ceil(this.s.timeLeft);
-    if (sec !== this.lastSec) {
+    // on the last hat the song speeds up and the clock ticks every second
+    const sec = Math.floor(this.s.elapsed);
+    if (this.s.hats === 1 && sec !== this.lastSec) {
+      if (this.lastSec >= 0) setMusicTempo(1.12);
       this.lastSec = sec;
-      if (sec <= 20 && sec > 0) {
-        // the song speeds up for the last seconds, like the shop's kitchen
-        if (sec === 20) setMusicTempo(1.12);
-        sfx('tick');
-        this.tweens.add({ targets: this.hud.time, scale: { from: 1.25, to: 1 }, duration: 300 });
-      }
+      sfx('tick');
+      this.tweens.add({ targets: this.hud.hats, scale: { from: 1.2, to: 1 }, duration: 300 });
     }
     this.sync();
   }
@@ -546,6 +562,7 @@ export class ContestScene extends Phaser.Scene {
     if (key === this.plateKey) return;
     this.plateKey = key;
     this.plateLayer.removeAll(true);
+    this.emptyPlate.setVisible(!dish && !ruined);
     if (dish) {
       this.plateLayer.add(contestImage(this, 0, -6, `dish_${dish.id}`, 290, 145) as unknown as Obj);
     } else if (ruined) {
@@ -567,7 +584,7 @@ export class ContestScene extends Phaser.Scene {
 
   private sync(): void {
     const s = this.s;
-    this.hud.time.setText(clock(s.timeLeft)).setColor(s.timeLeft <= 20 ? TXT.bad : '#ffffff');
+    this.hud.time.setText(clock(s.elapsed)).setColor(s.hats === 1 ? TXT.bad : '#ffffff');
     this.hud.served.setText(tx('contest.hud.served', { n: s.served, q: s.quota }));
     this.hud.hats.list.forEach((h, i) => (h as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(i < s.hats ? 1 : 0.2));
     // recipe cards: the dish being plated gets a frame and ticks on its parts so far
@@ -629,13 +646,13 @@ export class ContestScene extends Phaser.Scene {
     });
   }
 
-  private out(reason: 'hats' | 'time'): void {
+  private out(reason: 'hats'): void {
     this.frozen = true;
     stopMusic();
     sfx('lose');
     this.redFlash();
     updateSave((sv) => ({ ...sv, contest: eliminate(sv.contest, Date.now() >>> 0) }));
-    const msg = text(this, W / 2, 300, `${tx(reason === 'hats' ? 'contest.out.hats' : 'contest.out.time')}\n${tx('contest.out.title')}`, 56, TXT.bad, true)
+    const msg = text(this, W / 2, 300, `${tx(`contest.out.${reason}`)}\n${tx('contest.out.title')}`, 56, TXT.bad, true)
       .setStroke('#2a1430', 10).setAlign('center').setDepth(150);
     this.add2(msg);
     this.time.delayedCall(1800, () => this.scene.start('ContestHub', { result: 'out' }));

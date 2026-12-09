@@ -51,7 +51,8 @@ function act(s: StageState): keyof typeof HAND | null {
 export function playStage(s: StageState, speed: number): { cleared: boolean; elapsed: number; hats: number } {
   const dt = 0.1;
   let busy = 0;
-  while (!s.ended) {
+  // no time limit: unserved chefs cost hats, so a stage always ends; the cap is only a guard
+  while (!s.ended && s.elapsed < 1200) {
     tickStage(s, dt);
     if (s.ended) break;
     busy -= dt;

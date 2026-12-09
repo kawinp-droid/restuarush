@@ -1,6 +1,6 @@
 import { createRng, type Rng } from '../rng';
 import {
-  CHEF_WALK_SEC, HATS, MAX_TICKETS, PATIENCE_SEC, QUOTA, SHELF_CAP, SLOTS_PER_STATION, STAGE_SEC, TICKET_GAP_SEC,
+  CHEF_WALK_SEC, HATS, MAX_TICKETS, PATIENCE_ROUND, PATIENCE_SEC, QUOTA, SHELF_CAP, SLOTS_PER_STATION, TICKET_GAP_SEC,
 } from './config';
 import { COOK_STATIONS, component, dishFor, type ChefId, type CookStation, type Course, type DishDef, type Station } from './menu';
 import type { ContestRound } from './progress';
@@ -23,7 +23,7 @@ export type StageEvent =
   | { type: 'served'; ticketId: number }
   | { type: 'mistake'; reason: 'wrongDish' | 'patience'; ticketId: number }
   | { type: 'cleared' }
-  | { type: 'out'; reason: 'hats' | 'time' };
+  | { type: 'out'; reason: 'hats' };
 
 export interface StageState {
   round: ContestRound;
@@ -41,7 +41,6 @@ export interface StageState {
   served: number;
   quota: number;
   hats: number;
-  timeLeft: number;
   /** Seconds played this stage (stops once it ends). */
   elapsed: number;
   nextTicketIn: number;
@@ -59,7 +58,7 @@ export function createStage(round: number, course: Course, chefs: [ChefId, ChefI
   const stations = Object.fromEntries(COOK_STATIONS.map((st) => [st, Array.from({ length: SLOTS_PER_STATION }, emptySlot)])) as Record<CookStation, CookSlot[]>;
   return {
     round: r, course, chefs, dishes: [dishFor(chefs[0], course), dishFor(chefs[1], course)], mine: [...mine], stations,
-    shelf: {}, plate: [], tickets: [], served: 0, quota: QUOTA[r][course], hats: HATS, timeLeft: STAGE_SEC, elapsed: 0,
+    shelf: {}, plate: [], tickets: [], served: 0, quota: QUOTA[r][course], hats: HATS, elapsed: 0,
     nextTicketIn: 0.5, ended: null, rng: createRng(seed), nextId: 1, teamWait: {},
   };
 }
@@ -71,7 +70,7 @@ function spawnTicket(s: StageState): Ticket {
   const open = (d: DishDef) => s.tickets.filter((t) => t.dish === d.id).length;
   const [a, b] = s.dishes;
   const dish = open(a) === open(b) ? (s.rng() < 0.5 ? a : b) : open(a) < open(b) ? a : b;
-  const p = PATIENCE_SEC[s.course];
+  const p = PATIENCE_SEC[s.course] * PATIENCE_ROUND[s.round];
   const t: Ticket = { id: s.nextId++, chef: dish.chef, dish: dish.id, patience: p, patienceMax: p, walkLeft: CHEF_WALK_SEC };
   s.tickets.push(t);
   return t;
@@ -90,7 +89,6 @@ export function tickStage(s: StageState, dt: number): StageEvent[] {
   if (s.ended) return [];
   const ev: StageEvent[] = [];
   s.elapsed += dt;
-  s.timeLeft -= dt;
 
   for (const st of COOK_STATIONS) {
     s.stations[st].forEach((slot, i) => {
@@ -132,11 +130,6 @@ export function tickStage(s: StageState, dt: number): StageEvent[] {
 
   teammatesTick(s, dt);
 
-  if (s.timeLeft <= 0 && !s.ended) {
-    s.timeLeft = 0;
-    s.ended = 'out';
-    ev.push({ type: 'out', reason: 'time' });
-  }
   return ev;
 }
 

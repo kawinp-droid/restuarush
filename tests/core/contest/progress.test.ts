@@ -71,6 +71,15 @@ describe('contest progress', () => {
     expect(c.bestMs).toBe(5000);
   });
 
+  it('being knocked out means signing up again: the opening plays once more', () => {
+    expect(eliminate(at(3, { introSeen: true }), 7).introSeen).toBe(false);
+    expect(resumeAfterClose(loseHat(startRound(at(2, { introSeen: true }))), 7).introSeen).toBe(false);
+    // winning keeps it: the next run starts straight away
+    expect(clearRound(at(5, { introSeen: true }), 1000, 7).contest.introSeen).toBe(true);
+    // the opening belongs to the run: an older cloud save that saw it does not skip it again
+    expect(mergeContest(eliminate(at(3, { introSeen: true }), 7), at(3, { introSeen: true })).introSeen).toBe(false);
+  });
+
   it('station tips are remembered once seen and survive a new run', () => {
     expect(defaultContest().tips).toEqual([]);
     const c = seeTip(seeTip(at(2), 'veg'), 'veg');

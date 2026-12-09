@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHEF_WALK_SEC, HATS, MAX_TICKETS, PATIENCE_SEC, STAGE_SEC } from '../../../src/core/contest/config';
+import { CHEF_WALK_SEC, HATS, MAX_TICKETS, PATIENCE_SEC } from '../../../src/core/contest/config';
 import { component, dishFor } from '../../../src/core/contest/menu';
 import {
   createStage, plateAdd, plateClear, plateDish, plateRuined, serveTo, startCook, takeCooked, tickStage, trashSlot, type StageState,
@@ -29,7 +29,6 @@ describe('contest stage', () => {
   it('serves this course\'s dish of each of its two chefs', () => {
     const s = mainStage();
     expect(s.dishes.map((d) => d.id)).toEqual([dishFor('fr', 'main').id, dishFor('jp', 'main').id]);
-    expect(s.timeLeft).toBe(STAGE_SEC);
     expect(s.hats).toBe(HATS);
   });
 
@@ -113,12 +112,12 @@ describe('contest stage', () => {
     expect(s.ended).toBe('out');
   });
 
-  it('time up before the quota = out(time)', () => {
+  it('there is no time limit: only lost hats end a stage early', () => {
     const s = mainStage();
-    s.hats = 99;
-    const events = [];
-    for (let i = 0; i < (STAGE_SEC + 1) * 10 && !s.ended; i++) events.push(...tickStage(s, 0.1));
-    expect(events).toContainEqual({ type: 'out', reason: 'time' });
+    s.hats = 9999;
+    for (let i = 0; i < 6000 && !s.ended; i++) tickStage(s, 0.1); // ten minutes, nobody served
+    expect(s.ended).toBeNull();
+    expect(s.elapsed).toBeGreaterThan(599);
   });
 
   it('reaching the quota ends the stage at once and elapsed = time used', () => {

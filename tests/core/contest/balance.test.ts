@@ -25,11 +25,11 @@ describe('contest balance (human-speed bot)', () => {
     expect(rate(5, 1.2).cleared).toBeLessThanOrEqual(0.4);
   });
 
-  it('stages last two to three minutes for an average player', () => {
+  it('a course takes about a minute for an average player (a set number of plates, no clock)', () => {
     for (const round of [1, 2, 3]) {
       const t = rate(round, 1.2).avgStage;
-      expect(t).toBeGreaterThanOrEqual(110);
-      expect(t).toBeLessThanOrEqual(165);
+      expect(t).toBeGreaterThanOrEqual(35);
+      expect(t).toBeLessThanOrEqual(90);
     }
   });
 });
