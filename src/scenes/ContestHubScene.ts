@@ -86,12 +86,16 @@ export class ContestHubScene extends Phaser.Scene {
     text(this, 850, 420, tx('contest.hub.rules'), 20, TXT.soft).setWordWrapWidth(460).setAlign('center');
     const retry = r === 'out' || c.lostOnClose;
     const label = c.round === 1 && !c.introSeen ? 'contest.hub.enter' : retry ? 'contest.hub.retry' : 'contest.hub.start';
-    button(this, 850, 520, tx(label, { n: c.round }), () => this.begin(), { w: 380, h: 90, size: label === 'contest.hub.retry' ? 32 : 38, fill: COLORS.lettuce });
-    // checkpoint (v0.7.0): a knock-out replays the round; the time so far keeps counting, or start the run over
-    if (c.runMs > 0) text(this, 850, 466, tx('contest.hub.runTime', { time: clock(c.runMs / 1000) }), 20, TXT.gold, true);
-    if (c.round > 1 || c.runMs > 0) {
-      button(this, 850, 602, tx('contest.hub.restart'), () => this.confirmRestart(), { w: 320, h: 52, size: 22, fill: 0xffffff });
+    // checkpoint (v0.7.0): a knock-out replays the round; the time so far keeps counting, or start the run over.
+    // With a run under way the two sit side by side: start over on the left, this round on the right.
+    const restart = c.round > 1 || c.runMs > 0;
+    if (restart) {
+      button(this, 708, 520, tx('contest.hub.restart'), () => this.confirmRestart(), { w: 250, h: 90, size: 22, fill: 0xffffff });
+      button(this, 975, 520, tx(label, { n: c.round }), () => this.begin(), { w: 260, h: 90, size: label === 'contest.hub.retry' ? 28 : 36, fill: COLORS.lettuce });
+    } else {
+      button(this, 850, 520, tx(label, { n: c.round }), () => this.begin(), { w: 380, h: 90, size: 38, fill: COLORS.lettuce });
     }
+    if (c.runMs > 0) text(this, 850, 466, tx('contest.hub.runTime', { time: clock(c.runMs / 1000) }), 20, TXT.gold, true);
     button(this, 120, 660, t('common.back'), () => { dropContestArtOnClose(this); this.scene.start('Menu'); }, { w: 180, h: 70, size: 30, fill: 0xffffff });
     if (all) {
       // both All Star cutscenes can be watched again
