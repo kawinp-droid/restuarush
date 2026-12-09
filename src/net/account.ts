@@ -1,5 +1,5 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { markSynced, resolveSync } from '../core/cloudSync';
+import { markSynced, resolveSync, withContestFrom } from '../core/cloudSync';
 import { defaultSave, loadSave, type SaveData } from '../core/save';
 import { getSave, onSaveChange, replaceSave, updateSave } from '../saveStore';
 import { GOOGLE_LOGIN } from './config';
@@ -186,12 +186,13 @@ export async function syncOnBoot(): Promise<BootSync> {
 
 /** The player picked the cloud save. */
 export function keepCloud(cloud: SaveData): void {
-  replaceSave({ ...markSynced(cloud), syncPending: true });
+  // a contest win on this device is never lost by taking the cloud save
+  replaceSave({ ...markSynced(withContestFrom(cloud, getSave())), syncPending: true });
 }
 
 /** The player picked this device's save: it replaces the cloud one. */
-export async function keepLocal(): Promise<void> {
-  // mark this device as changed so the push wins, then push
-  updateSave((d) => ({ ...d, syncedAt: null }));
+export async function keepLocal(cloud?: SaveData): Promise<void> {
+  // mark this device as changed so the push wins, then push; a contest win in the cloud is kept
+  updateSave((d) => ({ ...(cloud ? withContestFrom(d, cloud) : d), syncedAt: null }));
   await pushSave();
 }

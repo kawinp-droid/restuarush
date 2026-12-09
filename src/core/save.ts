@@ -1,5 +1,6 @@
 import { LEVEL_CAP } from './config';
 import { parseAvatar } from './avatars';
+import { defaultContest, parseContest, type ContestSave } from './contest/progress';
 import { defaultCheckin, parseCheckin, type CheckinState } from './checkin';
 import { defaultDecor, parseDecor, type DecorState } from './decor';
 import { defaultThemes, parseThemes, type ThemeState } from './themes';
@@ -47,6 +48,8 @@ export interface SaveData {
   checkin: CheckinState;
   /** Profile picture id (core/avatars); null = the default. */
   avatar: string | null;
+  /** Chef contest progress (core/contest/progress). */
+  contest: ContestSave;
   /** When play last changed this save (ms); see core/cloudSync. */
   savedAt: number;
   /** The `savedAt` this device and the cloud last agreed on; null = never synced. */
@@ -58,7 +61,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null, savedAt: 0, syncedAt: null,
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null, contest: defaultContest(), savedAt: 0, syncedAt: null,
   };
 }
 
@@ -110,6 +113,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.helperEnergy = parseHelperEnergy(raw.helperEnergy);
   out.checkin = parseCheckin(raw.checkin);
   out.avatar = parseAvatar(raw.avatar);
+  out.contest = parseContest(raw.contest);
   if (isCount(raw.savedAt)) out.savedAt = raw.savedAt;
   if (isCount(raw.syncedAt)) out.syncedAt = raw.syncedAt;
   // saves from before tutorials: skip what the player has already got past

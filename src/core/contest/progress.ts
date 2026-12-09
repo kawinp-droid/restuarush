@@ -1,0 +1,97 @@
+import { createRng } from '../rng';
+import { COOK_STATIONS, type CookStation, type Station } from './menu';
+
+export type ContestRound = 1 | 2 | 3 | 4 | 5;
+export const CONTEST_ROUNDS = 5;
+export const CONTEST_UNLOCK_LEVEL = 250;
+
+/**
+ * Where the player is in the chef contest. Saved only between rounds: `playing` marks a round that
+ * was started and not finished, so an app closed mid-round replays that round on the next open.
+ */
+export interface ContestSave {
+  /** The one-time intro popup has been shown. */
+  seen: boolean;
+  /** The round to play next. */
+  round: ContestRound;
+  /** The cook stations the player takes over, in order (one more each round after the first). */
+  order: CookStation[];
+  /** In-play time of this run's cleared rounds. */
+  runMs: number;
+  playing: boolean;
+  wins: number;
+  /** Fastest winning run; null before the first win. */
+  bestMs: number | null;
+}
+
+export const defaultContest = (): ContestSave => ({
+  seen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null,
+});
+
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+function isOrder(v: unknown): v is CookStation[] {
+  return Array.isArray(v) && v.length === COOK_STATIONS.length && COOK_STATIONS.every((s) => v.includes(s));
+}
+
+export function parseContest(raw: unknown): ContestSave {
+  const out = defaultContest();
+  if (typeof raw !== 'object' || raw === null) return out;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.seen === 'boolean') out.seen = r.seen;
+  if (isCount(r.round) && r.round >= 1 && r.round <= CONTEST_ROUNDS) out.round = r.round as ContestRound;
+  if (isOrder(r.order)) out.order = [...r.order];
+  if (isCount(r.runMs)) out.runMs = r.runMs;
+  if (typeof r.playing === 'boolean') out.playing = r.playing;
+  if (isCount(r.wins)) out.wins = r.wins;
+  if (isCount(r.bestMs) && r.bestMs > 0) out.bestMs = r.bestMs;
+  return out;
+}
+
+export function contestUnlocked(save: { stars: Record<number, number | undefined> }): boolean {
+  return (save.stars[CONTEST_UNLOCK_LEVEL] ?? 0) > 0;
+}
+
+/** The stations the player runs this round: plating always, plus one cook station per round after the first. */
+export function playerStations(c: ContestSave): Station[] {
+  return ['plate', ...c.order.slice(0, c.round - 1)];
+}
+
+export const startRound = (c: ContestSave): ContestSave => ({ ...c, playing: true });
+
+function shuffled(seed: number): CookStation[] {
+  const rng = createRng(seed);
+  const a = [...COOK_STATIONS];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const freshRun = (c: ContestSave, seed: number): ContestSave => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false });
+
+/** A round's three courses all served: on to the next round, or a win after round 5. */
+export function clearRound(c: ContestSave, roundMs: number, seed: number): { contest: ContestSave; won: boolean } {
+  const runMs = c.runMs + Math.max(0, Math.round(roundMs));
+  if (c.round < CONTEST_ROUNDS) return { contest: { ...c, round: (c.round + 1) as ContestRound, runMs, playing: false }, won: false };
+  const bestMs = c.bestMs === null ? runMs : Math.min(c.bestMs, runMs);
+  return { contest: freshRun({ ...c, wins: c.wins + 1, bestMs }, seed), won: true };
+}
+
+/** Out of the contest: the run starts again at round 1. */
+export const eliminate = (c: ContestSave, seed: number): ContestSave => freshRun(c, seed);
+
+/** The app was closed mid-round: that round replays, with no loss and none of its time counted. */
+export const resumeAfterClose = (c: ContestSave): ContestSave => (c.playing ? { ...c, playing: false } : c);
+
+/** The run from `kept`; a win, the best time and the intro only ever move forward. */
+export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave {
+  const times = [kept.bestMs, other.bestMs].filter((v): v is number => v !== null);
+  return {
+    ...kept,
+    seen: kept.seen || other.seen,
+    wins: Math.max(kept.wins, other.wins),
+    bestMs: times.length ? Math.min(...times) : null,
+  };
+}

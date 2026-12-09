@@ -1,3 +1,4 @@
+import { mergeContest } from './contest/progress';
 import type { SaveData } from './save';
 
 /** What to do with this device's save and the one in the cloud. */
@@ -35,4 +36,9 @@ const content = (s: SaveData): string => JSON.stringify(s, (k, v) => (BOOKKEEPIN
 export function stampSave(prev: SaveData, next: SaveData, now: number): SaveData {
   const savedAt = content(prev) === content(next) ? prev.savedAt : now;
   return next.savedAt === savedAt ? next : { ...next, savedAt };
+}
+
+/** `kept` (the save the player picked) with the other side's contest win, best time and intro kept. */
+export function withContestFrom(kept: SaveData, other: SaveData): SaveData {
+  return { ...kept, contest: mergeContest(kept.contest, other.contest) };
 }

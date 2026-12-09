@@ -93,7 +93,7 @@ export class MenuScene extends Phaser.Scene {
             } else {
               // this device's shop goes back on the board under the account (its old row was removed)
               updateSave((d) => ({ ...d, syncPending: true }));
-              void keepLocal().then(() => syncShop());
+              void keepLocal(r.ask).then(() => syncShop());
             }
           });
         }
