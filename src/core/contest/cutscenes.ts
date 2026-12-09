@@ -101,12 +101,12 @@ export const CUTSCENES: Record<CutsceneId, Shot[]> = {
       say: { who: '', textKey: 'contest.cut.c2' },
       sec: 2.5,
     },
-    // 3. the cup comes down, the player lifts it
+    // 3. the player lifts the cup
     {
       bg: 'cut_bg_ceremony',
       layers: [
+        // the picture already has the cup in her hands
         { key: 'cut_player_trophy', from: { x: 640, y: 560 }, to: { x: 640, y: 450 }, w: 260, h: 380 },
-        { key: 'trophy', from: { x: 640, y: -160 }, to: { x: 640, y: 210 }, w: 140, h: 170, delay: 0.3 },
       ],
       say: { who: '', textKey: 'contest.cut.c3' },
       fx: ['confetti', 'fireworks'],

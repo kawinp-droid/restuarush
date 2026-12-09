@@ -5,6 +5,8 @@ import { FONT, INK } from './ui';
 
 export { CONTEST_ART_KEYS, artLabel, keepOnDrop };
 
+const isBackground = (key: string): boolean => key === 'contest_bg' || key.startsWith('cut_bg_');
+
 /** Placeholder colour by kind of picture. */
 function tint(key: string): number {
   if (key.startsWith('comp_')) return 0xffe08a;
@@ -12,7 +14,7 @@ function tint(key: string): number {
   if (key.startsWith('chef_')) return 0xffffff;
   if (key.startsWith('tm') || key === 'contest_player') return 0xb8e0ff;
   if (key.startsWith('station_') || key === 'contest_plate') return 0xc9c3d6;
-  if (key === 'contest_bg' || key.startsWith('cut_bg_')) return 0x3a3150;
+  if (isBackground(key)) return 0x3a3150;
   return 0xffd23f;
 }
 
@@ -26,9 +28,22 @@ export function dropContestArt(scene: Phaser.Scene, keys: readonly string[] = CO
   for (const key of keys) if (!keepOnDrop(key) && scene.textures.exists(key)) scene.textures.remove(key);
 }
 
+/**
+ * Free the contest pictures once `scene` has closed. Removing them at once would crash:
+ * the closing screen still draws them for one more frame.
+ */
+export function dropContestArtOnClose(scene: Phaser.Scene): void {
+  scene.events.once('shutdown', () => dropContestArt(scene));
+}
+
 /** The picture `key` fitted in a w×h box, or a labelled box while the art is not in yet. */
 export function contestImage(scene: Phaser.Scene, x: number, y: number, key: string, w: number, h: number): Phaser.GameObjects.Image | Phaser.GameObjects.Container {
-  if (scene.textures.exists(key)) return fit(scene.add.image(x, y, key), w, h);
+  if (scene.textures.exists(key)) {
+    const img = scene.add.image(x, y, key);
+    // a background covers its whole box (cropped at the edges) instead of fitting inside it
+    if (isBackground(key)) return img.setScale(Math.max(w / img.width, h / img.height));
+    return fit(img, w, h);
+  }
   const c = scene.add.container(x, y);
   const g = scene.add.graphics();
   const fill = tint(key);

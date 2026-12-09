@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio';
 import { CUTSCENES, cutsceneKeys, fill, type CutsceneId, type Shot } from '../core/contest/cutscenes';
 import { t, type TextKey } from '../i18n';
-import { contestImage, dropContestArt, queueContestArt } from '../view/contestArt';
+import { contestImage, dropContestArtOnClose, queueContestArt } from '../view/contestArt';
 import { leavesContest } from '../view/contestArtKeys';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
@@ -112,10 +112,12 @@ export class CutsceneScene extends Phaser.Scene {
       const bob = () => { if (l.bob) this.tweens.add({ targets: img, y: img.y - 10, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' }); };
       if (l.from) {
         // a walk: a little hop each step on the way in
-        const steps = this.tweens.add({ targets: img, scaleY: 0.96, duration: 140, yoyo: true, repeat: -1 });
+        // relative to the picture's own fitted scale (a real picture is not at scale 1)
+        const sx = img.scaleX, sy = img.scaleY;
+        const steps = this.tweens.add({ targets: img, scaleY: sy * 0.96, duration: 140, yoyo: true, repeat: -1 });
         this.tweens.add({
           targets: img, x: l.to.x - W / 2, y: l.to.y - H / 2, duration: 900, delay: SLIDE_MS + (l.delay ?? 0) * 1000, ease: 'Quad.Out',
-          onComplete: () => { steps.stop(); img.setScale(1); bob(); },
+          onComplete: () => { steps.stop(); img.setScale(sx, sy); bob(); },
         });
       } else bob();
     }
@@ -230,7 +232,7 @@ export class CutsceneScene extends Phaser.Scene {
     sfx('tap');
     this.cameras.main.fadeOut(220, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => {
-      if (leavesContest(this.d.next.scene)) dropContestArt(this);
+      if (leavesContest(this.d.next.scene)) dropContestArtOnClose(this);
       this.scene.start(this.d.next.scene, this.d.next.data ?? {});
     });
   }
