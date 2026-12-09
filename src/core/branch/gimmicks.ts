@@ -9,7 +9,7 @@ import type { BranchLevelSpec } from './levels';
  * - beach: a wave of 3–4 tourists mid-round, all after cooling drinks and soft serve,
  * - kyoto: a hot dish served while it still steams earns a tip,
  * - rooftop: VIP prices, shorter patience, the critic twice as often, mistakes cost coins,
- * - amphawa: customers drift by on boats, faster as they get hungry, and leave off the left edge.
+ * - amphawa: customers drift by on boats left to right, faster as they get hungry, and leave off the right edge.
  */
 export type GimmickState =
   | { kind: 'wave'; at: number; warned: boolean; done: boolean }
@@ -33,9 +33,9 @@ export const VIP_CRITIC = 2;
 /** Coins lost on a wrong serve or a burnt part thrown away. */
 export const VIP_FINE = 10;
 
-/** Where a boat comes in (off the right edge) and the edge it leaves by. */
-export const DRIFT_START_X = 1360;
-export const DRIFT_END_X = 0;
+/** Where a boat comes in (off the left edge) and the edge it leaves by: boats only drift left to right. */
+export const DRIFT_START_X = -80;
+export const DRIFT_END_X = 1360;
 /** A boat starts at this speed share and ends at 1 + DRIFT_ACCEL times it as patience runs out. */
 export const DRIFT_ACCEL = 1.5;
 /** Room kept between boats coming in. */
@@ -78,9 +78,9 @@ export function gimmickServeBonus(k: Kitchen, plate: number, dish: string): numb
   return Math.round(gimmickPrice(k, dish) * HOT_TIP);
 }
 
-/** Speed of a boat now, in px/s: it reaches the left edge just as its patience runs out. */
+/** Speed of a boat now, in px/s: it reaches the right edge just as its patience runs out. */
 function boatSpeed(o: Order): number {
-  const v0 = (DRIFT_START_X - DRIFT_END_X) / (o.patienceMax * (1 + DRIFT_ACCEL / 2));
+  const v0 = (DRIFT_END_X - DRIFT_START_X) / (o.patienceMax * (1 + DRIFT_ACCEL / 2));
   return v0 * (1 + DRIFT_ACCEL * (1 - o.patience / o.patienceMax));
 }
 
@@ -93,7 +93,7 @@ export function gimmickOnArrive(k: Kitchen, o: Order): void {
 /** Room for another boat to come in. */
 export function driftRoom(k: Kitchen): boolean {
   if (k.gimmick.kind !== 'drift') return true;
-  return k.orders.every((o) => o.kind === 'boss' || o.x < DRIFT_START_X - DRIFT_GAP);
+  return k.orders.every((o) => o.kind === 'boss' || o.x > DRIFT_START_X + DRIFT_GAP);
 }
 
 /** Customers in this branch leave by the clock (false: the boats leave by drifting off). */
@@ -119,8 +119,8 @@ export function gimmickTick(k: Kitchen, dt: number): KitchenEvent[] {
   } else if (g.kind === 'drift') {
     for (const o of [...k.orders]) {
       if (o.kind === 'boss') continue;
-      o.x -= boatSpeed(o) * dt;
-      if (o.x < DRIFT_END_X) {
+      o.x += boatSpeed(o) * dt;
+      if (o.x > DRIFT_END_X) {
         k.orders = k.orders.filter((x) => x !== o);
         k.lost += 1;
         k.combo = Math.floor(k.combo * k.stats.comboKeep);

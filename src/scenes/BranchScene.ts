@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
-import { BRANCHES, branchPart, ICE, ICE_ART, isPart, itemArt, binArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
+import { BRANCHES, branchPart, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
 import { DRIFT_START_X } from '../core/branch/gimmicks';
 import {
   abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, take, tickKitchen, trash,
@@ -16,7 +16,7 @@ import { playSong, stopMusic, musicJingle } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { fit } from '../view/art';
-import { BIN_H, BLOCK_BOTTOM, BLOCK_TOP, branchLayout, COUNTER_Y, MACHINE_BOTTOM, MACHINE_TOP, SLOT_Y, KITCHEN_Y, TABLE_BOTTOM, TABLE_TOP, type Bin, type BranchLayout } from '../view/branchLayout';
+import { BIN_H, BLOCK_BOTTOM, BLOCK_TOP, branchLayout, COUNTER_Y, MACHINE_BOTTOM, MACHINE_TOP, SLOT_Y, KITCHEN_Y, TABLE_TOP, type Bin, type BranchLayout } from '../view/branchLayout';
 import { makeSource, type DropTarget } from '../view/drag';
 import { block, stretchPanel, tray, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
@@ -153,11 +153,9 @@ export class BranchScene extends Phaser.Scene {
       this.counterBlock([stand.x, BLOCK_TOP, stand.w, BLOCK_BOTTOM - BLOCK_TOP], COUNTER_OF[st.kind]);
       for (const m of boxes) {
         // the machine stands on the floor, as big as it fits, its foot on the floor line
-        const pic = branchImage(this, m.x, m.y, `br_${this.b}_station_${st.pic}`, m.w, m.h).setDepth(21);
+        const pic = branchImage(this, m.x, m.y, machineArt(this.b, st.id), m.w, m.h).setDepth(21);
         let top = m.y - m.h / 2;
         if (pic instanceof Phaser.GameObjects.Image) {
-          // a little stretch lets a narrow or squat picture fill more of its stand
-          pic.setDisplaySize(Math.min(m.w, pic.displayWidth * 1.25), Math.min(m.h, pic.displayHeight * 1.2));
           top = m.y + m.h / 2 - pic.displayHeight;
           pic.setY(top + pic.displayHeight / 2);
           // the food cooks on the machine's top, whatever height the picture came out
@@ -210,11 +208,13 @@ export class BranchScene extends Phaser.Scene {
     const tb = this.lay.table;
     this.counterBlock([tb.x, BLOCK_TOP, tb.w, BLOCK_BOTTOM - BLOCK_TOP], TABLE);
     // the plates sit on a tray inset in the counter, as in the main shop
-    const box: Box = [tb.x + 8, TABLE_TOP, tb.w - 16, TABLE_BOTTOM - TABLE_TOP];
+    const box: Box = [tb.x + 8, TABLE_TOP, tb.w - 16, tb.bottom - TABLE_TOP];
     if (this.textures.exists('tray')) stretchPanel(this, 'tray', box, 0.5, [52, 52, 50, 56], 3).setTint(shade(TABLE.color, 1.45));
     else tray(this.add.graphics().setDepth(3), box, TABLE.color);
     const step = tb.plates.length > 1 ? Math.abs(tb.plates[1].x - tb.plates[0].x) || 186 : 186;
-    const pw = Math.min(170, step - 14);
+    // a shorter plate tray (two rows of sauce trays below) takes smaller plates
+    const rowH = (tb.bottom - TABLE_TOP) / (tb.plates.length > 2 ? 2 : 1);
+    const pw = Math.min(170, step - 14, rowH * 1.6);
     tb.plates.forEach((spot, i) => {
       if (i >= this.k.plates.length) return;
       const { x, y } = spot;
@@ -256,7 +256,7 @@ export class BranchScene extends Phaser.Scene {
     const w = this.lay.binW;
     const key = binArt(this.b, it);
     const small = bin.h < BIN_H;
-    const standing = key.includes('_tray_') || it === ICE;
+    const standing = key.includes('_tray_') || key.includes('_bin_') || it === ICE;
     if (!standing) {
       const g = this.add.graphics().setDepth(25);
       // no tray picture yet (docs/art-request-15): a steel tray like the `*_trays` sheet, the item inside
@@ -710,7 +710,7 @@ export class BranchScene extends Phaser.Scene {
     const c = this.add.container(drift && o.kind !== 'boss' ? DRIFT_START_X : this.orderX(o), 0).setDepth(10);
     let boat: Obj | null = null;
     if (drift) {
-      boat = branchImage(this, 0, CUST_Y + 34, `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 230, 90) as Obj;
+      boat = branchImage(this, 0, CUST_Y + 40, `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 260, 104) as Obj;
       c.add(boat);
     }
     const patience = this.add.graphics();
@@ -725,6 +725,13 @@ export class BranchScene extends Phaser.Scene {
     if (o.kind === 'critic') this.toast(t('tip.critic.title'), TXT.gold, 300);
   }
 
+  /** The customer's picture; in a boat they sit behind its hull, low enough that it hides their legs. */
+  private person(v: OrderView, mood: 'happy' | 'wait1' | 'wait2' | 'angry'): Obj {
+    const who = branchImage(this, 0, v.boat ? CUST_Y + 14 : CUST_Y, this.moodKey(v.o, mood), 150, 170) as Obj;
+    v.c.addAt(who, 0);
+    return who;
+  }
+
   private drawOrder(v: OrderView): void {
     if (v.leaving) return;
     const o = v.o;
@@ -732,12 +739,11 @@ export class BranchScene extends Phaser.Scene {
     const x = this.orderX(o);
     if (this.k.gimmick.kind === 'drift' && o.kind !== 'boss') v.c.x = x;
     else if (Math.abs(v.c.x - x) > 1) v.c.x += (x - v.c.x) * 0.2;
-    const mood = this.k.gimmick.kind === 'drift' && o.kind !== 'boss' ? (o.x > 700 ? 'wait1' : o.x > 320 ? 'wait2' : 'angry') : frac > 0.6 ? 'wait1' : frac > 0.3 ? 'wait2' : 'angry';
+    const mood = this.k.gimmick.kind === 'drift' && o.kind !== 'boss' ? (o.x < 580 ? 'wait1' : o.x < 960 ? 'wait2' : 'angry') : frac > 0.6 ? 'wait1' : frac > 0.3 ? 'wait2' : 'angry';
     if (mood !== v.mood) {
       v.mood = mood;
       v.who?.destroy();
-      v.who = branchImage(this, 0, CUST_Y, this.moodKey(o, mood), 150, 170) as Obj;
-      v.c.addAt(v.who, v.boat ? 1 : 0);
+      v.who = this.person(v, mood);
     }
     const sig = o.dishes.join(',');
     if (sig !== v.bubbleSig) {
@@ -751,6 +757,8 @@ export class BranchScene extends Phaser.Scene {
       v.bubble.add(g);
       o.dishes.forEach((d, i) => v.bubble.add(branchImage(this, (i - (n - 1) / 2) * 74, -2, `br_${this.b}_dish_${d}`, 68, 64) as Obj));
       if (o.kind === 'boss' && o.coursesLeft > 0) v.bubble.add(text(this, w / 2 + 6, -30, `×${o.coursesLeft}`, 22, TXT.gold, true).setStroke('#2a1430', 5));
+      // on a boat the order sits beside the head, ahead of the boat, not above it
+      if (v.boat) v.bubble.setPosition(70 + w / 2, CUST_Y - 50);
     }
     v.patience.clear();
     if (!(this.k.gimmick.kind === 'drift' && o.kind !== 'boss')) bar(v.patience, -60, BUBBLE_Y + 46, 120, 10, frac, frac > 0.3 ? COLORS.lettuce : COLORS.tomato);
@@ -763,12 +771,11 @@ export class BranchScene extends Phaser.Scene {
     v.bubble.setVisible(false);
     v.patience.clear();
     v.who?.destroy();
-    v.who = branchImage(this, 0, CUST_Y, this.moodKey(v.o, happy ? 'happy' : 'angry'), 150, 170) as Obj;
-    v.c.addAt(v.who, v.boat ? 1 : 0);
+    v.who = this.person(v, happy ? 'happy' : 'angry');
     if (happy) burst(this, v.c.x, CUST_Y - 40, 10);
     const drift = this.k.gimmick.kind === 'drift' && v.o.kind !== 'boss';
     this.tweens.add({
-      targets: v.c, alpha: 0, delay: 450, duration: 350, ...(drift ? { x: v.c.x - 160 } : { y: 30 }),
+      targets: v.c, alpha: 0, delay: 450, duration: 350, ...(drift ? { x: v.c.x + 160 } : { y: 30 }),
       onComplete: () => { v.c.destroy(); this.orders.delete(id); },
     });
   }

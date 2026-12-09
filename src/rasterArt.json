@@ -167,6 +167,55 @@
   "bh": 1,
   "by": 0.5
  },
+ "br_amphawa_bin_morning_glory": {
+  "w": 106,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_bin_satay_sauce": {
+  "w": 103,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_bin_scallion_corn": {
+  "w": 101,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_bin_seafood_sauce": {
+  "w": 104,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_bin_shrimp": {
+  "w": 105,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_bin_sticky_rice": {
+  "w": 100,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_bin_thai_herbs": {
+  "w": 102,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "br_amphawa_boat_awning": {
   "w": 520,
   "h": 181,
@@ -352,6 +401,48 @@
  "br_amphawa_dish_tom_yum_goong": {
   "w": 240,
   "h": 181,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_machine_boiler": {
+  "w": 265,
+  "h": 460,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_machine_charcoal": {
+  "w": 460,
+  "h": 332,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_machine_coconut_jar": {
+  "w": 331,
+  "h": 450,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_machine_dessert_case": {
+  "w": 460,
+  "h": 370,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_machine_fryer": {
+  "w": 357,
+  "h": 417,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_amphawa_machine_griddle": {
+  "w": 460,
+  "h": 293,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -559,6 +650,34 @@
   "bh": 1,
   "by": 0.5
  },
+ "br_beach_bin_coconut": {
+  "w": 253,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_beach_bin_seafood_sauce": {
+  "w": 121,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_beach_bin_sprinkles_cherry": {
+  "w": 122,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_beach_bin_tartar_lemon": {
+  "w": 121,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "br_beach_cust_1_angry": {
   "w": 272,
   "h": 300,
@@ -730,6 +849,34 @@
  "br_beach_dish_vanilla_softserve": {
   "w": 120,
   "h": 240,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_beach_machine_blender": {
+  "w": 436,
+  "h": 460,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_beach_machine_fryer": {
+  "w": 347,
+  "h": 460,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_beach_machine_grill": {
+  "w": 432,
+  "h": 460,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_beach_machine_softserve": {
+  "w": 314,
+  "h": 460,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -944,6 +1091,41 @@
   "bh": 1,
   "by": 0.5
  },
+ "br_kyoto_bin_egg_half": {
+  "w": 137,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_kyoto_bin_katsuobushi": {
+  "w": 136,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_kyoto_bin_nori_scallion": {
+  "w": 136,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_kyoto_bin_rice": {
+  "w": 137,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_kyoto_bin_takoyaki_sauce": {
+  "w": 136,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "br_kyoto_cust_1_angry": {
   "w": 282,
   "h": 300,
@@ -1115,6 +1297,34 @@
  "br_kyoto_dish_yakitori": {
   "w": 240,
   "h": 169,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_kyoto_machine_boiler": {
+  "w": 331,
+  "h": 460,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_kyoto_machine_charcoal": {
+  "w": 460,
+  "h": 393,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_kyoto_machine_takoyaki_pan": {
+  "w": 460,
+  "h": 367,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_kyoto_machine_tea": {
+  "w": 457,
+  "h": 460,
   "bw": 1,
   "bh": 1,
   "by": 0.5
@@ -1308,6 +1518,55 @@
   "bh": 1,
   "by": 0.5
  },
+ "br_rooftop_bin_blue_syrup": {
+  "w": 101,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_bin_cake_mix": {
+  "w": 101,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_bin_cheese_grated": {
+  "w": 101,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_bin_cream_sauce": {
+  "w": 101,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_bin_lemon": {
+  "w": 101,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_bin_red_syrup": {
+  "w": 101,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_bin_rosemary_garlic": {
+  "w": 101,
+  "h": 280,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
  "br_rooftop_cust_1_angry": {
   "w": 279,
   "h": 300,
@@ -1479,6 +1738,34 @@
  "br_rooftop_dish_wagyu_steak": {
   "w": 240,
   "h": 187,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_machine_bar": {
+  "w": 431,
+  "h": 460,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_machine_oven": {
+  "w": 460,
+  "h": 367,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_machine_pasta": {
+  "w": 460,
+  "h": 458,
+  "bw": 1,
+  "bh": 1,
+  "by": 0.5
+ },
+ "br_rooftop_machine_steak_grill": {
+  "w": 460,
+  "h": 374,
   "bw": 1,
   "bh": 1,
   "by": 0.5

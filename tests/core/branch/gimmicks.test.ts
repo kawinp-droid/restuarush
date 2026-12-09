@@ -98,17 +98,17 @@ describe('rooftop VIP', () => {
 });
 
 describe('amphawa boats', () => {
-  it('x starts off the right edge, only goes down, faster as patience falls; at x < 0 the order leaves', () => {
+  it('x starts off the left edge, only goes up (left to right), faster as patience falls; past the right edge the order leaves', () => {
     const k = quiet('amphawa', 3);
     const o = newOrder(k, 0, 'normal', ['moo_satay']);
     expect(o.x).toBe(DRIFT_START_X);
-    expect(o.x).toBeGreaterThan(1280);
+    expect(o.x).toBeLessThan(0);
     let prev = o.x, firstStep = 0, lastStep = 0;
     let left = false;
     for (let t = 0; t < o.patienceMax + 2 && !left; t += 0.1) {
       const ev = tickKitchen(k, 0.1);
       if (ev.some((e) => e.type === 'left' && e.orderId === o.id)) { left = true; break; }
-      const step = prev - o.x;
+      const step = o.x - prev;
       expect(step).toBeGreaterThan(0);
       if (!firstStep) firstStep = step;
       lastStep = step;
@@ -116,7 +116,7 @@ describe('amphawa boats', () => {
     }
     expect(left).toBe(true);
     expect(lastStep).toBeGreaterThan(firstStep * 1.5);
-    expect(prev).toBeLessThan(200);
+    expect(prev).toBeGreaterThan(1080);
     expect(boatAt(k, o.id)).toBeNull();
   });
 

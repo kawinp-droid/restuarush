@@ -1,4 +1,4 @@
-import { BRANCHES, BRANCH_IDS, ICE, ICE_ART, type BranchId } from '../core/branch/data';
+import { BRANCHES, BRANCH_IDS, binArt, ICE, ICE_ART, machineArt, type BranchId } from '../core/branch/data';
 
 /** Pictures on each branch's `*_stations` sheet, in reading order (beach's first is its counter). */
 export const STATION_PICS: Record<BranchId, number> = { beach: 5, kyoto: 4, rooftop: 4, amphawa: 6 };
@@ -19,6 +19,8 @@ export function branchArtKeys(b: BranchId): string[] {
     ...(d.stations.some((s) => s.kind === 'blend') ? [ICE_ART.bucket, ICE_ART.scoop] : []),
     ...Array.from({ length: STATION_PICS[b] }, (_, i) => `br_${b}_station_${i}`),
     ...d.trays.map((_, i) => `br_${b}_tray_${i}`),
+    ...Object.values(d.bins).flat().map((it) => binArt(b, it)),
+    ...d.stations.map((s) => machineArt(b, s.id)),
     ...d.customers.flatMap((c) => MOODS.map((m) => `${c}_${m}`)),
     ...(b === 'amphawa' ? BOATS.map((x) => `br_amphawa_boat_${x}`) : []),
   ])];

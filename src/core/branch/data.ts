@@ -298,8 +298,12 @@ export function itemArt(b: BranchId, item: string): string {
 export function binArt(b: BranchId, item: string): string {
   if (item === ICE) return ICE_ART.bucket;
   const tray = BRANCHES[b].trays.indexOf(item);
-  return tray >= 0 ? `br_${b}_tray_${tray}` : itemArt(b, item);
+  // the rest have their own tray picture (docs/art-request-15)
+  return tray >= 0 ? `br_${b}_tray_${tray}` : `br_${b}_bin_${item}`;
 }
+
+/** A station's machine picture: short and wide, made to sit on its counter (docs/art-request-15). */
+export const machineArt = (b: BranchId, station: string): string => `br_${b}_machine_${station}`;
 
 /** The stations the dishes in `menu` need. */
 export function stationsFor(b: BranchId, menu: readonly string[]): Set<string> {

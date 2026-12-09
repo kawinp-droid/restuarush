@@ -51,7 +51,7 @@ export interface Box { x: number; y: number; w: number; h: number }
  * boiler's one picture per machine (empty for other stations).
  */
 export interface StationStand { st: StationDef; x: number; w: number; bins: Bin[]; slots: Spot[]; machine: Box | null; machines: Box[] }
-export interface PlateTable { x: number; w: number; bins: Bin[]; plates: Spot[]; trash: Spot & { h: number } }
+export interface PlateTable { x: number; w: number; bins: Bin[]; plates: Spot[]; trash: Spot & { h: number }; bottom: number }
 export interface BranchLayout { stations: StationStand[]; table: PlateTable; binW: number; scale: number }
 
 const plateGrid = (n: number): { cols: number; rows: number } => (n > 2 ? { cols: 2, rows: 2 } : { cols: Math.max(1, n), rows: 1 });
@@ -96,7 +96,7 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
     x += w;
   });
   const row = (n: number, cx: number, step: number): number[] => Array.from({ length: n }, (_, i) => cx + (i - (n - 1) / 2) * step);
-  const stations: StationStand[] = STANDS[b].flatMap((group) => group.filter((id) => id !== 'plates').map((id, gi): StationStand => {
+  const stations: StationStand[] = STANDS[b].flatMap((group) => group.filter((id) => id !== 'plates').map((id): StationStand => {
     const st = station(id);
     const { x: sx, w } = placed.get(id)!;
     const cx = sx + w / 2;
@@ -116,25 +116,18 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
     const slotY = SLOT_Y;
     const slotStep = Math.min(SLOT_STEP * scale, (w - PAD * 2) / n);
     const bottom = MACHINE_BOTTOM;
-    // two stations of one picture share it: the first draws it across the whole stand
-    const partner = group.length > 1 ? station(group[gi === 0 ? 1 : 0]) : null;
-    const shared = partner !== null && partner.pic === st.pic;
-    let machine: Box | null = { x: cx, y: (MACHINE_TOP + bottom) / 2, w: w - 8, h: bottom - MACHINE_TOP };
-    if (shared && gi > 0) machine = null;
-    else if (shared) {
-      const p = placed.get(partner.id)!;
-      const x0 = Math.min(sx, p.x), x1 = Math.max(sx + w, p.x + p.w);
-      machine = { x: (x0 + x1) / 2, y: machine.y, w: x1 - x0 - 8, h: machine.h };
-    }
+    const machine: Box = { x: cx, y: (MACHINE_TOP + bottom) / 2, w: w - 8, h: bottom - MACHINE_TOP };
     return { st, x: sx, w, bins, slots: row(n, cx, slotStep).map((spx) => ({ x: spx, y: slotY })), machine, machines: [] };
   }));
   const { x: px, w: pw } = placed.get('plates')!;
   const pcx = px + pw / 2;
   const binXs = row(binCols + extra, pcx, binStep);
-  const smallH = (BIN_H - 6) / 2;
-  const binYs = binRows > 1 ? [BIN_Y - BIN_H / 2 + smallH / 2, BIN_Y + BIN_H / 2 - smallH / 2] : [BIN_Y];
+  // two rows of trays keep their full height: the plate tray above gives up the room
+  const smallH = 100;
+  const binYs = binRows > 1 ? [BIN_Y - smallH - 6, BIN_Y] : [BIN_Y];
+  const bottom = binRows > 1 ? binYs[0] - smallH / 2 - 10 : TABLE_BOTTOM;
   const stepX = Math.min(PLATE_STEP * scale, (pw - PAD * 2) / grid.cols);
-  const ys = grid.rows > 1 ? [414, 520] : [470];
+  const ys = grid.rows > 1 ? [TABLE_TOP + (bottom - TABLE_TOP) * 0.28, TABLE_TOP + (bottom - TABLE_TOP) * 0.72] : [(TABLE_TOP + bottom) / 2];
   const platesAt: Spot[] = [];
   for (let r = 0; r < grid.rows; r++) for (const sx of row(grid.cols, pcx, stepX)) platesAt.push({ x: sx, y: ys[r] });
   return {
@@ -143,6 +136,7 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
       x: px, w: pw,
       bins: sauces.map((item, j) => ({ item, x: binXs[j % binCols], y: binYs[Math.floor(j / binCols)], h: binRows > 1 ? smallH : BIN_H })),
       plates: platesAt.slice(0, Math.max(1, plates)),
+      bottom,
       trash: trashInBox ? { x: binXs[binCols - 1], y: binYs[1], h: smallH } : { x: binXs[binXs.length - 1], y: BIN_Y, h: BIN_H },
     },
     binW: binStep - 6,

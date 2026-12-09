@@ -52,7 +52,9 @@ def max_side(key):
         return 300
     if '_station_' in key:
         return 460
-    if '_tray_' in key or key == 'br_ice_bucket':
+    if '_machine_' in key:
+        return 460
+    if '_tray_' in key or '_bin_' in key or key == 'br_ice_bucket':
         return 280
     if '_boat_' in key:
         return 520
@@ -236,6 +238,43 @@ def ice():
     print('ice pictures written')
 
 
+# art-request-15: the trays the six-tray sheets lacked, and short wide machines that sit on a counter
+EXTRA = {
+    'trays-A.jpg': ('bin', 'beach', ['coconut', 'seafood_sauce', 'tartar_lemon', 'sprinkles_cherry']),
+    'trays-B.jpg': ('bin', 'kyoto', ['egg_half', 'nori_scallion', 'takoyaki_sauce', 'katsuobushi', 'rice']),
+    'trays-C.jpg': ('bin', 'rooftop', ['cake_mix', 'red_syrup', 'blue_syrup', 'rosemary_garlic', 'cheese_grated', 'lemon', 'cream_sauce']),
+    'trays-D.jpg': ('bin', 'amphawa', ['morning_glory', 'shrimp', 'seafood_sauce', 'satay_sauce', 'thai_herbs', 'scallion_corn', 'sticky_rice']),
+    'machines-E.jpg': ('machine', 'beach', ['softserve', 'blender', 'fryer', 'grill']),
+    'machines-F.jpg': ('machine', 'kyoto', ['tea', 'boiler', 'takoyaki_pan', 'charcoal']),
+    'machines-G.jpg': ('machine', 'rooftop', ['bar', 'oven', 'pasta', 'steak_grill']),
+    'machines-H.jpg': ('machine', 'amphawa', ['boiler', 'griddle', 'fryer', 'charcoal', 'coconut_jar', 'dessert_case']),
+}
+
+
+def extra():
+    with open(cut.MANIFEST, encoding='utf-8') as f:
+        manifest = json.load(f)
+    for name, (kind, b, ids) in EXTRA.items():
+        path = os.path.join(SRC, name)
+        if not os.path.exists(path):
+            continue
+        im = cut.key_out(Image.open(path).convert('RGB'))
+        got = cut.split_columns(im, min_gap=12, min_w=80)
+        if len(got) != len(ids):
+            raise SystemExit(f'{name}: found {len(got)} pictures, expected {len(ids)}')
+        for i, img in zip(ids, got):
+            save(f'br_{b}_{kind}_{i}', img.crop(solid_bbox(img)), manifest)
+    with open(cut.MANIFEST, 'w', encoding='utf-8') as f:
+        json.dump(dict(sorted(manifest.items())), f, indent=1)
+        f.write('\n')
+    print('extra trays and machines written')
+
+
 if __name__ == '__main__':
     import sys
-    ice() if '--ice' in sys.argv else (main(), ice())
+    if '--ice' in sys.argv:
+        ice()
+    elif '--extra' in sys.argv:
+        extra()
+    else:
+        main(), ice(), extra()

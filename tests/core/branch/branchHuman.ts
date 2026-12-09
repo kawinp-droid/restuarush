@@ -33,7 +33,7 @@ const fits = (k: Kitchen, i: number, dish: string): boolean => {
 };
 
 /** A boat the finger can still reach (its drop zone is on screen). */
-const reachable = (k: Kitchen, o: Order): boolean => k.gimmick.kind !== 'drift' || o.x > 40 - DRIFT_DROP_PAD;
+const reachable = (k: Kitchen, o: Order): boolean => k.gimmick.kind !== 'drift' || o.x < 1240 + DRIFT_DROP_PAD;
 
 /** Parts on stations that are ready, or cooking, per part id. */
 function stock(k: Kitchen): { ready: Map<string, [string, number][]>; cooking: Map<string, number> } {
