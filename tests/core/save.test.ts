@@ -149,3 +149,20 @@ test('first-time tips (the critic, the phone) are saved once seen; unknown ones 
   expect(once.tips).toEqual(['critic']);
   expect(loadSave(store(JSON.stringify({ ...defaultSave(), tips: ['phone', 'bogus', 'phone'] }))).tips).toEqual(['phone']);
 });
+
+test('v0.7.1: a save from before the All Star fix uploads its ranking row again (to clear the copied time)', () => {
+  const raw = { ...defaultSave(), syncPending: false, contest: { ...defaultSave().contest, wins: 1, bestMs: 600000, allStarFixed: undefined, allStar: { ...defaultSave().contest.allStar, wins: 1, bestMs: 600000 } } };
+  const s = loadSave(store(JSON.stringify(raw)));
+  expect(s.contest.allStar.wins).toBe(0);
+  expect(s.syncPending).toBe(true);
+  // once fixed, loading again does not ask for another upload
+  expect(loadSave(store(JSON.stringify({ ...s, syncPending: false }))).syncPending).toBe(false);
+});
+
+test('v0.7.1: the All Star champion picture won only by the copied stats goes back to the default', () => {
+  const c = { ...defaultSave().contest, wins: 1, bestMs: 600000, allStarFixed: undefined, allStar: { ...defaultSave().contest.allStar, wins: 1, bestMs: 600000 } };
+  expect(loadSave(store(JSON.stringify({ ...defaultSave(), avatar: 'allstar_champion', contest: c }))).avatar).toBeNull();
+  // a real All Star champion keeps it
+  const real = { ...c, allStar: { ...c.allStar, wins: 1, bestMs: 550000 } };
+  expect(loadSave(store(JSON.stringify({ ...defaultSave(), avatar: 'allstar_champion', contest: real }))).avatar).toBe('allstar_champion');
+});

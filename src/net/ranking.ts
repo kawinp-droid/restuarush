@@ -94,8 +94,9 @@ export function syncShop(): Promise<boolean> {
       const upload = async () => {
         const { avatar, contest_ms, ...rest } = row;
         const send = async () => withTimeout(sb.from('shops').upsert({
-          id: await userId(sb), ...rest, ...(avatarColumn ? { avatar } : {}), // a time only once won (a contest time never goes away, so leaving it out loses nothing)
-          ...(contestColumn && contest_ms !== null ? { contest_ms } : {}),
+          id: await userId(sb), ...rest, ...(avatarColumn ? { avatar } : {}),
+          // null too: v0.7.1 cleared the All Star time v0.7.0 copied from the normal run, and the board must follow
+          ...(contestColumn ? { contest_ms } : {}),
         }));
         let r = await send();
         // a server without the newer columns: drop the one it names and send again (at most twice)

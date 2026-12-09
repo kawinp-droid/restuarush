@@ -117,6 +117,11 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.checkin = parseCheckin(raw.checkin);
   out.avatar = parseAvatar(raw.avatar);
   out.contest = parseContest(raw.contest);
+  // v0.7.1 cleared the All Star stats v0.7.0 copied: upload the row again so the copied time leaves the board
+  const rc = raw.contest as { allStarFixed?: unknown; allStar?: unknown } | undefined;
+  if (rc && typeof rc === 'object' && rc.allStar && rc.allStarFixed !== true) out.syncPending = true;
+  // the All Star champion picture needs a real All Star win
+  if (out.avatar === 'allstar_champion' && out.contest.allStar.wins === 0) out.avatar = null;
   out.branches = parseBranches(raw.branches);
   if (isCount(raw.savedAt)) out.savedAt = raw.savedAt;
   if (isCount(raw.syncedAt)) out.syncedAt = raw.syncedAt;

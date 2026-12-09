@@ -51,6 +51,8 @@ export interface ContestSave extends ContestRun {
   mode: ContestMode;
   /** All Star opened by the `?allstar=1` test link (before a normal win). */
   allStarOpen: boolean;
+  /** v0.7.1: the All Star stats that v0.7.0 copied from the normal run have been cleared (once). */
+  allStarFixed: boolean;
 }
 
 export const defaultRun = (): ContestRun => ({
@@ -58,7 +60,7 @@ export const defaultRun = (): ContestRun => ({
 });
 
 export const defaultContest = (): ContestSave => ({
-  ...defaultRun(), seen: false, open: false, tips: [], allStar: defaultRun(), mode: 'normal', allStarOpen: false,
+  ...defaultRun(), seen: false, open: false, tips: [], allStar: defaultRun(), mode: 'normal', allStarOpen: false, allStarFixed: true,
 });
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -94,9 +96,13 @@ export function parseContest(raw: unknown): ContestSave {
   if (Array.isArray(r.tips)) out.tips = r.tips.filter((x): x is string => typeof x === 'string');
   if (r.mode === 'allStar') out.mode = 'allStar';
   if (typeof r.allStarOpen === 'boolean') out.allStarOpen = r.allStarOpen;
-  // a save from before v0.7.0: its wins (on the old, hard numbers) become All Star wins, once
   if (typeof r.allStar === 'object' && r.allStar !== null) out.allStar = parseRun(r.allStar);
-  else out.allStar = { ...defaultRun(), wins: out.wins, bestMs: out.bestMs };
+  // v0.7.0 copied the normal wins and best time into All Star; v0.7.1 starts All Star from zero.
+  // A save still holding that copy (the very same numbers, not yet fixed) loses it, once.
+  if (r.allStarFixed !== true && out.allStar.wins > 0 && out.allStar.wins === out.wins && out.allStar.bestMs === out.bestMs) {
+    out.allStar = { ...out.allStar, wins: 0, bestMs: null };
+  }
+  out.allStarFixed = true;
   return out;
 }
 
