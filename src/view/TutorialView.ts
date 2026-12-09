@@ -76,6 +76,23 @@ export class TutorialView {
     this.drawBubble(t('tut.doneTitle'), t('tut.doneBody'), 830, 640, [t('game.letsGo'), onGo], false);
   }
 
+  /** Nothing to point at for a moment (between dishes). */
+  hide(): void {
+    this.stopAnim();
+    this.hand.setVisible(false);
+    this.bubble?.destroy();
+    this.bubble = null;
+    this.key = '';
+  }
+
+  destroy(): void {
+    this.stopAnim();
+    this.hand.destroy();
+    this.ring.destroy();
+    this.bubble?.destroy();
+    this.bubble = null;
+  }
+
   /** The player touched something else: wiggle the hand towards the right place. */
   nudge(): void {
     if (!this.hand.visible) return;

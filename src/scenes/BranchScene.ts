@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
 import { BRANCHES, branchPart, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
 import { DRIFT_START_X } from '../core/branch/gimmicks';
+import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
 import {
   abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, take, tickKitchen, trash,
   PLATE_MAX, type Kitchen, type KitchenEvent, type Order,
@@ -18,6 +19,7 @@ import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { fit } from '../view/art';
 import { BIN_H, BLOCK_BOTTOM, BLOCK_TOP, branchLayout, COUNTER_Y, MACHINE_BOTTOM, MACHINE_TOP, SLOT_Y, KITCHEN_Y, type Bin, type BranchLayout } from '../view/branchLayout';
 import { makeSource, type DropTarget } from '../view/drag';
+import { TutorialView } from '../view/TutorialView';
 import { block, stretchPanel, tray, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
@@ -37,6 +39,8 @@ const BUBBLE_Y = 166;
 /** Amphawa: the middle of a boat's hull, in its order's container. */
 const BOAT_Y = CUST_Y + 34;
 
+/** A finger that wobbles less than this while tapping still taps (phones). */
+const TAP_SLOP = 44;
 const spotX = (spot: number, wave: boolean): number => (wave ? 120 + spot * 190 : 190 + spot * 260);
 
 /** The plate table: the main shop's steel counter. */
@@ -70,6 +74,8 @@ export class BranchScene extends Phaser.Scene {
   private tipLayer: Phaser.GameObjects.GameObject[] | null = null;
   private finished = false;
   private startIn = 0;
+  /** Hands-on first cook of new dishes, before the round (core/branch/guide). */
+  private guide: { view: TutorialView; list: string[]; dish: string; orderId: number; done: () => void; ending: boolean } | null = null;
   private lay!: BranchLayout;
 
   constructor() {
@@ -84,13 +90,14 @@ export class BranchScene extends Phaser.Scene {
     this.orders = new Map();
     this.pauseLayer = null;
     this.tipLayer = null;
+    this.guide = null;
     this.finished = false;
   }
 
   create(): void {
     centerView(this);
     // a tap is a tap until the finger moves this far (then it is a drag)
-    this.input.dragDistanceThreshold = 8;
+    this.input.dragDistanceThreshold = 12;
     const spec = branchLevelSpec(this.b, this.level);
     this.k = createKitchen(spec, branchStats(getSave(), this.b), (Date.now() ^ (this.level * 7919)) >>> 0);
     updateSave((s) => touchBranch(s, this.b, Date.now()));
@@ -102,7 +109,7 @@ export class BranchScene extends Phaser.Scene {
     this.buildHud();
     this.buildStations();
     this.buildPlates();
-    this.showTips(() => this.countIn());
+    this.showTips(() => this.startGuides(() => this.countIn()));
   }
 
   // ---------------- building ----------------
@@ -138,9 +145,9 @@ export class BranchScene extends Phaser.Scene {
   }
 
   /** A station's counter block, like the main shop's. */
-  private counterBlock(box: Box, c: { art: string; color: number }): void {
-    if (this.textures.exists(c.art)) stretchPanel(this, c.art, box, 0.55, [56, 56, 48, 78], 2);
-    else block(this.add.graphics().setDepth(2), box, c.color);
+  private counterBlock(box: Box, c: { art: string; color: number }, depth = 2): void {
+    if (this.textures.exists(c.art)) stretchPanel(this, c.art, box, 0.55, [56, 56, 48, 78], depth);
+    else block(this.add.graphics().setDepth(depth), box, c.color);
   }
 
   private buildStations(): void {
@@ -202,6 +209,7 @@ export class BranchScene extends Phaser.Scene {
           targets: () => this.plateTargets(),
           onDrop: (tgt) => this.slotToPlate(view, Number(tgt.id.split(':')[1])),
           onTap: () => this.tapSlot(view),
+          tapSlop: TAP_SLOP,
         });
       });
     }
@@ -210,11 +218,13 @@ export class BranchScene extends Phaser.Scene {
   private buildPlates(): void {
     const tb = this.lay.table;
     const blockTop = Math.min(BLOCK_TOP, tb.top - 12);
-    this.counterBlock([tb.x, blockTop, tb.w, BLOCK_BOTTOM - blockTop], TABLE);
+    // a plate tray raised over the shop counter is drawn in front of it, as the machines are
+    const up = blockTop < BLOCK_TOP ? 19 : 0;
+    this.counterBlock([tb.x, blockTop, tb.w, BLOCK_BOTTOM - blockTop], TABLE, 2 + up);
     // the plates sit on a tray inset in the counter, as in the main shop
     const box: Box = [tb.x + 8, tb.top, tb.w - 16, tb.bottom - tb.top];
-    if (this.textures.exists('tray')) stretchPanel(this, 'tray', box, 0.5, [52, 52, 50, 56], 3).setTint(shade(TABLE.color, 1.45));
-    else tray(this.add.graphics().setDepth(3), box, TABLE.color);
+    if (this.textures.exists('tray')) stretchPanel(this, 'tray', box, 0.5, [52, 52, 50, 56], 3 + up).setTint(shade(TABLE.color, 1.45));
+    else tray(this.add.graphics().setDepth(3 + up), box, TABLE.color);
     const step = tb.plates.length > 1 ? Math.abs(tb.plates[1].x - tb.plates[0].x) || 186 : 186;
     // a shorter plate tray (two rows of sauce trays below) takes smaller plates
     const rowH = (tb.bottom - tb.top) / (tb.plates.length > 2 ? 2 : 1);
@@ -222,10 +232,10 @@ export class BranchScene extends Phaser.Scene {
     tb.plates.forEach((spot, i) => {
       if (i >= this.k.plates.length) return;
       const { x, y } = spot;
-      if (this.textures.exists('plate')) fit(this.add.image(x, y + 10, 'plate'), pw, pw * 0.54).setDepth(4);
-      else this.add.graphics().setDepth(4).fillStyle(0xffffff, 1).fillEllipse(x, y + 10, pw, pw * 0.5);
-      const layer = this.add.container(x, y).setDepth(5);
-      const steam = text(this, x + pw / 2 - 12, y - 44, '♨', 30, '#ffffff', true).setVisible(false).setDepth(6);
+      if (this.textures.exists('plate')) fit(this.add.image(x, y + 10, 'plate'), pw, pw * 0.54).setDepth(4 + up);
+      else this.add.graphics().setDepth(4 + up).fillStyle(0xffffff, 1).fillEllipse(x, y + 10, pw, pw * 0.5);
+      const layer = this.add.container(x, y).setDepth(5 + up);
+      const steam = text(this, x + pw / 2 - 12, y - 44, '♨', 30, '#ffffff', true).setVisible(false).setDepth(6 + up);
       const view: PlateView = { x, y, w: pw, sig: '', layer, steam };
       this.plates.push(view);
       const zone = this.add.zone(x, y - 10, pw, 110).setInteractive({ useHandCursor: true });
@@ -235,6 +245,7 @@ export class BranchScene extends Phaser.Scene {
         targets: () => [...this.orderTargets(), this.binTarget()],
         onDrop: (tgt) => this.dropPlate(i, tgt),
         onTap: () => this.tapPlate(i),
+        tapSlop: TAP_SLOP,
       });
     });
     // the sauce box: one steel box of small pots in front of the table
@@ -242,7 +253,7 @@ export class BranchScene extends Phaser.Scene {
       const xs = tb.bins.map((b) => b.x);
       const ys = tb.bins.map((b) => b.y);
       const half = tb.binW / 2 + 6;
-      const g = this.add.graphics().setDepth(3);
+      const g = this.add.graphics().setDepth(3 + up);
       const x0 = Math.min(...xs) - half, x1 = Math.max(...xs) + half;
       const y0 = Math.min(...ys) - tb.bins[0].h / 2 - 6, y1 = Math.max(...ys) + tb.bins[0].h / 2 + 6;
       g.fillStyle(COLORS.ink, 0.9).fillRoundedRect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4, 14);
@@ -250,8 +261,8 @@ export class BranchScene extends Phaser.Scene {
     }
     for (const bin of tb.bins) this.buildBin(bin, true);
     const t = tb.trash;
-    if (this.textures.exists('trash_can')) fit(this.add.image(t.x, t.y, 'trash_can'), tb.binW, Math.min(t.h, 130)).setDepth(4);
-    else text(this, t.x, t.y, '🗑', 40, '#ffffff').setDepth(4);
+    if (this.textures.exists('trash_can')) fit(this.add.image(t.x, t.y, 'trash_can'), tb.binW, Math.min(t.h, 130)).setDepth(25);
+    else text(this, t.x, t.y, '🗑', 40, '#ffffff').setDepth(25);
   }
 
   /** A tray picture made fat: it fills its slot's width, stretched up to half as wide again as drawn. */
@@ -296,6 +307,7 @@ export class BranchScene extends Phaser.Scene {
       targets: () => [...this.slotTargets(it), ...(this.isPlatePart(it) ? this.plateTargets() : [])],
       onDrop: (tgt) => this.dropItem(it, tgt),
       onTap: () => this.tapItem(it),
+      tapSlop: TAP_SLOP,
     });
   }
 
@@ -331,7 +343,7 @@ export class BranchScene extends Phaser.Scene {
   }
 
   private plateGhost(i: number, x: number, y: number): Phaser.GameObjects.Image {
-    const dish = plateDish(this.k, i);
+    const dish = this.plateLooksDone(this.k.plates[i].parts);
     const key = dish ? `br_${this.b}_dish_${dish}` : '';
     if (key && this.textures.exists(key)) {
       const img = this.add.image(x, y, key);
@@ -359,7 +371,8 @@ export class BranchScene extends Phaser.Scene {
   private orderTargets(): DropTarget[] {
     return [...this.orders.values()].filter((v) => !v.leaving).map((v) => ({
       id: `order:${v.o.id}`,
-      bounds: () => (v.c.active ? new Phaser.Geom.Rectangle(v.c.x - 90, BUBBLE_Y - 50, 180, CUST_Y + 110 - BUBBLE_Y + 50) : null),
+      // the whole customer and their order bubble (beside the head on a boat) take the plate
+      bounds: () => (v.c.active ? new Phaser.Geom.Rectangle(v.c.x - 115, BUBBLE_Y - 60, v.boat ? 115 + 90 + v.bubble.getBounds().width : 230, CUST_Y + 120 - BUBBLE_Y + 60) : null),
     }));
   }
 
@@ -551,6 +564,90 @@ export class BranchScene extends Phaser.Scene {
     else next();
   }
 
+  // ---------------- first cook of a new dish ----------------
+
+  private startGuides(done: () => void): void {
+    const list = dishesToGuide(this.k.spec.menu, getSave().branches[this.b].tips);
+    if (list.length === 0) {
+      done();
+      return;
+    }
+    const view = new TutorialView(this, () => this.skipGuides(), () => undefined);
+    this.guide = { view, list, dish: '', orderId: -1, done, ending: false };
+    this.nextGuide();
+  }
+
+  private nextGuide(): void {
+    const g = this.guide!;
+    const dish = g.list.shift();
+    if (!dish) {
+      g.view.destroy();
+      this.guide = null;
+      endPractice(this.k);
+      this.draw();
+      g.done();
+      return;
+    }
+    const o = practiceOrder(this.k, dish);
+    Object.assign(g, { dish, orderId: o.id, ending: false });
+    this.addOrder(o.id);
+  }
+
+  /** Skip: every dish on this menu counts as learnt. */
+  private skipGuides(): void {
+    const g = this.guide;
+    if (!g || g.ending) return;
+    updateSave((sv) => this.k.spec.menu.reduce((acc, d) => seeBranchTip(acc, this.b, guideTipId(d)), sv));
+    this.leave(g.orderId, false);
+    g.list = [];
+    g.view.hide();
+    this.nextGuide();
+  }
+
+  private stepGuide(): void {
+    const g = this.guide!;
+    if (g.ending) return;
+    const s = guideStep(this.k, g.orderId);
+    const dishName = tx(`branch.dish.${g.dish}`);
+    if (!s) {
+      g.ending = true;
+      updateSave((sv) => seeBranchTip(sv, this.b, guideTipId(g.dish)));
+      g.view.hide();
+      this.toast(tx('branch.guide.done', { dish: dishName }), TXT.good, 330);
+      this.time.delayedCall(1500, () => this.nextGuide());
+      return;
+    }
+    // a whole drink out of a blender has its dish's name
+    const name = (it?: string) => (!it ? '' : it === ICE ? tx('branch.part.ice') : isPart(this.b, it) && branchPart(this.b, it).dishPic ? tx(`branch.dish.${BRANCHES[this.b].dishes.find((d) => d.parts.includes(it))!.id}`) : tx(`branch.part.${it}`));
+    g.view.show({
+      title: tx('branch.guide.title', { dish: dishName }),
+      text: tx(s.text, { item: name(s.item), station: s.station ? tx(`branch.station.${s.station}`) : '' }),
+      at: this.guidePoint(s.at),
+      to: s.to ? this.guidePoint(s.to) : undefined,
+      waiting: s.waiting,
+      info: false,
+      bubbleX: W - 340,
+      bubbleW: 600,
+    });
+  }
+
+  private guidePoint(at: GuideAt): { x: number; y: number } {
+    if ('bin' in at) {
+      const bin = [...this.lay.stations.flatMap((st) => st.bins), ...this.lay.table.bins].find((x) => x.item === at.bin);
+      return bin ? { x: bin.x, y: Math.min(bin.y - bin.h * 0.2, H - 70) } : { x: W / 2, y: H - 70 };
+    }
+    if ('slot' in at) {
+      const v = this.slots.find((x) => x.st.id === at.slot.station && x.i === at.slot.i);
+      return v ? { x: v.x, y: v.y } : { x: W / 2, y: SLOT_Y };
+    }
+    if ('plate' in at) {
+      const p = this.plates[at.plate];
+      return { x: p.x, y: p.y };
+    }
+    const v = this.orders.get(at.order);
+    return { x: v ? v.c.x : W / 2, y: CUST_Y };
+  }
+
   private countIn(): void {
     this.startIn = 1.2;
     const menu = this.k.spec.menu.map((d) => tx(`branch.dish.${d}`)).join(' · ');
@@ -564,6 +661,12 @@ export class BranchScene extends Phaser.Scene {
   update(_t: number, dms: number): void {
     if (this.finished || this.pauseLayer || this.tipLayer) return;
     const dt = dms / 1000;
+    if (this.guide) {
+      practiceTick(this.k, dt);
+      this.stepGuide();
+      this.draw();
+      return;
+    }
     if (this.startIn > 0) {
       this.startIn -= dt;
       this.draw();
@@ -681,11 +784,11 @@ export class BranchScene extends Phaser.Scene {
     v.steam.setVisible(p.hotLeft !== null);
     if (p.hotLeft !== null) v.steam.setAlpha(0.6 + 0.4 * Math.sin(this.time.now / 150));
     const ruined = plateRuined(this.k, i);
-    const sig = `${p.parts.join(',')}|${ruined}`;
+    const dish = this.plateLooksDone(p.parts);
+    const sig = `${p.parts.join(',')}|${ruined}|${dish}`;
     if (sig === v.sig) return;
     v.sig = sig;
     v.layer.removeAll(true);
-    const dish = dishOfParts(this.k, p.parts);
     if (dish) {
       v.layer.add(branchImage(this, 0, -14, `br_${this.b}_dish_${dish}`, v.w * 0.95, 104) as Obj);
       burst(this, v.x, v.y, 8);
@@ -697,6 +800,23 @@ export class BranchScene extends Phaser.Scene {
       });
       if (ruined) v.layer.add(text(this, 0, 0, '✕', 64, TXT.bad, true).setStroke('#2a1430', 8));
     }
+  }
+
+  /**
+   * The dish a plate shows as finished. Some dishes are inside bigger ones (shoyu ramen in tonkotsu):
+   * while a customer waits for the bigger one and nobody wants the smaller, the plate shows its parts
+   * (still being made) instead of the smaller dish's picture.
+   */
+  private plateLooksDone(parts: readonly string[]): string | null {
+    const dish = dishOfParts(this.k, parts);
+    if (!dish) return null;
+    const wanted = this.k.orders.flatMap((o) => o.dishes);
+    if (wanted.includes(dish)) return dish;
+    const fitsIn = (d: string): boolean => {
+      const rest = [...BRANCHES[this.b].dishes.find((x) => x.id === d)!.parts];
+      return rest.length > parts.length && parts.every((q) => { const j = rest.indexOf(q); if (j < 0) return false; rest.splice(j, 1); return true; });
+    };
+    return wanted.some(fitsIn) ? null : dish;
   }
 
   private moodKey(o: Order, mood: 'happy' | 'wait1' | 'wait2' | 'angry'): string {

@@ -98,6 +98,8 @@ export interface SourceOpts {
   canDrag?: () => boolean;
   /** A tap without dragging. */
   onTap?: () => void;
+  /** A drag shorter than this (px) that lands on no target counts as a tap (a wobbly finger). */
+  tapSlop?: number;
 }
 
 /** Drop target under a point: the nearest one whose (padded) box contains it. */
@@ -120,6 +122,13 @@ export function targetAt(targets: DropTarget[], x: number, y: number): DropTarge
 export function makeSource(scene: Phaser.Scene, obj: DragObj, opts: SourceOpts): void {
   let ghost: Phaser.GameObjects.Image | null = null;
   let dragged = false;
+  // one press makes at most one tap, however its events arrive
+  let tapped = false;
+  const tap = (): void => {
+    if (tapped) return;
+    tapped = true;
+    opts.onTap?.();
+  };
   const finger = createPointerOwner();
   // the copy rides a little above the finger so the finger does not hide it
   const LIFT = 34;
@@ -127,11 +136,12 @@ export function makeSource(scene: Phaser.Scene, obj: DragObj, opts: SourceOpts):
   obj.on('pointerdown', (p: Phaser.Input.Pointer) => {
     if (!finger.claim(p.id)) return;
     dragged = false;
+    tapped = false;
   });
   obj.on('pointerup', (p: Phaser.Input.Pointer) => {
     if (!finger.owns(p.id) || dragged) return;
     finger.release(p.id);
-    opts.onTap?.();
+    tap();
   });
   scene.input.on('pointerup', (p: Phaser.Input.Pointer) => { if (!dragged) finger.release(p.id); });
   obj.on('dragstart', (p: Phaser.Input.Pointer) => {
@@ -150,13 +160,22 @@ export function makeSource(scene: Phaser.Scene, obj: DragObj, opts: SourceOpts):
   obj.on('dragend', (p: Phaser.Input.Pointer) => {
     if (!finger.owns(p.id)) return;
     finger.release(p.id);
-    if (!dragged) return;
+    if (!dragged) {
+      // a wobble on something that cannot be dragged now (an empty machine) is still a tap
+      if (opts.tapSlop && p.getDistance() < opts.tapSlop) tap();
+      return;
+    }
     dragged = false;
     const g = ghost;
     ghost = null;
     if (!g) return;
     const hit = targetAt(opts.targets(), p.worldX, p.worldY - LIFT / 2);
     scene.tweens.killTweensOf(g);
+    if (!hit && opts.tapSlop && p.getDistance() < opts.tapSlop) {
+      g.destroy();
+      tap();
+      return;
+    }
     if (hit && opts.onDrop(hit)) {
       // dropped in: the real item appears there, the copy just pops away
       scene.tweens.add({ targets: g, scale: g.scale * 0.6, alpha: 0, duration: 120, onComplete: () => g.destroy() });

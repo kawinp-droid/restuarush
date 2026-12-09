@@ -1,3 +1,4 @@
+import { H } from './layout';
 import { BRANCHES, binsOf, type BranchId, type StationDef } from '../core/branch/data';
 
 /**
@@ -130,10 +131,12 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   const sStep = Math.min(BIN_MAX, (pw - PAD * 2) / (binCols + extra));
   const binXs = row(binCols + extra, pcx, sStep);
   // two rows of trays: shorter ones, under a shorter plate tray
+  // both rows wholly on screen, so the bottom one is as easy to tap as the top one
   const smallH = 92;
-  const binYs = binRows > 1 ? [BIN_Y - 68, BIN_Y + 28] : [BIN_Y];
+  const binYs = binRows > 1 ? [H - smallH * 1.5 - 12, H - smallH / 2 - 6] : [BIN_Y];
   const bottom = binRows > 1 ? binYs[0] - smallH / 2 - 6 : TABLE_BOTTOM;
-  const top = TABLE_TOP;
+  // and the plate tray rises over its counter a little (as a tall machine does) to keep the plates big
+  const top = Math.min(TABLE_TOP, bottom - 110);
   const stepX = Math.min(PLATE_STEP * scale, (pw - PAD * 2) / grid.cols);
   const ys = grid.rows > 1 ? [top + (bottom - top) * 0.28, top + (bottom - top) * 0.72] : [(top + bottom) / 2];
   const platesAt: Spot[] = [];
