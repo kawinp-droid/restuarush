@@ -36,6 +36,7 @@ const FALLBACK: Record<string, string[]> = {
   as_bg_spot: ['cut_bg_spotlight'],
   as_bg_judges: ['cut_bg_stage'],
   as_bg_ceremony: ['cut_bg_ceremony'],
+  as_bg_frame: ['cut_bg_frame'],
   as_badge: ['as_trophy', 'trophy'],
 };
 
@@ -46,7 +47,7 @@ export const ALLSTAR_ART_KEYS: readonly string[] = [
   'as_player', ...TEAM.map((t) => `as_${t}`),
   'as_player_intro', ...TEAM.map((t) => `as_${t}_intro`),
   'as_player_cook', ...TEAM.map((t) => `as_${t}_cook`),
-  'as_bg_gate', 'as_bg_runway', 'as_bg_spot', 'as_bg_judges', 'as_bg_ceremony',
+  'as_bg_gate', 'as_bg_runway', 'as_bg_spot', 'as_bg_judges', 'as_bg_ceremony', 'as_bg_frame',
   'as_player_trophy', 'as_player_shock',
   ...CHEFS.flatMap((c) => [`as_chef_${c}_clap`, `as_chef_${c}_point`]),
   'as_trophy', 'as_champion_frame', 'avatar_allstar_champion', 'as_badge',

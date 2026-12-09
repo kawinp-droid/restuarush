@@ -61,3 +61,32 @@ test('each branch has a 4-shot opening of 10–15 s whose pictures are all cut',
     expect(shots[2].layers.filter((l) => l.key.includes('_cust_')), b).toHaveLength(1);
   }
 });
+
+test('All Star opening: 9 panels, four teammates one per panel, then the judges and the line-up', () => {
+  const o = CUTSCENES.as_opening;
+  expect(o).toHaveLength(9);
+  expect(o[0].bg).toBe('as_bg_gate');
+  expect(o[1].layers.map((l) => l.key)).toEqual(['as_player']);
+  for (const [i, tm] of ['tm1', 'tm2', 'tm3', 'tm4'].entries()) {
+    expect(o[2 + i].layers.map((l) => l.key)).toEqual([`as_${tm}_intro`]);
+    expect(o[2 + i].say?.textKey).toBe(`contest.as.cut.${tm}`);
+  }
+  expect(o[6].layers.map((l) => l.key)).toEqual(['as_player_intro']);
+  expect(o[7].bg).toBe('as_bg_judges');
+  expect(o[7].layers.map((l) => l.key)).toEqual(['as_chef_fr_idle', 'as_chef_jp_idle', 'as_chef_th_idle']);
+  expect(o[8].fx).toEqual(expect.arrayContaining(['fireworks', 'confetti']));
+  expect(totalSec(o)).toBeLessThanOrEqual(30);
+});
+
+test('All Star elimination and champion use only All Star pictures (which fall back until cut)', () => {
+  const all = new Set(CONTEST_ART_KEYS);
+  for (const id of ['as_opening', 'as_elimination', 'as_champion'] as const) {
+    for (const tm of ['tm1', 'tm2', 'tm3', 'tm4']) {
+      for (const k of cutsceneKeys(id, { tm })) {
+        expect(all.has(k), k).toBe(true);
+        expect(k.startsWith('as_') || k.includes('allstar'), `${id}: ${k}`).toBe(true);
+      }
+    }
+  }
+  expect(CUTSCENES.as_champion.map((s) => s.say?.textKey).filter(Boolean)).toContain('contest.as.cut.c3');
+});

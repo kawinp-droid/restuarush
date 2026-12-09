@@ -35,8 +35,10 @@ export interface Shot {
 }
 
 import { BRANCHES, BRANCH_IDS, type BranchId } from '../branch/data';
+import { castKey } from './cast';
 
-export type CutsceneId = 'opening' | 'elimination' | 'champion' | `branch_${BranchId}`;
+export type CutsceneId = 'opening' | 'elimination' | 'champion' | AllStarCutsceneId | `branch_${BranchId}`;
+export type AllStarCutsceneId = 'as_opening' | 'as_elimination' | 'as_champion';
 
 const TEAM = ['tm1', 'tm2', 'tm3', 'tm4'];
 const CHEFS = ['fr', 'jp', 'th'] as const;
@@ -107,7 +109,68 @@ const BRANCH_CUTS = Object.fromEntries(BRANCH_IDS.map((b) => [`branch_${b}`, bra
 
 export const isBranchCutscene = (id: CutsceneId): id is `branch_${BranchId}` => id.startsWith('branch_');
 
-export const CUTSCENES: Record<CutsceneId, Shot[]> = {
+/**
+ * All Star's opening (the first time All Star is entered): the arena, the player walking in, each
+ * veteran teammate called out in a spotlight, the player's own intro, the legends at the judges'
+ * table one by one, then everyone lined up under fireworks. `{shop}` is the shop's name.
+ */
+const AS_TEAM_INTRO: Shot[] = TEAM.map((tm) => ({
+  bg: 'as_bg_spot',
+  layers: [{ key: `as_${tm}_intro`, from: { x: 640, y: 560 }, to: { x: 640, y: 420 }, w: 300, h: 420 }],
+  camera: { zoomFrom: 1.12, zoomTo: 1 },
+  say: { who: '', textKey: `contest.as.cut.${tm}` },
+  fx: ['spotlight'],
+  sec: 2.2,
+}));
+
+const AS_OPENING: Shot[] = [
+  // 1. the arena from outside at night
+  { bg: 'as_bg_gate', layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: 'contest.as.cut.o1' }, fx: ['fireworks'], sec: 3 },
+  // 2. the player walks up the runway in the new outfit
+  {
+    bg: 'as_bg_runway',
+    layers: [{ key: 'as_player', from: { x: -160, y: 460 }, to: { x: 640, y: 460 }, w: 230, h: 340 }],
+    camera: { zoomFrom: 1, zoomTo: 1.08, panX: -30 },
+    say: { who: '', textKey: 'contest.as.cut.o2' },
+    sec: 2.8,
+  },
+  // 3-6. the four veterans, one by one
+  ...AS_TEAM_INTRO,
+  // 7. the player's own intro
+  {
+    bg: 'as_bg_spot',
+    layers: [{ key: 'as_player_intro', from: { x: 640, y: 560 }, to: { x: 640, y: 420 }, w: 300, h: 420 }],
+    camera: { zoomFrom: 1.15, zoomTo: 1 },
+    say: { who: '', textKey: 'contest.as.cut.you' },
+    fx: ['spotlight', 'flash'],
+    sec: 2.6,
+  },
+  // 8. the judges' table lights up: the three legends, one after another
+  {
+    bg: 'as_bg_judges',
+    layers: CHEFS.map((c, i) => ({ key: `as_chef_${c}_idle`, from: { x: 380 + i * 260, y: 760 }, to: { x: 380 + i * 260, y: 430 }, w: 200, h: 300, delay: i * 0.7 })),
+    say: { who: '', textKey: 'contest.as.cut.judges' },
+    sec: 3.4,
+  },
+  // 9. all five on the arena floor: fireworks and confetti
+  {
+    bg: 'allstar_bg',
+    layers: ['as_tm1', 'as_tm2', 'as_player', 'as_tm3', 'as_tm4'].map((key, i) => ({ key, to: { x: 260 + i * 190, y: 470 }, w: 160, h: 240, bob: true })),
+    say: { who: '', textKey: 'contest.as.cut.go' },
+    fx: ['fireworks', 'confetti', 'shake'],
+    sec: 3,
+  },
+];
+
+/** A normal cutscene's panels with the All Star cast, arena and ceremony. */
+const toAllStar = (shots: Shot[], bg: Record<string, string>, say: Record<string, string>): Shot[] => shots.map((s) => ({
+  ...s,
+  bg: bg[s.bg] ?? castKey('allStar', s.bg),
+  layers: s.layers.map((l) => ({ ...l, key: l.key === '{tm}' ? 'as_{tm}' : castKey('allStar', l.key) })),
+  ...(s.say ? { say: { ...s.say, textKey: say[s.say.textKey] ?? s.say.textKey } } : {}),
+}));
+
+const BASE: Record<Exclude<CutsceneId, AllStarCutsceneId>, Shot[]> = {
   ...BRANCH_CUTS,
   opening: [
     // 1. a spotlight on the kitchen door, the event's name
@@ -195,6 +258,17 @@ export const CUTSCENES: Record<CutsceneId, Shot[]> = {
     },
   ],
 };
+
+export const CUTSCENES: Record<CutsceneId, Shot[]> = {
+  ...BASE,
+  as_opening: AS_OPENING,
+  as_elimination: toAllStar(BASE.elimination, {}, {}),
+  as_champion: toAllStar(BASE.champion, { cut_bg_spotlight: 'as_bg_spot', cut_bg_ceremony: 'as_bg_ceremony', cut_bg_frame: 'as_bg_frame' }, {
+    'contest.cut.c2': 'contest.as.cut.c2', 'contest.cut.c3': 'contest.as.cut.c3', 'contest.cut.c5': 'contest.as.cut.c5',
+  }),
+};
+
+export const isAllStarCutscene = (id: CutsceneId): id is AllStarCutsceneId => id.startsWith('as_');
 
 export const totalSec = (shots: readonly Shot[]): number => shots.reduce((a, s) => a + s.sec, 0);
 

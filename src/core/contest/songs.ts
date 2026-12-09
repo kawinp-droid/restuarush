@@ -8,6 +8,6 @@ export interface ContestScreen {
 /** The song (public/audio) for a contest screen: lobby between rounds, battle in the kitchen, champion on a win. */
 export function contestSong(at: ContestScreen): string {
   if (at.screen === 'kitchen') return 'contest_battle.mp3';
-  if (at.won || at.cutscene === 'champion') return 'contest_champion.mp3';
+  if (at.won || at.cutscene === 'champion' || at.cutscene === 'as_champion') return 'contest_champion.mp3';
   return 'contest_lobby.mp3';
 }
