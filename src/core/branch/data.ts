@@ -3,21 +3,27 @@
  *
  * A dish is 1–4 parts dropped on a plate in any order. A part comes from a station (cooked from an
  * input taken off a tray or out of a pot), straight off a tray, or out of a small pot on the counter.
- * Parts are listed in the order of the `*_ingredients` sheet (picture i = parts[i]); tray items that
- * are not parts (raw battered fish, raw noodles…) show with their tray's picture.
+ * Tray items that are not parts (raw battered fish, raw noodles…) show with their tray's picture.
+ *
+ * The ways to play copy the main shop so a player already knows them: a grill cooks and then burns
+ * (no flipping), a fryer/boiler gives portions, an oven bakes, a drink machine is tapped and fills by
+ * itself, a case is taken from, and a blender blends once ice and one flavour are both dropped in.
  */
 export type BranchId = 'beach' | 'kyoto' | 'rooftop' | 'amphawa';
 export const BRANCH_IDS: readonly BranchId[] = ['beach', 'kyoto', 'rooftop', 'amphawa'];
 
-/** The main shop's ways to play: place–flip–take, load–wait–take portions, bake, fill a cup, hold, take from a case. */
-export type StationKind = 'grill' | 'batch' | 'oven' | 'fill' | 'hold' | 'shelf';
+/** Ways to play: put on–take, load–take portions, bake, tap to fill, take from a case, ice + flavour to blend. */
+export type StationKind = 'grill' | 'batch' | 'oven' | 'fill' | 'shelf' | 'blend';
+
+/** What a blender needs besides its flavour. */
+export const ICE = 'ice';
 
 export interface StationDef {
   id: string;
   kind: StationKind;
-  /** Cook spots (grill/oven), pots (batch) or levers (fill/hold/shelf: one per thing it makes). */
+  /** Cook spots (grill/oven), pots (batch), jugs (blend) or taps (fill/shelf: one per thing it makes). */
   slots: number;
-  /** Seconds to cook a side (grill), the whole part (oven/batch), fill a cup or hold the lever. */
+  /** Seconds to cook (grill/oven/batch), fill a cup or blend. */
   cookSec: number;
   /** Seconds a done part waits before it burns; null = never burns. */
   burnSec: number | null;
@@ -31,11 +37,16 @@ export interface PartDef {
   id: string;
   /** A station id, `'tray'` (one of the six trays) or `'pot'` (a small pot on the counter). */
   from: string;
-  /** For a part a grill/oven/batch station cooks: the item loaded into it. */
+  /** For a part a grill/oven/batch/blend station makes: the item loaded into it (a blender's flavour). */
   input?: string;
+  /** A whole drink out of the blender: drawn with its dish's picture. */
+  dishPic?: boolean;
 }
 
 export interface DishDef { id: string; parts: readonly string[]; price: number; hot: boolean; quick: boolean }
+
+/** Where things are kept: per station id the bins along its front, and 'plates' for the sauce box. */
+export type Bins = Readonly<Record<string, readonly string[]>>;
 
 export type Gimmick = 'wave' | 'hot' | 'vip' | 'drift';
 
@@ -48,8 +59,10 @@ export interface BranchDef {
   parts: readonly PartDef[];
   /** What each of the six trays gives, left to right (a part, or a raw item for a station). */
   trays: readonly string[];
-  /** Raw items kept in a pot (not on a tray), each drawn with the picture of the part it becomes. */
+  /** Raw items kept in a pot (not on a tray), each drawn with the picture `br_<b>_part_<value>`. */
   potRaws?: Readonly<Record<string, string>>;
+  /** Every tray and pot item in exactly one bin: under the station it is for, or in the sauce box. */
+  bins: Bins;
   dishes: readonly DishDef[];
   /** The 9 dish ids in the order they open. */
   unlockOrder: readonly string[];
@@ -64,19 +77,22 @@ const GRILL = { cookSec: 4, burnSec: 5 } as const;
 const OVEN = { cookSec: 6, burnSec: 5 } as const;
 const BATCH = { cookSec: 5, burnSec: null } as const;
 const FILL = { cookSec: 3, burnSec: null } as const;
-const HOLD = { cookSec: 2, burnSec: null } as const;
 const SHELF = { cookSec: 0, burnSec: null } as const;
+const BLEND = { cookSec: 3, burnSec: null } as const;
 /** Portions a batch load gives. */
 export const BATCH_PORTIONS = 3;
 
 const st = (id: string, kind: StationKind, pic: number, makes: string[], slots?: number): StationDef => {
-  const t = { grill: GRILL, oven: OVEN, batch: BATCH, fill: FILL, hold: HOLD, shelf: SHELF }[kind];
+  const t = { grill: GRILL, oven: OVEN, batch: BATCH, fill: FILL, shelf: SHELF, blend: BLEND }[kind];
   const n = slots ?? (kind === 'grill' || kind === 'oven' ? 2 : kind === 'batch' ? 1 : makes.length);
   return { id, kind, pic, makes, slots: n, cookSec: t.cookSec, burnSec: t.burnSec };
 };
 const p = (id: string, from: string, input?: string): PartDef => (input ? { id, from, input } : { id, from });
-const dish = (id: string, parts: string[], flags: { hot?: boolean; quick?: boolean } = {}): DishDef => ({
-  id, parts, price: PART_PRICE * parts.length, hot: !!flags.hot, quick: !!flags.quick,
+/** A drink the blender makes whole from `flavour` (and ice). */
+const drink = (id: string, from: string, flavour: string): PartDef => ({ id, from, input: flavour, dishPic: true });
+/** `work` = how many parts the dish is worth (a blended drink is two: the ice and the flavour). */
+const dish = (id: string, parts: string[], flags: { hot?: boolean; quick?: boolean; work?: number } = {}): DishDef => ({
+  id, parts, price: PART_PRICE * (flags.work ?? parts.length), hot: !!flags.hot, quick: !!flags.quick,
 });
 const custs = (b: BranchId): string[] => [1, 2, 3, 4].map((n) => `br_${b}_cust_${n}`);
 
@@ -86,25 +102,31 @@ const beach: BranchDef = {
   stations: [
     st('grill', 'grill', 1, ['grilled_shrimp', 'grilled_squid']),
     st('fryer', 'batch', 2, ['fried_fish', 'fries'], 2),
-    st('blender', 'fill', 3, ['cup'], 2),
-    st('softserve', 'hold', 4, ['softserve_vanilla', 'softserve_thaitea']),
+    st('blender', 'blend', 3, ['mango_smoothie', 'strawberry_smoothie', 'coconut_shake'], 2),
+    st('softserve', 'fill', 4, ['softserve_vanilla', 'softserve_thaitea']),
   ],
   parts: [
     p('shrimp_raw', 'tray'), p('grilled_shrimp', 'grill', 'shrimp_raw'), p('squid_raw', 'tray'), p('grilled_squid', 'grill', 'squid_raw'),
     p('seafood_sauce', 'pot'), p('fried_fish', 'fryer', 'fish_battered'), p('fries', 'fryer', 'fries_raw'), p('tartar_lemon', 'pot'),
-    p('mango', 'tray'), p('strawberry', 'tray'), p('coconut', 'pot'), p('cup', 'blender'),
-    p('waffle_cone', 'pot'), p('softserve_vanilla', 'softserve'), p('softserve_thaitea', 'softserve'), p('sprinkles_cherry', 'pot'),
+    p('mango', 'tray'), p('strawberry', 'tray'),
+    drink('mango_smoothie', 'blender', 'mango'), drink('strawberry_smoothie', 'blender', 'strawberry'), drink('coconut_shake', 'blender', 'coconut'),
+    p('softserve_vanilla', 'softserve'), p('softserve_thaitea', 'softserve'), p('sprinkles_cherry', 'pot'),
   ],
   trays: ['shrimp_raw', 'squid_raw', 'fish_battered', 'fries_raw', 'mango', 'strawberry'],
+  potRaws: { coconut: 'coconut', [ICE]: ICE },
+  bins: {
+    grill: ['shrimp_raw', 'squid_raw'], fryer: ['fish_battered', 'fries_raw'], blender: [ICE, 'mango', 'strawberry', 'coconut'], softserve: [],
+    plates: ['seafood_sauce', 'tartar_lemon', 'sprinkles_cherry'],
+  },
   dishes: [
     dish('grilled_seafood', ['grilled_shrimp', 'grilled_squid', 'seafood_sauce']),
     dish('fish_chips', ['fried_fish', 'fries', 'tartar_lemon']),
     dish('seafood_platter', ['grilled_shrimp', 'grilled_squid', 'fried_fish', 'seafood_sauce']),
-    dish('mango_smoothie', ['cup', 'mango'], { quick: true }),
-    dish('strawberry_smoothie', ['cup', 'strawberry'], { quick: true }),
-    dish('coconut_shake', ['cup', 'coconut'], { quick: true }),
-    dish('vanilla_softserve', ['waffle_cone', 'softserve_vanilla', 'sprinkles_cherry'], { quick: true }),
-    dish('thaitea_softserve', ['waffle_cone', 'softserve_thaitea'], { quick: true }),
+    dish('mango_smoothie', ['mango_smoothie'], { quick: true, work: 2 }),
+    dish('strawberry_smoothie', ['strawberry_smoothie'], { quick: true, work: 2 }),
+    dish('coconut_shake', ['coconut_shake'], { quick: true, work: 2 }),
+    dish('vanilla_softserve', ['softserve_vanilla', 'sprinkles_cherry'], { quick: true }),
+    dish('thaitea_softserve', ['softserve_thaitea'], { quick: true, work: 2 }),
     dish('tropical_sundae', ['softserve_vanilla', 'mango', 'strawberry', 'sprinkles_cherry']),
   ],
   unlockOrder: ['mango_smoothie', 'grilled_seafood', 'strawberry_smoothie', 'thaitea_softserve', 'fish_chips', 'coconut_shake', 'vanilla_softserve', 'seafood_platter', 'tropical_sundae'],
@@ -126,6 +148,10 @@ const kyoto: BranchDef = {
     p('yakitori_grilled', 'charcoal', 'chicken_skewer_raw'), p('matcha_bowl', 'tea'), p('tea_cup', 'tea'), p('dango', 'tray'),
   ],
   trays: ['noodles_raw', 'chashu', 'octopus_diced', 'eel_raw', 'chicken_skewer_raw', 'dango'],
+  bins: {
+    tea: ['dango'], boiler: ['noodles_raw', 'chashu'], takoyaki_pan: ['octopus_diced'], charcoal: ['eel_raw', 'chicken_skewer_raw'],
+    plates: ['egg_half', 'nori_scallion', 'takoyaki_sauce', 'katsuobushi', 'rice'],
+  },
   dishes: [
     dish('tonkotsu_ramen', ['ramen_noodles', 'chashu', 'egg_half', 'nori_scallion'], { hot: true }),
     dish('shoyu_ramen', ['ramen_noodles', 'chashu', 'nori_scallion'], { hot: true }),
@@ -133,8 +159,8 @@ const kyoto: BranchDef = {
     dish('takoyaki', ['takoyaki_balls', 'takoyaki_sauce', 'katsuobushi'], { hot: true }),
     dish('unadon', ['rice', 'eel_grilled'], { hot: true }),
     dish('yakitori', ['yakitori_grilled', 'yakitori_grilled'], { hot: true }),
-    dish('matcha', ['matcha_bowl'], { quick: true }),
-    dish('hojicha_latte', ['tea_cup'], { quick: true }),
+    dish('matcha', ['matcha_bowl'], { quick: true, work: 2 }),
+    dish('hojicha_latte', ['tea_cup'], { quick: true, work: 2 }),
     dish('tricolor_dango', ['dango'], { quick: true }),
   ],
   unlockOrder: ['shoyu_ramen', 'matcha', 'tricolor_dango', 'yakitori', 'tonkotsu_ramen', 'hojicha_latte', 'takoyaki', 'miso_ramen', 'unadon'],
@@ -148,16 +174,20 @@ const rooftop: BranchDef = {
     st('steak_grill', 'grill', 0, ['wagyu_seared']),
     st('oven', 'oven', 1, ['lobster_baked', 'lava_cake']),
     st('pasta', 'batch', 2, ['pasta']),
-    st('bar', 'fill', 3, ['cocktail_glass']),
+    st('bar', 'blend', 3, ['rose_mocktail', 'blue_mocktail'], 2),
   ],
   parts: [
     p('wagyu_raw', 'tray'), p('wagyu_seared', 'steak_grill', 'wagyu_raw'), p('rosemary_garlic', 'pot'), p('asparagus', 'tray'),
     p('lobster_raw', 'tray'), p('lobster_baked', 'oven', 'lobster_raw'), p('cheese_grated', 'pot'), p('lemon', 'pot'),
-    p('pasta', 'pasta', 'pasta_raw'), p('truffle', 'tray'), p('cream_sauce', 'pot'), p('cocktail_glass', 'bar'),
-    p('red_syrup', 'pot'), p('blue_syrup', 'pot'), p('lava_cake', 'oven', 'cake_mix'), p('gold_berry', 'tray'),
+    p('pasta', 'pasta', 'pasta_raw'), p('truffle', 'tray'), p('cream_sauce', 'pot'),
+    drink('rose_mocktail', 'bar', 'red_syrup'), drink('blue_mocktail', 'bar', 'blue_syrup'), p('lava_cake', 'oven', 'cake_mix'), p('gold_berry', 'tray'),
   ],
   trays: ['wagyu_raw', 'lobster_raw', 'pasta_raw', 'truffle', 'asparagus', 'gold_berry'],
-  potRaws: { cake_mix: 'lava_cake' },
+  potRaws: { cake_mix: 'lava_cake', red_syrup: 'red_syrup', blue_syrup: 'blue_syrup', [ICE]: ICE },
+  bins: {
+    steak_grill: ['wagyu_raw', 'asparagus'], oven: ['lobster_raw', 'cake_mix', 'gold_berry'], pasta: ['pasta_raw', 'truffle'], bar: [ICE, 'red_syrup', 'blue_syrup'],
+    plates: ['rosemary_garlic', 'cheese_grated', 'lemon', 'cream_sauce'],
+  },
   dishes: [
     dish('wagyu_steak', ['wagyu_seared', 'asparagus', 'rosemary_garlic']),
     dish('fillet_mash', ['wagyu_seared', 'cream_sauce']),
@@ -165,8 +195,8 @@ const rooftop: BranchDef = {
     dish('lobster_thermidor', ['lobster_baked', 'cheese_grated']),
     dish('truffle_pasta', ['pasta', 'truffle', 'cream_sauce', 'cheese_grated']),
     dish('caviar_scallops', ['truffle', 'lemon']),
-    dish('rose_mocktail', ['cocktail_glass', 'red_syrup'], { quick: true }),
-    dish('blue_mocktail', ['cocktail_glass', 'blue_syrup'], { quick: true }),
+    dish('rose_mocktail', ['rose_mocktail'], { quick: true, work: 2 }),
+    dish('blue_mocktail', ['blue_mocktail'], { quick: true, work: 2 }),
     dish('lava_cake', ['lava_cake', 'gold_berry']),
   ],
   unlockOrder: ['wagyu_steak', 'blue_mocktail', 'rose_mocktail', 'fillet_mash', 'caviar_scallops', 'lobster_thermidor', 'truffle_pasta', 'lava_cake', 'surf_turf'],
@@ -192,6 +222,10 @@ const amphawa: BranchDef = {
     p('coconut_milk', 'coconut_jar'), p('scallion_corn', 'pot'), p('sticky_rice', 'pot'), p('khanom_krok', 'dessert_case'),
   ],
   trays: ['noodles_raw', 'pork_raw', 'oysters_raw', 'cockles_raw', 'skewers_raw', 'lod_chong'],
+  bins: {
+    boiler: ['noodles_raw', 'pork_raw'], griddle: ['oysters_raw'], fryer: [], charcoal: ['cockles_raw', 'skewers_raw'], coconut_jar: ['lod_chong'], dessert_case: [],
+    plates: ['morning_glory', 'shrimp', 'seafood_sauce', 'satay_sauce', 'thai_herbs', 'scallion_corn', 'sticky_rice'],
+  },
   dishes: [
     dish('boat_noodles', ['noodles', 'pork_meatball', 'morning_glory', 'pork_cracklings']),
     dish('hoi_tod', ['oysters_mussels', 'scallion_corn']),
@@ -240,12 +274,19 @@ export function stationOf(b: BranchId, part: string): string | null {
 /** The items the six trays give. */
 export const trayItems = (b: BranchId): readonly string[] => BRANCHES[b].trays;
 
-/** What the pots on the counter give: parts, then raw items for a station. */
+/** What the pots give: parts, then raw items for a station (ice too). */
 export const potItems = (b: BranchId): string[] => [...BRANCHES[b].parts.filter((x) => x.from === 'pot').map((x) => x.id), ...Object.keys(BRANCHES[b].potRaws ?? {})];
 
-/** The picture of anything the player can hold: a part's own, a tray item's tray, a pot raw's part. */
+/** The bins along a station's front, or the sauce box's ('plates'). */
+export const binsOf = (b: BranchId, at: string): readonly string[] => BRANCHES[b].bins[at] ?? [];
+
+/** The ice bucket and a scoop of ice (every branch with a blender shares them). */
+export const ICE_ART = { bucket: 'br_ice_bucket', scoop: 'br_ice' } as const;
+
+/** The picture of anything the player can hold: a part's own (a drink's dish), a tray item's tray, a pot raw's part. */
 export function itemArt(b: BranchId, item: string): string {
-  if (isPart(b, item)) return `br_${b}_part_${item}`;
+  if (item === ICE) return ICE_ART.scoop;
+  if (isPart(b, item)) return branchPart(b, item).dishPic ? `br_${b}_dish_${item}` : `br_${b}_part_${item}`;
   const tray = BRANCHES[b].trays.indexOf(item);
   if (tray >= 0) return `br_${b}_tray_${tray}`;
   const like = BRANCHES[b].potRaws?.[item];

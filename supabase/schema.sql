@@ -7,8 +7,8 @@ create table if not exists public.shops (
   stars         int         not null default 0 check (stars >= 0),
   best_level    int         not null default 0 check (best_level >= 0),
   endless_total bigint      not null default 0 check (endless_total >= 0),
-  updated_at    timestamptz not null default now(),
-  constraint stars_fit_levels check (stars <= 3 * best_level)
+  updated_at    timestamptz not null default now()
+  -- no cap on stars per main level: branch stars (v0.6.0) add to stars but not to best_level
 );
 
 -- name: 16 visible characters in the game; Thai vowel and tone marks are extra code points, so the

@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
-import { BRANCHES, branchPart, isPart, itemArt, potItems, stationsFor, trayItems, type BranchId, type StationDef } from '../core/branch/data';
+import { BRANCHES, branchPart, ICE, ICE_ART, isPart, itemArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
 import { DRIFT_START_X } from '../core/branch/gimmicks';
 import {
-  abandonRound, addToPlate, binPlate, createKitchen, dishOfParts, flip, hold, load, outputOf, plateDish, plateRuined, roundStars, serve, take, tickKitchen, trash,
+  abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, take, tickKitchen, trash,
   PLATE_MAX, type Kitchen, type KitchenEvent, type Order,
 } from '../core/branch/kitchen';
 import { branchLevelSpec } from '../core/branch/levels';
@@ -15,7 +15,10 @@ import { syncShop } from '../net/ranking';
 import { playSong, stopMusic, musicJingle } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
+import { fit } from '../view/art';
+import { BIN_H, branchLayout, COUNTER_Y, KITCHEN_Y, TABLE_BOTTOM, TABLE_TOP, type Bin, type BranchLayout } from '../view/branchLayout';
 import { makeSource, type DropTarget } from '../view/drag';
+import { block, stretchPanel, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
 import { bar, burst, button, COLORS, panel, text, TXT } from '../view/ui';
@@ -26,26 +29,20 @@ export interface BranchSceneData { branch: BranchId; level: number }
 
 type Obj = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
 
-// ---- layout (1280×720 design) ----
+// ---- layout (1280×720 design; the kitchen row is in view/branchLayout) ----
 const HUD_H = 64;
-const CUST_Y = 205;
-const BUBBLE_Y = 92;
-const STATION_TOP = 300;
-const STATION_L = 16;
-const STATION_R = 880;
-const PIC_Y = 380;
-const SLOT_Y = 512;
-const SLOT_R = 38;
-const ITEM_Y = 640;
-const ITEM_W = 84;
-const BIN_X = 1226;
-const PLATE_XY: [number, number][] = [[960, 392], [1150, 392], [960, 508], [1150, 508]];
-const PLATE_R = 72;
+const CUST_Y = 222;
+const BUBBLE_Y = 106;
 
 const spotX = (spot: number, wave: boolean): number => (wave ? 120 + spot * 190 : 190 + spot * 260);
 
-interface SlotView { st: StationDef; i: number; x: number; y: number; sig: string; pic: Obj | null; ring: Phaser.GameObjects.Graphics }
-interface PlateView { x: number; y: number; sig: string; layer: Phaser.GameObjects.Container; steam: Phaser.GameObjects.Text }
+/** The plate table: the main shop's steel counter. */
+const TABLE = { art: 'counter_steel', color: 0x9a94b8 };
+/** The kitchen floor takes a colour of its branch. */
+const FLOOR_TINT: Record<BranchId, number> = { beach: 0xffe6c2, kyoto: 0xe8d6c8, rooftop: 0xc4bcdc, amphawa: 0xd6ecc8 };
+
+interface SlotView { st: StationDef; i: number; x: number; y: number; r: number; sig: string; pic: Obj | null; ring: Phaser.GameObjects.Graphics }
+interface PlateView { x: number; y: number; w: number; sig: string; layer: Phaser.GameObjects.Container; steam: Phaser.GameObjects.Text }
 interface OrderView { o: Order; c: Phaser.GameObjects.Container; who: Obj | null; mood: string; bubble: Phaser.GameObjects.Container; bubbleSig: string; patience: Phaser.GameObjects.Graphics; boat: Obj | null; leaving: boolean }
 
 /** A branch kitchen: one level of one branch. */
@@ -61,6 +58,7 @@ export class BranchScene extends Phaser.Scene {
   private tipLayer: Phaser.GameObjects.GameObject[] | null = null;
   private finished = false;
   private startIn = 0;
+  private lay!: BranchLayout;
 
   constructor() {
     super('Branch');
@@ -86,15 +84,12 @@ export class BranchScene extends Phaser.Scene {
     updateSave((s) => touchBranch(s, this.b, Date.now()));
     playSong(branchSongFile(this.b));
 
-    branchImage(this, W / 2, H / 2, `br_${this.b}_bg`, FULL.w, FULL.h);
-    const shade = this.add.graphics();
-    // a soft band behind the work area so the stations read over a busy background
-    shade.fillStyle(0x1a1430, 0.35).fillRoundedRect(8, STATION_TOP - 8, W - 16, H - STATION_TOP + 4, 22);
+    const { left, right } = edges(this);
+    this.lay = branchLayout(this.b, Math.min(this.k.plates.length, 4), left, right);
+    this.buildRoom();
     this.buildHud();
     this.buildStations();
     this.buildPlates();
-    this.buildItems();
-    this.buildBin();
     this.showTips(() => this.countIn());
   }
 
@@ -118,30 +113,54 @@ export class BranchScene extends Phaser.Scene {
     this.hud = { coins, time, bar: b };
   }
 
+  /** The branch's view on the wall, the shop counter the customers stand behind, the kitchen floor. */
+  private buildRoom(): void {
+    branchImage(this, W / 2, COUNTER_Y / 2 + 20, `br_${this.b}_bg`, FULL.w, COUNTER_Y + 40);
+    const strip = (key: string, y: number, h: number, depth: number): Phaser.GameObjects.Image[] => {
+      if (!this.textures.exists(key)) return [];
+      return [-W, 0, W].map((dx) => this.add.image(dx, y, key).setOrigin(0).setDisplaySize(W, h).setFlipX(dx !== 0).setDepth(depth));
+    };
+    // the counter is drawn over the customers so their bodies tuck behind it
+    strip('counter', COUNTER_Y, KITCHEN_Y - COUNTER_Y + 10, 20);
+    for (const img of strip('bg_kitchen', KITCHEN_Y + 8, H - KITCHEN_Y - 8, 1)) img.setTint(FLOOR_TINT[this.b]);
+  }
+
+  /** A soft shadow on the floor under a stand. */
+  private shadow(x: number, y: number, w: number): void {
+    this.add.graphics().setDepth(2).fillStyle(0x1a1430, 0.28).fillEllipse(x, y, w, 26);
+  }
+
   private buildStations(): void {
     const used = stationsFor(this.b, this.k.spec.menu);
-    const defs = BRANCHES[this.b].stations;
-    const colW = (STATION_R - STATION_L) / defs.length;
-    defs.forEach((st, si) => {
-      const cx = STATION_L + colW * (si + 0.5);
+    for (const stand of this.lay.stations) {
+      const st = stand.st;
       const on = used.has(st.id);
-      const pic = branchImage(this, cx, PIC_Y, `br_${this.b}_station_${st.pic}`, colW - 14, 150);
-      if (!on) (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.35);
-      text(this, cx, STATION_TOP + 2, tx(`branch.station.${st.id}`), 17, on ? '#ffffff' : TXT.soft, true).setStroke('#2a1430', 5);
-      if (!on) return;
-      const step = Math.min(SLOT_R * 2 + 10, (colW - 8) / st.slots);
-      for (let i = 0; i < st.slots; i++) {
-        const x = cx + (i - (st.slots - 1) / 2) * step;
-        const ring = this.add.graphics();
-        const view: SlotView = { st, i, x, y: SLOT_Y, sig: '', pic: null, ring };
+      const m = stand.machine;
+      this.shadow(m.x, m.y + m.h / 2 + 6, stand.w - 20);
+      // the machine stands on the floor, as tall as it fits
+      const pic = branchImage(this, m.x, m.y, `br_${this.b}_station_${st.pic}`, m.w, m.h).setDepth(21);
+      if (pic instanceof Phaser.GameObjects.Image) pic.setY(m.y + m.h / 2 - pic.displayHeight / 2);
+      // the ledge in front of the machine the food cooks on
+      const sy = stand.slots[0].y;
+      const ledge = this.add.graphics().setDepth(22);
+      ledge.fillStyle(COLORS.ink, 0.85).fillRoundedRect(stand.x + 6, sy - 42, stand.w - 12, 84, 16);
+      ledge.fillStyle(0xb9b4cc, 1).fillRoundedRect(stand.x + 8, sy - 40, stand.w - 16, 80, 14);
+      ledge.fillStyle(0x8d87a6, 1).fillRoundedRect(stand.x + 14, sy - 32, stand.w - 28, 64, 10);
+      text(this, m.x, sy + 40, tx(`branch.station.${st.id}`), 15, '#ffffff', true).setStroke('#2a1430', 5).setDepth(26);
+      for (const bin of stand.bins) this.buildBin(bin, on);
+      if (!on) {
+        (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);
+        const g = this.add.graphics().setDepth(23);
+        g.fillStyle(0x1a1430, 0.4).fillRoundedRect(stand.x + 6, sy - 42, stand.w - 12, 84, 16);
+        if (this.textures.exists('lock')) fit(this.add.image(m.x, sy, 'lock'), 50, 50).setDepth(24);
+        continue;
+      }
+      const r = Math.min(38, (stand.slots.length > 1 ? stand.slots[1].x - stand.slots[0].x : 96) / 2 - 4);
+      stand.slots.forEach((spot, i) => {
+        const ring = this.add.graphics().setDepth(23);
+        const view: SlotView = { st, i, x: spot.x, y: spot.y, r, sig: '', pic: null, ring };
         this.slots.push(view);
-        const zone = this.add.zone(x, SLOT_Y, SLOT_R * 2, SLOT_R * 2).setInteractive({ useHandCursor: true });
-        if (st.kind === 'hold') {
-          zone.on('pointerdown', () => this.holdDown(view));
-          zone.on('pointerup', () => this.holdUp(view));
-          zone.on('pointerout', () => this.holdUp(view));
-          continue;
-        }
+        const zone = this.add.zone(spot.x, spot.y, r * 2 + 8, r * 2 + 8).setInteractive({ useHandCursor: true });
         makeSource(this, zone, {
           ghost: (gx, gy) => this.ghostOf(this.slotPart(view) ?? '', gx, gy),
           canDrag: () => this.live() && this.slotPhase(view) === 'ready',
@@ -149,22 +168,36 @@ export class BranchScene extends Phaser.Scene {
           onDrop: (tgt) => this.slotToPlate(view, Number(tgt.id.split(':')[1])),
           onTap: () => this.tapSlot(view),
         });
+      });
+      // tapping a drink machine itself fills its first free cup, like the main shop's soda machine
+      if (st.kind === 'fill') {
+        const zone = this.add.zone(m.x, m.y, m.w, m.h).setInteractive({ useHandCursor: true });
+        zone.on('pointerup', () => {
+          const v = this.slots.find((x) => x.st === st && this.slotPhase(x) === 'empty');
+          if (v) this.tapSlot(v);
+        });
       }
-    });
+    }
   }
 
   private buildPlates(): void {
-    for (let i = 0; i < this.k.plates.length && i < PLATE_XY.length; i++) {
-      const [x, y] = PLATE_XY[i];
-      const g = this.add.graphics();
-      g.fillStyle(0x2a1430, 0.35).fillEllipse(x + 4, y + 8, PLATE_R * 2, PLATE_R * 1.3);
-      g.fillStyle(0xffffff, 1).fillEllipse(x, y, PLATE_R * 2, PLATE_R * 1.3);
-      g.lineStyle(4, 0xd9d2f2, 1).strokeEllipse(x, y, PLATE_R * 1.5, PLATE_R * 0.95);
-      const layer = this.add.container(x, y);
-      const steam = text(this, x + PLATE_R - 10, y - PLATE_R * 0.55, '♨', 30, '#ffffff', true).setVisible(false);
-      const view: PlateView = { x, y, sig: '', layer, steam };
+    const tb = this.lay.table;
+    const box: Box = [tb.x, TABLE_TOP, tb.w, TABLE_BOTTOM - TABLE_TOP];
+    this.shadow(tb.x + tb.w / 2, TABLE_BOTTOM + 4, tb.w - 20);
+    if (this.textures.exists(TABLE.art)) stretchPanel(this, TABLE.art, box, 0.55, [56, 56, 48, 78], 2);
+    else block(this.add.graphics().setDepth(2), box, TABLE.color);
+    const step = tb.plates.length > 1 ? Math.abs(tb.plates[1].x - tb.plates[0].x) || 186 : 186;
+    const pw = Math.min(170, step - 14);
+    tb.plates.forEach((spot, i) => {
+      if (i >= this.k.plates.length) return;
+      const { x, y } = spot;
+      if (this.textures.exists('plate')) fit(this.add.image(x, y + 10, 'plate'), pw, pw * 0.54).setDepth(4);
+      else this.add.graphics().setDepth(4).fillStyle(0xffffff, 1).fillEllipse(x, y + 10, pw, pw * 0.5);
+      const layer = this.add.container(x, y).setDepth(5);
+      const steam = text(this, x + pw / 2 - 12, y - 44, '♨', 30, '#ffffff', true).setVisible(false).setDepth(6);
+      const view: PlateView = { x, y, w: pw, sig: '', layer, steam };
       this.plates.push(view);
-      const zone = this.add.zone(x, y, PLATE_R * 2, PLATE_R * 1.4).setInteractive({ useHandCursor: true });
+      const zone = this.add.zone(x, y - 10, pw, 110).setInteractive({ useHandCursor: true });
       makeSource(this, zone, {
         ghost: (gx, gy) => this.plateGhost(i, gx, gy),
         canDrag: () => this.live() && this.k.plates[i].parts.length > 0,
@@ -172,38 +205,56 @@ export class BranchScene extends Phaser.Scene {
         onDrop: (tgt) => this.dropPlate(i, tgt),
         onTap: () => this.tapPlate(i),
       });
-    }
-  }
-
-  private buildItems(): void {
-    const trays = trayItems(this.b);
-    const pots = potItems(this.b);
-    const all = [...trays.map((it) => ({ it, tray: true })), ...pots.map((it) => ({ it, tray: false }))];
-    const span = BIN_X - 80 - 40;
-    const step = Math.min(ITEM_W + 8, span / all.length);
-    all.forEach(({ it, tray }, n) => {
-      const x = 40 + step * (n + 0.5) + (tray ? 0 : 14);
-      const g = this.add.graphics();
-      g.fillStyle(tray ? 0xe9e4f7 : 0xffe9c4, 0.95).fillRoundedRect(x - step / 2 + 3, ITEM_Y - 46, step - 6, 92, 14);
-      g.lineStyle(3, COLORS.ink, 0.5).strokeRoundedRect(x - step / 2 + 3, ITEM_Y - 46, step - 6, 92, 14);
-      branchImage(this, x, ITEM_Y - 6, itemArt(this.b, it), step - 14, 70);
-      text(this, x, ITEM_Y + 34, tx(`branch.part.${it}`), 13, '#2a1430', true).setWordWrapWidth(step - 6).setAlign('center');
-      const zone = this.add.zone(x, ITEM_Y, step - 6, 92).setInteractive({ useHandCursor: true });
-      makeSource(this, zone, {
-        ghost: (gx, gy) => this.ghostOf(it, gx, gy),
-        canDrag: () => this.live(),
-        targets: () => [...this.slotTargets(it), ...(this.isPlatePart(it) ? this.plateTargets() : [])],
-        onDrop: (tgt) => this.dropItem(it, tgt),
-        onTap: () => this.tapItem(it),
-      });
     });
+    // the sauce box: one steel box of small pots in front of the table
+    if (tb.bins.length) {
+      const xs = tb.bins.map((b) => b.x);
+      const ys = tb.bins.map((b) => b.y);
+      const half = this.lay.binW / 2 + 6;
+      const g = this.add.graphics().setDepth(3);
+      const x0 = Math.min(...xs) - half, x1 = Math.max(...xs) + half;
+      const y0 = Math.min(...ys) - tb.bins[0].h / 2 - 6, y1 = Math.max(...ys) + tb.bins[0].h / 2 + 6;
+      g.fillStyle(COLORS.ink, 0.9).fillRoundedRect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4, 14);
+      g.fillStyle(0xc9c5d8, 1).fillRoundedRect(x0, y0, x1 - x0, y1 - y0, 12);
+    }
+    for (const bin of tb.bins) this.buildBin(bin, true);
+    const t = tb.trash;
+    if (this.textures.exists('trash_can')) fit(this.add.image(t.x, t.y, 'trash_can'), this.lay.binW, BIN_H).setDepth(4);
+    else text(this, t.x, t.y, '🗑', 40, '#ffffff').setDepth(4);
   }
 
-  private buildBin(): void {
-    const g = this.add.graphics();
-    g.fillStyle(0x4a4560, 1).fillRoundedRect(BIN_X - 40, ITEM_Y - 44, 80, 92, 12);
-    g.fillStyle(0x625c7c, 1).fillRoundedRect(BIN_X - 46, ITEM_Y - 54, 92, 18, 8);
-    text(this, BIN_X, ITEM_Y + 4, '🗑', 40, '#ffffff');
+  /** One bin of an item: a tray picture or the ice bucket stands as it is, anything else sits in a pot. */
+  private buildBin(bin: Bin, on: boolean): void {
+    const it = bin.item;
+    const w = this.lay.binW;
+    const key = it === ICE ? ICE_ART.bucket : itemArt(this.b, it);
+    const small = bin.h < BIN_H;
+    const standing = key.includes('_tray_') || it === ICE;
+    if (!standing) {
+      const g = this.add.graphics().setDepth(25);
+      g.fillStyle(COLORS.ink, 0.85).fillRoundedRect(bin.x - w / 2 - 2, bin.y - bin.h / 2 - 2, w + 4, bin.h + 4, 12);
+      g.fillStyle(0xfff4dd, 1).fillRoundedRect(bin.x - w / 2, bin.y - bin.h / 2, w, bin.h, 10);
+      g.fillStyle(0xe8d6b4, 1).fillRoundedRect(bin.x - w / 2, bin.y + bin.h / 2 - 8, w, 8, { tl: 0, tr: 0, bl: 10, br: 10 });
+    }
+    const pic = standing
+      ? branchImage(this, bin.x, bin.y, key, w + 4, bin.h).setDepth(26)
+      : branchImage(this, bin.x, bin.y - (small ? 6 : 8), key, w - (small ? 10 : 6), bin.h - (small ? 16 : 22)).setDepth(26);
+    const name = it === ICE ? tx('branch.part.ice') : tx(`branch.part.${it}`);
+    const label = text(this, bin.x, bin.y + bin.h / 2 - (small ? 7 : 12), name, small ? 12 : 13, '#ffffff', true)
+      .setStroke('#2a1430', 4).setWordWrapWidth(w + 6).setAlign('center').setDepth(27);
+    if (!on) {
+      (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);
+      label.setAlpha(0.5);
+      return;
+    }
+    const zone = this.add.zone(bin.x, bin.y, w, bin.h).setInteractive({ useHandCursor: true });
+    makeSource(this, zone, {
+      ghost: (gx, gy) => this.ghostOf(it, gx, gy),
+      canDrag: () => this.live(),
+      targets: () => [...this.slotTargets(it), ...(this.isPlatePart(it) ? this.plateTargets() : [])],
+      onDrop: (tgt) => this.dropItem(it, tgt),
+      onTap: () => this.tapItem(it),
+    });
   }
 
   // ---------------- helpers ----------------
@@ -249,12 +300,18 @@ export class BranchScene extends Phaser.Scene {
 
   private slotTargets(item: string): DropTarget[] {
     return this.slots
-      .filter((v) => this.slotPhase(v) === 'empty' && outputOf(this.k, v.st.id, item) !== null && v.st.kind !== 'fill' && v.st.kind !== 'hold')
-      .map((v) => ({ id: `slot:${this.slots.indexOf(v)}`, bounds: () => new Phaser.Geom.Rectangle(v.x - SLOT_R, v.y - SLOT_R, SLOT_R * 2, SLOT_R * 2) }));
+      .filter((v) => this.takes(v, item))
+      .map((v) => ({ id: `slot:${this.slots.indexOf(v)}`, bounds: () => new Phaser.Geom.Rectangle(v.x - v.r - 4, v.y - v.r - 4, v.r * 2 + 8, v.r * 2 + 8) }));
+  }
+
+  /** A station spot would take `item` dropped on it now. */
+  private takes(v: SlotView, item: string): boolean {
+    if (v.st.kind === 'blend') return blendTakes(this.k, v.st.id, v.i, item);
+    return this.slotPhase(v) === 'empty' && v.st.kind !== 'fill' && v.st.kind !== 'shelf' && outputOf(this.k, v.st.id, item) !== null;
   }
 
   private plateTargets(): DropTarget[] {
-    return this.plates.map((p, i) => ({ id: `plate:${i}`, bounds: () => new Phaser.Geom.Rectangle(p.x - PLATE_R, p.y - PLATE_R * 0.65, PLATE_R * 2, PLATE_R * 1.3) }));
+    return this.plates.map((p, i) => ({ id: `plate:${i}`, bounds: () => new Phaser.Geom.Rectangle(p.x - p.w / 2, p.y - 70, p.w, 120) }));
   }
 
   private orderTargets(): DropTarget[] {
@@ -265,7 +322,8 @@ export class BranchScene extends Phaser.Scene {
   }
 
   private binTarget(): DropTarget {
-    return { id: 'bin', bounds: () => new Phaser.Geom.Rectangle(BIN_X - 46, ITEM_Y - 54, 92, 104) };
+    const t = this.lay.table.trash;
+    return { id: 'bin', bounds: () => new Phaser.Geom.Rectangle(t.x - this.lay.binW / 2 - 6, t.y - BIN_H / 2, this.lay.binW + 12, BIN_H) };
   }
 
   /** The plate a part should go to: one it completes or fits, else any plate with room. */
@@ -290,17 +348,25 @@ export class BranchScene extends Phaser.Scene {
 
   // ---------------- actions ----------------
 
+  /**
+   * A tapped tray or pot item goes where it is most likely wanted: a blender jug waiting for it, a plate
+   * it adds to, an empty spot that cooks it, then an empty plate.
+   */
   private tapItem(it: string): void {
     if (!this.live()) return;
-    const slot = this.slots.find((v) => this.slotPhase(v) === 'empty' && v.st.kind !== 'fill' && v.st.kind !== 'hold' && outputOf(this.k, v.st.id, it) !== null);
+    const half = this.slots.find((v) => this.slotPhase(v) === 'filling' && this.takes(v, it));
+    if (half) {
+      this.loadSlot(half, it);
+      return;
+    }
+    const plate = this.isPlatePart(it) ? this.bestPlate(it) : -1;
+    if (plate >= 0 && this.k.plates[plate].parts.length > 0 && this.putOnPlate(plate, it)) return;
+    const slot = this.slots.find((v) => this.takes(v, it));
     if (slot) {
       this.loadSlot(slot, it);
       return;
     }
-    if (this.isPlatePart(it)) {
-      const p = this.bestPlate(it);
-      if (p >= 0 && this.putOnPlate(p, it)) return;
-    }
+    if (plate >= 0 && this.putOnPlate(plate, it)) return;
     sfx('reject');
   }
 
@@ -341,11 +407,6 @@ export class BranchScene extends Phaser.Scene {
       this.loadSlot(v, v.st.makes[v.i % v.st.makes.length]);
       return;
     }
-    if (ph === 'needFlip') {
-      flip(this.k, v.st.id, v.i);
-      sfx('flip');
-      return;
-    }
     if (ph === 'burnt') {
       trash(this.k, v.st.id, v.i);
       sfx('trash');
@@ -367,25 +428,6 @@ export class BranchScene extends Phaser.Scene {
     if (!part || this.slotPhase(v) !== 'ready' || !plate || plate.parts.length >= PLATE_MAX || plateRuined(this.k, p)) return false;
     take(this.k, v.st.id, v.i);
     return this.putOnPlate(p, part);
-  }
-
-  private holdDown(v: SlotView): void {
-    if (!this.live()) return;
-    const ph = this.slotPhase(v);
-    if (ph === 'ready') {
-      this.tapSlot(v);
-      return;
-    }
-    if (ph === 'empty') this.loadSlot(v, v.st.makes[v.i % v.st.makes.length]);
-    else hold(this.k, v.st.id, v.i, true);
-  }
-
-  private holdUp(v: SlotView): void {
-    const s = this.slotOf(v);
-    if (s.phase === 'cooking' && s.held) {
-      hold(this.k, v.st.id, v.i, false);
-      sfx('reject');
-    }
   }
 
   private tapPlate(i: number): void {
@@ -535,14 +577,15 @@ export class BranchScene extends Phaser.Scene {
 
   private drawSlot(v: SlotView): void {
     const s = this.slotOf(v);
-    const sig = `${s.part}|${s.phase}|${s.portions}`;
+    const sig = `${s.part}|${s.phase}|${s.portions}|${s.got.join(',')}`;
     const g = v.ring;
     g.clear();
-    const fill = s.phase === 'burnt' ? 0x3a2a2a : s.phase === 'ready' ? 0xd8ffd8 : s.phase === 'needFlip' ? 0xfff0b0 : 0xf4f1ff;
-    g.fillStyle(COLORS.ink, 0.5).fillCircle(v.x, v.y + 4, SLOT_R + 2);
-    g.fillStyle(fill, 0.95).fillCircle(v.x, v.y, SLOT_R);
+    const fill = s.phase === 'burnt' ? 0x3a2a2a : s.phase === 'ready' ? 0xd8ffd8 : s.phase === 'filling' ? 0xe6f4ff : 0x5a5470;
+    g.fillStyle(COLORS.ink, 0.5).fillCircle(v.x, v.y + 4, v.r + 2);
+    g.fillStyle(fill, 0.95).fillCircle(v.x, v.y, v.r);
+    g.lineStyle(3, 0xffffff, 0.35).strokeCircle(v.x, v.y, v.r - 3);
     const st = v.st;
-    if (s.phase === 'cooking' || s.phase === 'needFlip' || s.phase === 'ready') {
+    if (s.phase === 'cooking' || s.phase === 'ready') {
       const total = st.cookSec * (this.k.stats.cookMult[st.id] ?? 1);
       const burn = st.burnSec === null ? null : st.burnSec * this.k.stats.burnMult;
       let frac = 0;
@@ -554,7 +597,7 @@ export class BranchScene extends Phaser.Scene {
       }
       if (frac > 0) {
         g.lineStyle(7, color, 1).beginPath();
-        g.arc(v.x, v.y, SLOT_R - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+        g.arc(v.x, v.y, v.r - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
         g.strokePath();
       }
     }
@@ -562,22 +605,31 @@ export class BranchScene extends Phaser.Scene {
     v.sig = sig;
     v.pic?.destroy();
     v.pic = null;
+    const faded = (key: string, x: number, size: number): Obj => {
+      const img = branchImage(this, x, 0, key, size, size);
+      (img as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.35);
+      return img as Obj;
+    };
     if (s.phase === 'empty') {
-      if (st.kind === 'fill' || st.kind === 'hold') {
-        v.pic = branchImage(this, v.x, v.y, itemArt(this.b, st.makes[v.i % st.makes.length]), SLOT_R * 1.5, SLOT_R * 1.5) as Obj;
-        (v.pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.35);
-      }
+      // a drink tap shows what it pours; an empty jug shows it wants ice
+      const hint = st.kind === 'fill' ? itemArt(this.b, st.makes[v.i % st.makes.length]) : st.kind === 'blend' ? ICE_ART.scoop : '';
+      if (hint) v.pic = this.add.container(v.x, v.y, [faded(hint, 0, v.r * 1.5)]).setDepth(24);
       return;
     }
-    const c = this.add.container(v.x, v.y);
-    c.add(branchImage(this, 0, 0, itemArt(this.b, s.part!), SLOT_R * 1.7, SLOT_R * 1.7) as Obj);
-    if (s.phase === 'burnt') c.add(text(this, 0, 0, '🔥', 34, '#ffffff'));
-    if (s.phase === 'needFlip') {
-      const arrow = text(this, 0, -SLOT_R - 8, '⟲', 34, TXT.gold, true).setStroke('#2a1430', 6);
-      c.add(arrow);
-      this.tweens.add({ targets: arrow, y: -SLOT_R - 16, duration: 300, yoyo: true, repeat: -1 });
+    if (s.phase === 'filling') {
+      // what is in the jug, and a faded picture of what it still needs (ice, or a "+" for a flavour)
+      const c = this.add.container(v.x, v.y).setDepth(24);
+      const got = s.got[0];
+      c.add(branchImage(this, -v.r * 0.3, 0, itemArt(this.b, got), v.r * 1.2, v.r * 1.2) as Obj);
+      if (got === ICE) c.add(text(this, v.r * 0.45, -v.r * 0.35, '+', 30, TXT.gold, true).setStroke('#2a1430', 6));
+      else c.add(faded(ICE_ART.scoop, v.r * 0.45, v.r * 0.9));
+      v.pic = c;
+      return;
     }
-    if (st.kind === 'batch' && s.phase === 'ready') c.add(text(this, SLOT_R - 6, SLOT_R - 10, `×${s.portions}`, 20, '#ffffff', true).setStroke('#2a1430', 5));
+    const c = this.add.container(v.x, v.y).setDepth(24);
+    c.add(branchImage(this, 0, 0, itemArt(this.b, s.part!), v.r * 1.7, v.r * 1.7) as Obj);
+    if (s.phase === 'burnt') c.add(text(this, 0, 0, '🔥', 34, '#ffffff'));
+    if (st.kind === 'batch' && s.phase === 'ready') c.add(text(this, v.r - 6, v.r - 10, `×${s.portions}`, 20, '#ffffff', true).setStroke('#2a1430', 5));
     if (s.phase === 'ready' && st.kind !== 'shelf') this.tweens.add({ targets: c, scale: { from: 1.15, to: 1 }, duration: 200 });
     v.pic = c;
   }
@@ -593,13 +645,13 @@ export class BranchScene extends Phaser.Scene {
     v.layer.removeAll(true);
     const dish = dishOfParts(this.k, p.parts);
     if (dish) {
-      v.layer.add(branchImage(this, 0, -4, `br_${this.b}_dish_${dish}`, PLATE_R * 1.9, PLATE_R * 1.3) as Obj);
+      v.layer.add(branchImage(this, 0, -14, `br_${this.b}_dish_${dish}`, v.w * 0.95, 104) as Obj);
       burst(this, v.x, v.y, 8);
     } else {
       const n = p.parts.length;
       p.parts.forEach((part, j) => {
-        const x = (j - (n - 1) / 2) * 34;
-        v.layer.add(branchImage(this, x, -4 - j * 4, itemArt(this.b, part), 64, 56) as Obj);
+        const x = (j - (n - 1) / 2) * Math.min(34, (v.w - 60) / Math.max(1, n - 1));
+        v.layer.add(branchImage(this, x, -6 - j * 4, itemArt(this.b, part), 60, 52) as Obj);
       });
       if (ruined) v.layer.add(text(this, 0, 0, '✕', 64, TXT.bad, true).setStroke('#2a1430', 8));
     }
@@ -629,7 +681,7 @@ export class BranchScene extends Phaser.Scene {
     const c = this.add.container(drift && o.kind !== 'boss' ? DRIFT_START_X : this.orderX(o), 0).setDepth(10);
     let boat: Obj | null = null;
     if (drift) {
-      boat = branchImage(this, 0, CUST_Y + 66, `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 230, 90) as Obj;
+      boat = branchImage(this, 0, CUST_Y + 34, `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 230, 90) as Obj;
       c.add(boat);
     }
     const patience = this.add.graphics();

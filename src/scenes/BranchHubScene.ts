@@ -64,8 +64,6 @@ export class BranchHubScene extends Phaser.Scene {
     text(this, W / 2, 90, tx(`branch.name.${this.b}`), 64, TXT.gold, true).setStroke('#2a1430', 12);
     text(this, W / 2, 152, tx('branch.hubStars', { n: branchStars(br) }), 30, '#ffffff', true).setStroke('#2a1430', 6);
     text(this, W / 2, 196, tx(`branch.gimmick.${BRANCHES[this.b].gimmick}`), 22, '#ffffff', true).setStroke('#2a1430', 6).setWordWrapWidth(900).setAlign('center');
-    // the branch's customers along the bottom
-    BRANCHES[this.b].customers.forEach((c, i) => branchImage(this, 170 + i * 120 + (i >= 2 ? 700 : 0), 590, `${c}_happy`, 150, 200));
     button(this, W / 2, 320, tx('branch.play'), () => this.go('BranchMap', { branch: this.b }), { w: 420, h: 96, size: 48, fill: COLORS.lettuce });
     button(this, W / 2 - 110, 430, tx('branch.shop'), () => this.go('BranchShop', { branch: this.b, tab: 'upgrades' }), { w: 205, h: 80, size: 30, fill: COLORS.mustard });
     button(this, W / 2 + 110, 430, tx('branch.decor'), () => this.go('BranchShop', { branch: this.b, tab: 'decor' }), { w: 205, h: 80, size: 30, fill: COLORS.tomato });

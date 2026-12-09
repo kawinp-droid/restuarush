@@ -1,14 +1,14 @@
-import { BRANCHES, branchDish, branchPart, type BranchId } from '../../../src/core/branch/data';
+import { BRANCHES, branchDish, branchPart, ICE, type BranchId } from '../../../src/core/branch/data';
 import { DRIFT_DROP_PAD } from '../../../src/core/branch/gimmicks';
 import {
-  addToPlate, binPlate, createKitchen, defaultBranchStats, flip, load, outputOf, plateDish, plateRuined, roundStars, serve, take, tickKitchen, trash,
+  addToPlate, binPlate, blendTakes, createKitchen, defaultBranchStats, load, outputOf, plateDish, plateRuined, roundStars, serve, take, tickKitchen, trash,
   type BranchStats, type Kitchen, type Order,
 } from '../../../src/core/branch/kitchen';
 import { branchLevelSpec } from '../../../src/core/branch/levels';
 import type { Stars } from '../../../src/core/types';
 
 /** Seconds a quick, practised phone player's hands take per action (divided by `speed`). */
-const HAND = { cook: 0.8, flip: 0.4, take: 0.9, grab: 0.6, serve: 0.8, trash: 0.6, bin: 0.6, hold: 0.3 };
+const HAND = { cook: 0.8, take: 0.9, grab: 0.6, serve: 0.8, trash: 0.6, bin: 0.6 };
 
 interface Job { order: number; dish: string }
 
@@ -42,7 +42,7 @@ function stock(k: Kitchen): { ready: Map<string, [string, number][]>; cooking: M
   for (const s of k.def.stations) k.stations[s.id].forEach((x, i) => {
     if (!x.part) return;
     if (x.phase === 'ready') ready.set(x.part, [...(ready.get(x.part) ?? []), [s.id, i]]);
-    else if (x.phase === 'cooking' || x.phase === 'needFlip') cooking.set(x.part, (cooking.get(x.part) ?? 0) + (s.kind === 'batch' ? 3 : 1));
+    else if (x.phase === 'cooking') cooking.set(x.part, (cooking.get(x.part) ?? 0) + (s.kind === 'batch' ? 3 : 1));
     if (x.phase === 'ready' && s.kind === 'batch') cooking.set(x.part, (cooking.get(x.part) ?? 0) + x.portions - 1);
   });
   return { ready, cooking };
@@ -51,11 +51,10 @@ function stock(k: Kitchen): { ready: Map<string, [string, number][]>; cooking: M
 /** One action; returns its hand cost in seconds (0 = nothing to do). */
 function act(k: Kitchen, jobs: (Job | null)[]): number {
   const b = k.spec.branch;
-  // burnt parts out, grill parts over
+  // burnt parts out
   for (const s of k.def.stations) for (let i = 0; i < k.stations[s.id].length; i++) {
     const x = k.stations[s.id][i];
     if (x.phase === 'burnt' && trash(k, s.id, i)) return HAND.trash;
-    if (x.phase === 'needFlip' && flip(k, s.id, i)) return HAND.flip;
   }
   // serve a finished plate, bin a ruined one
   for (let i = 0; i < k.plates.length; i++) {
@@ -110,12 +109,20 @@ function act(k: Kitchen, jobs: (Job | null)[]): number {
     const have = (ready.get(part)?.length ?? 0) + (cooking.get(part) ?? 0);
     if (have >= n) continue;
     const s = BRANCHES[b].stations.find((x) => x.id === pd.from)!;
+    if (s.kind === 'blend') {
+      // a jug already holding this drink's flavour or the ice gets the other; else an empty jug gets the flavour
+      const jugs = k.stations[s.id];
+      const half = jugs.findIndex((x, i) => x.phase === 'filling' && (x.got.includes(pd.input!) ? blendTakes(k, s.id, i, ICE) : x.got.includes(ICE) && blendTakes(k, s.id, i, pd.input!)));
+      if (half >= 0) { load(k, s.id, half, jugs[half].got.includes(ICE) ? pd.input! : ICE); return HAND.cook; }
+      const empty = jugs.findIndex((x) => x.phase === 'empty');
+      if (empty >= 0 && load(k, s.id, empty, pd.input!)) return HAND.cook;
+      continue;
+    }
     const slot = k.stations[s.id].findIndex((x) => x.phase === 'empty');
     if (slot < 0) continue;
-    const input = s.kind === 'fill' || s.kind === 'hold' ? part : pd.input!;
+    const input = s.kind === 'fill' ? part : pd.input!;
     if (!outputOf(k, s.id, input) || !load(k, s.id, slot, input)) continue;
-    // a hold lever keeps the hand busy until it is done
-    return s.kind === 'hold' ? HAND.hold + s.cookSec * (k.stats.cookMult[s.id] ?? 1) : HAND.cook;
+    return HAND.cook;
   }
   return 0;
 }

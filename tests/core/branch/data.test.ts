@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRANCHES, BRANCH_IDS, branchDish, branchPart, isPart, itemArt, potItems, stationOf, trayItems } from '../../../src/core/branch/data';
+import { BRANCHES, BRANCH_IDS, branchDish, branchPart, ICE, isPart, itemArt, potItems, stationOf, trayItems } from '../../../src/core/branch/data';
 
 describe('branch data', () => {
   it('gates and prices come from the user docs', () => {
@@ -17,16 +17,40 @@ describe('branch data', () => {
     }
   });
 
-  it.each(BRANCH_IDS)('%s uses every ingredient picture (16) and every part has a source', (b) => {
+  it.each(BRANCH_IDS)('%s: every part has a source and is used', (b) => {
     const d = BRANCHES[b];
-    expect(d.parts).toHaveLength(16);
     for (const p of d.parts) {
       const fromStation = d.stations.some((s) => s.id === p.from && s.makes.includes(p.id));
-      expect(p.from === 'tray' || p.from === 'pot' || fromStation).toBe(true);
+      expect(p.from === 'tray' || p.from === 'pot' || fromStation, p.id).toBe(true);
       // a raw part that is only cooked further counts as used
       const used = d.dishes.some((x) => x.parts.includes(p.id)) || d.parts.some((x) => x.input === p.id);
-      expect(used).toBe(true);
+      expect(used, p.id).toBe(true);
     }
+  });
+
+  it.each(BRANCH_IDS)('%s: every tray and pot item is in exactly one bin, under a station that takes it or in the sauce box', (b) => {
+    const d = BRANCHES[b];
+    const all = Object.values(d.bins).flat();
+    expect([...all].sort()).toEqual([...new Set([...d.trays, ...potItems(b)])].sort());
+    for (const s of d.stations) expect(d.bins[s.id], s.id).toBeDefined();
+    for (const [at, items] of Object.entries(d.bins)) {
+      for (const it of items) {
+        if (at === 'plates') expect(isPart(b, it), it).toBe(true);
+        // under a station: it is loaded there, or it goes on the plate for a dish that station makes
+        else {
+          const loaded = d.parts.some((p) => p.from === at && p.input === it) || (it === ICE && d.stations.find((s) => s.id === at)!.kind === 'blend');
+          const beside = isPart(b, it) && d.dishes.some((x) => x.parts.includes(it));
+          expect(loaded || beside, `${at}/${it}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('no grill flips and no hold levers: every way to play is one the main shop has, or the blender', () => {
+    for (const b of BRANCH_IDS) for (const s of BRANCHES[b].stations) expect(['grill', 'batch', 'oven', 'fill', 'shelf', 'blend']).toContain(s.kind);
+    expect(BRANCHES.beach.stations.find((s) => s.id === 'blender')!.kind).toBe('blend');
+    expect(BRANCHES.rooftop.stations.find((s) => s.id === 'bar')!.kind).toBe('blend');
+    expect(BRANCHES.beach.stations.find((s) => s.id === 'softserve')!.kind).toBe('fill');
   });
 
   it.each(BRANCH_IDS)('%s: 6 trays, every station input can be reached, every tray item is used', (b) => {
@@ -68,6 +92,9 @@ describe('branch data', () => {
     expect(itemArt('beach', 'fish_battered')).toBe('br_beach_tray_2');
     expect(itemArt('rooftop', 'cake_mix')).toBe('br_rooftop_part_lava_cake');
     expect(itemArt('kyoto', 'dango')).toBe('br_kyoto_part_dango');
+    expect(itemArt('beach', 'mango_smoothie')).toBe('br_beach_dish_mango_smoothie');
+    expect(itemArt('rooftop', ICE)).toBe('br_ice');
+    expect(itemArt('rooftop', 'red_syrup')).toBe('br_rooftop_part_red_syrup');
   });
 
   it('lookups throw on unknown ids', () => {

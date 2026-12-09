@@ -10,7 +10,7 @@ describe('branch art', () => {
     const keys = branchArtKeys(b);
     const d = BRANCHES[b];
     for (const x of d.dishes) expect(keys).toContain(`br_${b}_dish_${x.id}`);
-    for (const x of d.parts) expect(keys).toContain(`br_${b}_part_${x.id}`);
+    for (const x of d.parts) expect(keys).toContain(itemArt(b, x.id));
     for (const s of d.stations) expect(keys).toContain(`br_${b}_station_${s.pic}`);
     for (const c of d.customers) for (const m of MOODS) expect(keys).toContain(`${c}_${m}`);
     for (const it of [...d.trays, ...potItems(b)]) expect(keys).toContain(itemArt(b, it));

@@ -30,14 +30,14 @@ const R = 18;
 /** A design box spread to this screen's width. */
 const onScreen = ([x, y, w, h]: Box): Box => [kx(x), y, kw(w), h];
 
-function block(g: Phaser.GameObjects.Graphics, [x, y, w, h]: Box, c: number): void {
+export function block(g: Phaser.GameObjects.Graphics, [x, y, w, h]: Box, c: number): void {
   g.fillStyle(COLORS.ink, 1).fillRoundedRect(x - 3, y - 3, w + 6, h + 6, R + 3);
   g.fillStyle(shade(c, 0.62), 1).fillRoundedRect(x, y, w, h, R);
   g.fillStyle(c, 1).fillRoundedRect(x, y, w, h - 14, R);
   g.fillStyle(0xffffff, 0.35).fillRoundedRect(x + 12, y + 6, w - 24, 6, 3);
 }
 
-function tray(g: Phaser.GameObjects.Graphics, [x, y, w, h]: Box, c: number): void {
+export function tray(g: Phaser.GameObjects.Graphics, [x, y, w, h]: Box, c: number): void {
   const r = 14;
   g.fillStyle(COLORS.ink, 0.9).fillRoundedRect(x - 2, y - 2, w + 4, h + 4, r + 2);
   g.fillStyle(shade(c, 1.45), 1).fillRoundedRect(x, y, w, h, r);
@@ -53,7 +53,7 @@ export function trayRect(z: number, i: number): { x: number; y: number; w: numbe
 }
 
 /** Stretch a picture over a box without distorting its rim: corners keep their size, scaled by `s`. */
-function panel(scene: Phaser.Scene, key: string, [x, y, w, h]: Box, s: number, edge: [l: number, r: number, t: number, b: number], depth: number): Phaser.GameObjects.NineSlice {
+export function stretchPanel(scene: Phaser.Scene, key: string, [x, y, w, h]: Box, s: number, edge: [l: number, r: number, t: number, b: number], depth: number): Phaser.GameObjects.NineSlice {
   return scene.add.nineslice(x + w / 2, y + h / 2, key, undefined, w / s, h / s, ...edge).setScale(s).setDepth(depth);
 }
 
@@ -62,10 +62,10 @@ export function drawStationZones(scene: Phaser.Scene): void {
   const g = scene.add.graphics().setDepth(2);
   for (const z of ZONES) {
     const blk = onScreen(z.block);
-    if (art(z.art)) panel(scene, z.art, blk, 0.55, [56, 56, 48, 78], 2);
+    if (art(z.art)) stretchPanel(scene, z.art, blk, 0.55, [56, 56, 48, 78], 2);
     else block(g, blk, z.color);
     for (const t of z.trays.map(onScreen)) {
-      if (art('tray')) panel(scene, 'tray', t, 0.5, [52, 52, 50, 56], 3).setTint(shade(z.color, 1.45)); // the tray takes its station's colour
+      if (art('tray')) stretchPanel(scene, 'tray', t, 0.5, [52, 52, 50, 56], 3).setTint(shade(z.color, 1.45)); // the tray takes its station's colour
       else tray(g, t, z.color);
     }
   }

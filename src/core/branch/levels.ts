@@ -25,7 +25,7 @@ export const BRANCH_SECONDS = 60;
 /** Share of a level's possible takings that earns one star. */
 export const BRANCH_TARGET_RATIO = 0.75;
 /** Per branch: what its twist does to takings (VIP prices, hot tips) and to how much one pair of hands gets through. */
-export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 0.6, kyoto: 1.0, rooftop: 1.25, amphawa: 0.85 };
+export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 1.38, kyoto: 1.7, rooftop: 1.75, amphawa: 1.45 };
 /** Patience and the time between customers shrink by this share a level, down to the floors. */
 const STEP = 0.004;
 const PATIENCE_FLOOR = 0.85;

@@ -90,8 +90,8 @@ export class BootScene extends Phaser.Scene {
       if (link.get('contest') === '1') updateSave((s) => ({ ...s, contest: applyTestLink(s.contest, link) }));
       // ?branch=<id>(&level=N): open that branch on this device for testing (never stars or coins)
       const branch = link.get('branch');
-      if (isBranchId(branch)) {
-        updateSave((s) => applyBranchLink(s, link));
+      if (import.meta.env.DEV && isBranchId(branch)) {
+        updateSave((s) => applyBranchLink(s, link, import.meta.env.DEV));
         void syncShop();
         this.scene.start('BranchHub', { branch });
         return;

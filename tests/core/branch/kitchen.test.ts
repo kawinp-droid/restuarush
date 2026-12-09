@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_SECONDS } from '../../../src/core/boss';
-import { branchDish } from '../../../src/core/branch/data';
+import { branchDish, ICE } from '../../../src/core/branch/data';
 import {
-  abandonRound, addToPlate, branchBossCourses, binPlate, createKitchen, CRITIC_FINE, defaultBranchStats, flip, hold, load, plateDish, plateRuined, roundStars, serve, take,
+  abandonRound, addToPlate, branchBossCourses, binPlate, createKitchen, CRITIC_FINE, defaultBranchStats, load, plateDish, plateRuined, roundStars, serve, take,
   tickKitchen, trash, type Kitchen, type Order,
 } from '../../../src/core/branch/kitchen';
 import { branchLevelSpec } from '../../../src/core/branch/levels';
@@ -22,24 +22,22 @@ const order = (k: Kitchen, dishes: string[], extra: Partial<Order> = {}): Order 
 const fill = (k: Kitchen, plate: number, parts: readonly string[]) => { for (const p of parts) expect(addToPlate(k, plate, p)).toBe(true); };
 
 describe('stations', () => {
-  it('grill: burns if not flipped; flipped then waited is ready, and then burns', () => {
+  it('grill: no flipping; ready after its time, then burns', () => {
     const k = quiet();
     expect(load(k, 'grill', 0, 'shrimp_raw')).toBe(true);
     expect(load(k, 'grill', 0, 'shrimp_raw')).toBe(false);
     expect(load(k, 'grill', 1, 'mango')).toBe(false); // not a grill input
-    run(k, 4);
-    expect(k.stations.grill[0].phase).toBe('needFlip');
+    run(k, 3.9);
     expect(take(k, 'grill', 0)).toBeNull();
+    run(k, 0.15);
+    expect(k.stations.grill[0].phase).toBe('ready');
     run(k, 5.1);
     expect(k.stations.grill[0].phase).toBe('burnt');
     expect(trash(k, 'grill', 0)).toBe(true);
     expect(k.stations.grill[0].phase).toBe('empty');
 
     load(k, 'grill', 0, 'squid_raw');
-    run(k, 4);
-    expect(flip(k, 'grill', 0)).toBe(true);
-    run(k, 4);
-    expect(k.stations.grill[0].phase).toBe('ready');
+    run(k, 4.05);
     expect(take(k, 'grill', 0)).toBe('grilled_squid');
     expect(k.stations.grill[0].phase).toBe('empty');
   });
@@ -62,19 +60,31 @@ describe('stations', () => {
     expect(k.stations.oven[0].phase).toBe('burnt');
   });
 
-  it('fill waits full; hold only moves while held, and letting go early spills', () => {
+  it('fill: tapped, it fills by itself', () => {
     const k = quiet();
-    expect(load(k, 'blender', 0, 'cup')).toBe(true);
-    run(k, 3);
-    expect(take(k, 'blender', 0)).toBe('cup');
     expect(load(k, 'softserve', 0, 'softserve_vanilla')).toBe(true);
-    run(k, 1);
-    hold(k, 'softserve', 0, false);
-    expect(k.stations.softserve[0].phase).toBe('empty');
-    load(k, 'softserve', 1, 'softserve_thaitea');
-    run(k, 2);
-    hold(k, 'softserve', 1, false);
-    expect(take(k, 'softserve', 1)).toBe('softserve_thaitea');
+    run(k, 3);
+    expect(take(k, 'softserve', 0)).toBe('softserve_vanilla');
+  });
+
+  it('blend: ice and one flavour in any order, then it blends the whole drink', () => {
+    const k = quiet();
+    expect(load(k, 'blender', 0, 'mango')).toBe(true);
+    expect(k.stations.blender[0].phase).toBe('filling');
+    expect(load(k, 'blender', 0, 'strawberry')).toBe(false); // one flavour only
+    expect(load(k, 'blender', 0, 'shrimp_raw')).toBe(false);
+    run(k, 5);
+    expect(k.stations.blender[0].phase).toBe('filling'); // waits for the ice
+    expect(load(k, 'blender', 0, ICE)).toBe(true);
+    expect(k.stations.blender[0]).toMatchObject({ phase: 'cooking', part: 'mango_smoothie' });
+    run(k, 3);
+    expect(take(k, 'blender', 0)).toBe('mango_smoothie');
+    expect(k.stations.blender[0].got).toEqual([]);
+    expect(load(k, 'blender', 1, ICE)).toBe(true);
+    expect(load(k, 'blender', 1, ICE)).toBe(false);
+    expect(load(k, 'blender', 1, 'coconut')).toBe(true);
+    run(k, 3);
+    expect(take(k, 'blender', 1)).toBe('coconut_shake');
   });
 });
 
@@ -82,7 +92,7 @@ describe('plates and serving', () => {
   it('a wrong part ruins the plate; it can only be binned and serving it is refused', () => {
     const k = quiet(1);
     const o = order(k, ['mango_smoothie']);
-    fill(k, 0, ['cup', 'fries']);
+    fill(k, 0, ['fries']);
     expect(plateRuined(k, 0)).toBe(true);
     expect(addToPlate(k, 0, 'mango')).toBe(false);
     expect(serve(k, 0, o.id)).toEqual([]);
@@ -93,7 +103,7 @@ describe('plates and serving', () => {
 
   it('a part of a dish not yet on the menu ruins the plate too', () => {
     const k = quiet(1);
-    fill(k, 0, ['waffle_cone']);
+    fill(k, 0, ['softserve_vanilla']);
     expect(plateRuined(k, 0)).toBe(true);
   });
 
@@ -107,7 +117,7 @@ describe('plates and serving', () => {
   it('a served order pays and the combo grows', () => {
     const k = quiet(1);
     const o1 = order(k, ['mango_smoothie']);
-    fill(k, 0, ['mango', 'cup']);
+    fill(k, 0, ['mango_smoothie']);
     const ev = serve(k, 0, o1.id);
     expect(ev.map((e) => e.type)).toContain('paid');
     expect(k.coins).toBeGreaterThanOrEqual(branchDish('beach', 'mango_smoothie').price);
@@ -115,7 +125,7 @@ describe('plates and serving', () => {
     expect(k.orders).toHaveLength(0);
     expect(k.plates[0].parts).toEqual([]);
     const o2 = order(k, ['mango_smoothie']);
-    fill(k, 0, ['mango', 'cup']);
+    fill(k, 0, ['mango_smoothie']);
     serve(k, 0, o2.id);
     expect(k.combo).toBe(2);
   });
@@ -123,17 +133,17 @@ describe('plates and serving', () => {
   it('a two-dish order pays once both are in', () => {
     const k = quiet(8);
     const o = order(k, ['mango_smoothie', 'strawberry_smoothie']);
-    fill(k, 0, ['mango', 'cup']);
+    fill(k, 0, ['mango_smoothie']);
     expect(serve(k, 0, o.id).map((e) => e.type)).toEqual(['served']);
     expect(k.coins).toBe(0);
-    fill(k, 0, ['strawberry', 'cup']);
+    fill(k, 0, ['strawberry_smoothie']);
     expect(serve(k, 0, o.id).map((e) => e.type)).toEqual(['served', 'paid']);
   });
 
   it('serving a dish the order does not want is refused', () => {
     const k = quiet(1);
     const o = order(k, ['strawberry_smoothie']);
-    fill(k, 0, ['mango', 'cup']);
+    fill(k, 0, ['mango_smoothie']);
     expect(serve(k, 0, o.id)).toEqual([]);
     expect(plateDish(k, 0)).toBe('mango_smoothie');
   });
@@ -158,7 +168,7 @@ describe('plates and serving', () => {
     const k = quiet(15);
     k.coins = 100;
     const o = order(k, ['strawberry_smoothie'], { kind: 'critic' });
-    fill(k, 0, ['mango', 'cup']);
+    fill(k, 0, ['mango_smoothie']);
     const ev = serve(k, 0, o.id);
     expect(ev.map((e) => e.type)).toEqual(['fine']);
     expect(k.coins).toBe(100 - Math.round(branchDish('beach', 'mango_smoothie').price * CRITIC_FINE));

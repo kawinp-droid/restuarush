@@ -120,6 +120,7 @@ export class CutsceneScene extends Phaser.Scene {
       const key = fill(l.key, vars);
       const start = l.from ?? l.to;
       const img = this.image(start.x - W / 2, start.y - H / 2, key, l.w, l.h);
+      if (l.stretch && img instanceof Phaser.GameObjects.Image) img.setDisplaySize(l.w, l.h);
       layers.add(img);
       const bob = () => { if (l.bob) this.tweens.add({ targets: img, y: img.y - 10, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' }); };
       if (l.from) {

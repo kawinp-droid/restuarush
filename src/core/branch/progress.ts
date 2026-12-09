@@ -110,11 +110,12 @@ export const branchOpenLevel = (b: BranchSave): number => Math.max(branchNextLev
 
 /**
  * The test link: `?branch=<id>` opens that branch on this device's save (no coins, intro still
- * plays), `&level=N` lets its map start any level up to N. Never writes stars or coins.
+ * plays), `&level=N` lets its map start any level up to N. Never writes stars or coins. Dev server only.
  */
-export function applyBranchLink(save: SaveData, params: URLSearchParams): SaveData {
+export function applyBranchLink(save: SaveData, params: URLSearchParams, dev: boolean): SaveData {
   const id = params.get('branch');
-  if (!id || !(BRANCH_IDS as readonly string[]).includes(id)) return save;
+  // only the dev server takes it: a shared link must not open a branch for free in the real game
+  if (!dev || !id || !(BRANCH_IDS as readonly string[]).includes(id)) return save;
   const b = id as BranchId;
   const cur = save.branches[b];
   const n = Number(params.get('level'));

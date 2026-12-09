@@ -17,6 +17,8 @@ export interface Layer {
   bob?: boolean;
   /** Seconds after the panel opens before it moves in. */
   delay?: number;
+  /** Stretched to fill its box (a counter, a floor), not fitted. */
+  stretch?: boolean;
 }
 
 export type Fx = 'shake' | 'flash' | 'confetti' | 'fireworks' | 'spotlight';
@@ -40,24 +42,37 @@ const TEAM = ['tm1', 'tm2', 'tm3', 'tm4'];
 const CHEFS = ['fr', 'jp', 'th'] as const;
 
 /** A branch's opening: the shop from outside, the player arriving, the first customers, the branch's twist. */
+/**
+ * The shop counter across the front of a branch picture, with the kitchen floor below it: customers
+ * (pictures cut at the waist) stand behind it, as in the kitchen, instead of floating.
+ */
+const COUNTER: Layer[] = [
+  { key: 'counter', to: { x: 640, y: 566 }, w: 1500, h: 70, stretch: true },
+  { key: 'bg_kitchen', to: { x: 640, y: 672 }, w: 1500, h: 144, stretch: true },
+];
+
+/** Amphawa's customers come by boat: the person, then the boat in front so it hides their waist. */
+const byBoat = (person: string, i: number, from: Point, to: Point, delay = 0): Layer[] => [
+  { key: `${person}_happy`, from: { x: from.x, y: from.y - 80 }, to: { x: to.x, y: to.y - 80 }, w: 150, h: 190, delay },
+  { key: `br_amphawa_boat_${i % 2 ? 'awning' : 'classic'}`, from, to, w: 320, h: 130, delay },
+];
+
 function branchOpening(b: BranchId): Shot[] {
   const people = BRANCHES[b].customers;
   const twist: Record<BranchId, Pick<Shot, 'layers' | 'fx'>> = {
     // the tourists rush in all at once
-    beach: { layers: people.map((c, i) => ({ key: `${c}_happy`, from: { x: 1500 + i * 80, y: 420 }, to: { x: 560 + i * 170, y: 420 }, w: 170, h: 220, delay: i * 0.1 })), fx: ['shake', 'confetti'] },
-    // a bowl of ramen, steaming
-    kyoto: { layers: [{ key: 'br_kyoto_dish_shoyu_ramen', from: { x: 820, y: 520 }, to: { x: 820, y: 380 }, w: 300, h: 260, bob: true }], fx: ['flash', 'confetti'] },
+    beach: { layers: [...people.map((c, i) => ({ key: `${c}_happy`, from: { x: 1500 + i * 80, y: 440 }, to: { x: 560 + i * 170, y: 440 }, w: 170, h: 220, delay: i * 0.1 })), ...COUNTER], fx: ['shake', 'confetti'] },
+    // a bowl of ramen, steaming on the counter
+    kyoto: { layers: [...COUNTER, { key: 'br_kyoto_dish_shoyu_ramen', from: { x: 820, y: 640 }, to: { x: 820, y: 420 }, w: 300, h: 260 }], fx: ['flash', 'confetti'] },
     // the critic walks in with his notebook
-    rooftop: { layers: [{ key: 'critic_ok', from: { x: 1500, y: 430 }, to: { x: 860, y: 430 }, w: 230, h: 300, bob: true }], fx: ['shake'] },
+    rooftop: { layers: [{ key: 'critic_ok', from: { x: 1500, y: 420 }, to: { x: 860, y: 420 }, w: 230, h: 300 }, ...COUNTER], fx: ['shake'] },
     // boats drift in along the canal
-    amphawa: {
-      layers: [0, 1].flatMap((i) => [
-        { key: `br_amphawa_boat_${i ? 'awning' : 'classic'}`, from: { x: 1550 + i * 360, y: 560 }, to: { x: 640 + i * 330, y: 560 }, w: 320, h: 130, delay: i * 0.4 },
-        { key: `${people[i]}_happy`, from: { x: 1550 + i * 360, y: 470 }, to: { x: 640 + i * 330, y: 470 }, w: 150, h: 190, delay: i * 0.4 },
-      ]),
-      fx: ['confetti'],
-    },
+    amphawa: { layers: [0, 1].flatMap((i) => byBoat(people[i + 1], i, { x: 1550 + i * 360, y: 470 }, { x: 640 + i * 330, y: 470 }, i * 0.4)), fx: ['confetti'] },
   };
+  // the first customer: one person comes up to the counter (by boat at Amphawa)
+  const first: Layer[] = b === 'amphawa'
+    ? byBoat(people[0], 0, { x: 1500, y: 470 }, { x: 760, y: 470 })
+    : [{ key: `${people[0]}_happy`, from: { x: 1450, y: 440 }, to: { x: 760, y: 440 }, w: 170, h: 220 }, ...COUNTER];
   return [
     { bg: `cut_ext_${b}`, layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: 'branch.cut.ext' }, sec: 3 },
     {
@@ -68,16 +83,13 @@ function branchOpening(b: BranchId): Shot[] {
     },
     {
       bg: `br_${b}_bg`,
-      layers: [
-        { key: 'cut_player_wow', to: { x: 230, y: 440 }, w: 230, h: 340, bob: true },
-        ...people.map((c, i) => ({ key: `${c}_happy`, from: { x: 1450, y: 430 }, to: { x: 520 + i * 190, y: 430 }, w: 170, h: 220, delay: i * 0.5 })),
-      ],
+      layers: [...first, { key: 'cut_player_wow', to: { x: 300, y: 470 }, w: 230, h: 340, bob: true }],
       say: { who: '', textKey: 'branch.cut.customers' },
       sec: 3.5,
     },
     {
       bg: `br_${b}_bg`,
-      layers: [{ key: 'cut_player_cheer', from: { x: 230, y: 560 }, to: { x: 230, y: 440 }, w: 240, h: 350, bob: true }, ...twist[b].layers],
+      layers: [...twist[b].layers, { key: 'cut_player_cheer', from: { x: 230, y: 600 }, to: { x: 230, y: 470 }, w: 240, h: 350, bob: true }],
       say: { who: '', textKey: `branch.cut.gimmick.${b}` },
       fx: twist[b].fx,
       sec: 4,

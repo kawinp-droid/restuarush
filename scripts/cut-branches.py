@@ -52,7 +52,7 @@ def max_side(key):
         return 300
     if '_station_' in key:
         return 460
-    if '_tray_' in key:
+    if '_tray_' in key or key == 'br_ice_bucket':
         return 280
     if '_boat_' in key:
         return 520
@@ -220,5 +220,22 @@ def main():
     print(f'{n} branch pictures written')
 
 
+def ice():
+    """The ice bucket and a scoop of ice (art-src/branches/ice.webp), shared by every blender."""
+    with open(cut.MANIFEST, encoding='utf-8') as f:
+        manifest = json.load(f)
+    im = cut.key_out(Image.open(os.path.join(SRC, 'ice.webp')).convert('RGB'))
+    got = cut.split_columns(im, min_gap=20, min_w=120)
+    if len(got) != 2:
+        raise SystemExit(f'ice: found {len(got)} pictures, expected 2')
+    for key, img in zip(['br_ice_bucket', 'br_ice'], got):
+        save(key, img.crop(solid_bbox(img)), manifest)
+    with open(cut.MANIFEST, 'w', encoding='utf-8') as f:
+        json.dump(dict(sorted(manifest.items())), f, indent=1)
+        f.write('\n')
+    print('ice pictures written')
+
+
 if __name__ == '__main__':
-    main()
+    import sys
+    ice() if '--ice' in sys.argv else (main(), ice())

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
-import { BRANCHES, type BranchId } from '../core/branch/data';
+import { BRANCHES, BRANCH_IDS, type BranchId } from '../core/branch/data';
 import { branchGateOpen, branchListOrder, branchStars, buyBranch } from '../core/branch/progress';
 import { t, type TextKey } from '../i18n';
 import { playMusic } from '../music';
@@ -9,6 +9,8 @@ import { W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
 import { burst, button, COLORS, nightBg, panel, shade, text, TXT } from '../view/ui';
 import { coinBadge } from './MenuScene';
+import { dropBranchArtWhenLeaving } from '../view/branchArt';
+import { RASTER } from '../view/art';
 
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
 
@@ -23,6 +25,14 @@ export class BranchListScene extends Phaser.Scene {
     super('BranchList');
   }
 
+  /** Each card shows its branch's picture; they load here and are freed with the other branch pictures. */
+  preload(): void {
+    for (const b of BRANCH_IDS) {
+      const key = `br_${b}_bg`;
+      if (RASTER[key] && !this.textures.exists(key)) this.load.image(key, `assets/${key}.webp`);
+    }
+  }
+
   create(): void {
     centerView(this);
     playMusic('menu');
@@ -33,7 +43,10 @@ export class BranchListScene extends Phaser.Scene {
     head.fillStyle(COLORS.nightDeep, 0.95).fillRect(FULL.x, FULL.y, FULL.w, 100 - FULL.y);
     head.fillStyle(COLORS.tomato, 1).fillRect(FULL.x, 98, FULL.w, 3);
     text(this, L + 180, 52, tx('branch.listTitle'), 44, '#ffffff', true).setOrigin(0, 0.5);
-    button(this, L + 90, 50, t('common.back'), () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff });
+    button(this, L + 90, 50, t('common.back'), () => {
+      dropBranchArtWhenLeaving(this, 'Menu');
+      this.scene.start('Menu');
+    }, { w: 130, h: 70, size: 30, fill: 0xffffff });
     coinBadge(this, save.coins);
     text(this, W / 2, 680, tx('branch.coinsNote'), 22, TXT.soft);
     branchListOrder(save).forEach((b, i) => this.card(b, W / 2 + (i - 1.5) * (CARD_W + 16), 390));
@@ -50,11 +63,22 @@ export class BranchListScene extends Phaser.Scene {
     g.fillStyle(fill, 1).fillRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 22);
     g.lineStyle(2, shade(fill, 1.5), 1).strokeRoundedRect(-CARD_W / 2 + 6, -CARD_H / 2 + 6, CARD_W - 12, CARD_H - 12, 18);
     const parts: Phaser.GameObjects.GameObject[] = [g];
+    // the branch's own picture fills the card, darker while it is not open
+    const bgKey = `br_${b}_bg`;
+    if (this.textures.exists(bgKey)) {
+      const img = this.add.image(0, 0, bgKey);
+      img.setScale(Math.max((CARD_W - 8) / img.width, (CARD_H - 8) / img.height));
+      const mask = this.make.graphics({}, false).fillStyle(0xffffff).fillRoundedRect(x - CARD_W / 2 + 4, y - CARD_H / 2 + 4, CARD_W - 8, CARD_H - 8, 19);
+      img.setMask(mask.createGeometryMask());
+      const shadeG = this.add.graphics();
+      shadeG.fillStyle(0x140d24, br.unlocked ? 0.25 : 0.6).fillRoundedRect(-CARD_W / 2 + 4, -CARD_H / 2 + 4, CARD_W - 8, CARD_H - 8, 19);
+      // a dark band behind the words so they read over the picture
+      shadeG.fillStyle(0x140d24, 0.55).fillRect(-CARD_W / 2 + 4, -CARD_H / 2 + 14, CARD_W - 8, 62);
+      shadeG.fillStyle(0x140d24, 0.55).fillRect(-CARD_W / 2 + 4, 0, CARD_W - 8, 84);
+      parts.push(img, shadeG);
+    }
     parts.push(text(this, 0, -CARD_H / 2 + 44, tx(`branch.name.${b}`), 30, '#ffffff', true).setStroke('#2a1430', 6));
-    // the branch's first dish as its picture (main-game art is always in; branch art loads in the hub)
-    const pic = this.textures.exists(`br_${b}_dish_${def.unlockOrder[0]}`) ? `br_${b}_dish_${def.unlockOrder[0]}` : null;
-    if (pic) parts.push(this.add.image(0, -40, pic).setScale(0.6));
-    parts.push(text(this, 0, 40, tx(`branch.gimmick.${def.gimmick}`), 17, '#ffffff').setWordWrapWidth(CARD_W - 30).setAlign('center'));
+    parts.push(text(this, 0, 42, tx(`branch.gimmick.${def.gimmick}`), 17, '#ffffff', true).setStroke('#2a1430', 4).setWordWrapWidth(CARD_W - 30).setAlign('center'));
     let label: string;
     let onTap: () => void;
     if (br.unlocked) {

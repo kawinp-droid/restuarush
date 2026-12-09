@@ -3,7 +3,7 @@ import { EPS, MAX_DT, TIP_RATE } from '../config';
 import { comboMultiplier, starsFor } from '../economy';
 import { createRng, pick, type Rng } from '../rng';
 import type { Stars } from '../types';
-import { BATCH_PORTIONS, BRANCHES, branchDish, type BranchDef, type StationDef } from './data';
+import { BATCH_PORTIONS, BRANCHES, branchDish, ICE, type BranchDef, type StationDef } from './data';
 import {
   createGimmick, driftRoom, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
   gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
@@ -31,17 +31,16 @@ export interface BranchStats {
 
 export const defaultBranchStats = (): BranchStats => ({ cookMult: {}, burnMult: 1, plates: 2, tipMult: 1, patienceMult: 1, spawnMult: 1, vipBonus: 0, comboKeep: 0 });
 
-export type SlotPhase = 'empty' | 'cooking' | 'needFlip' | 'ready' | 'burnt';
+/** `filling`: a blender jug with ice or a flavour in, waiting for the other. */
+export type SlotPhase = 'empty' | 'filling' | 'cooking' | 'ready' | 'burnt';
 export interface Slot {
   part: string | null;
   phase: SlotPhase;
   /** Seconds in the current phase. */
   t: number;
   portions: number;
-  /** Grill: the side cooking now. */
-  side: 1 | 2;
-  /** Hold station: the lever is held down. */
-  held: boolean;
+  /** Blender: what has been dropped in so far (ice, a flavour). */
+  got: string[];
 }
 
 export interface Order {
@@ -133,7 +132,7 @@ export const BRANCH_BOSS_SPAWN = 1.8;
 export const branchBossCourses = (kind: Parameters<typeof bossCourses>[0], level: number): number => Math.max(3, Math.ceil(bossCourses(kind, level) * BOSS_COURSE_SHARE));
 export const PLATE_MAX = 4;
 
-const emptySlot = (): Slot => ({ part: null, phase: 'empty', t: 0, portions: 0, side: 1, held: false });
+const emptySlot = (): Slot => ({ part: null, phase: 'empty', t: 0, portions: 0, got: [] });
 
 export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: number): Kitchen {
   const def = BRANCHES[spec.branch];
@@ -163,43 +162,49 @@ const cookSec = (k: Kitchen, s: StationDef): number => s.cookSec * (k.stats.cook
 const burnSec = (k: Kitchen, s: StationDef): number | null => (s.burnSec === null ? null : s.burnSec * k.stats.burnMult);
 const slotOf = (k: Kitchen, station: string, slot: number): Slot | undefined => k.stations[station]?.[slot];
 
-/** What `input` turns into at `station`, or null when the station does not take it. */
+/**
+ * What `input` turns into at `station`, or null when the station does not take it. A blender takes
+ * ice too (it answers ICE: the drink depends on the flavour).
+ */
 export function outputOf(k: Kitchen, station: string, input: string): string | null {
   const s = stationDef(k, station);
   if (!s) return null;
-  if (s.kind === 'fill' || s.kind === 'hold') return s.makes.includes(input) ? input : null;
+  if (s.kind === 'fill') return s.makes.includes(input) ? input : null;
   if (s.kind === 'shelf') return null;
+  if (s.kind === 'blend' && input === ICE) return ICE;
   return k.def.parts.find((p) => p.from === station && p.input === input)?.id ?? null;
 }
 
+/** A blender jug would take `input` now (it holds at most one ice and one flavour). */
+export function blendTakes(k: Kitchen, station: string, slot: number, input: string): boolean {
+  const s = stationDef(k, station);
+  const x = slotOf(k, station, slot);
+  if (!s || s.kind !== 'blend' || !x || (x.phase !== 'empty' && x.phase !== 'filling') || !outputOf(k, station, input)) return false;
+  const isIce = input === ICE;
+  return !x.got.some((g) => (g === ICE) === isIce);
+}
+
 /**
- * Put `input` in a station spot: a raw item on a grill/oven/batch, or (fill/hold) the part chosen to
- * make. A hold lever starts held down.
+ * Put `input` in a station spot: a raw item on a grill/oven/batch, the part chosen at a drink tap
+ * (fill), or ice / a flavour into a blender jug, which starts once it has both.
  */
 export function load(k: Kitchen, station: string, slot: number, input: string): boolean {
   const s = stationDef(k, station);
   const x = slotOf(k, station, slot);
-  if (k.ended || !s || !x || x.phase !== 'empty') return false;
+  if (k.ended || !s || !x) return false;
+  if (s.kind === 'blend') {
+    if (!blendTakes(k, station, slot, input)) return false;
+    x.got.push(input);
+    const flavour = x.got.find((g) => g !== ICE);
+    if (x.got.includes(ICE) && flavour) Object.assign(x, { part: outputOf(k, station, flavour), phase: 'cooking', t: 0 });
+    else x.phase = 'filling';
+    return true;
+  }
+  if (x.phase !== 'empty') return false;
   const out = outputOf(k, station, input);
   if (!out) return false;
-  Object.assign(x, { part: out, phase: 'cooking', t: 0, portions: 0, side: 1, held: s.kind === 'hold' });
+  Object.assign(x, { part: out, phase: 'cooking', t: 0, portions: 0, got: [] });
   return true;
-}
-
-/** Turn a grill part over once its first side is done. */
-export function flip(k: Kitchen, station: string, slot: number): boolean {
-  const x = slotOf(k, station, slot);
-  if (k.ended || !x || x.phase !== 'needFlip') return false;
-  Object.assign(x, { phase: 'cooking', t: 0, side: 2 });
-  return true;
-}
-
-/** Hold or let go of a hold lever; letting go before it is done spills it. */
-export function hold(k: Kitchen, station: string, slot: number, on: boolean): void {
-  const x = slotOf(k, station, slot);
-  if (!x || x.phase !== 'cooking' || stationDef(k, station)?.kind !== 'hold') return;
-  if (on) x.held = true;
-  else Object.assign(x, emptySlot());
 }
 
 /** Take a done part off a station (a portion from a batch); null when nothing is ready. */
@@ -386,25 +391,18 @@ function trySpawn(k: Kitchen, events: KitchenEvent[]): void {
 }
 
 function tickStation(k: Kitchen, s: StationDef, slot: Slot, i: number, dt: number, events: KitchenEvent[]): void {
-  if (slot.phase === 'empty' || s.kind === 'shelf') return;
-  if (slot.phase === 'cooking' && s.kind === 'hold' && !slot.held) return;
+  if (slot.phase === 'empty' || slot.phase === 'filling' || s.kind === 'shelf') return;
   slot.t += dt;
   const cook = cookSec(k, s);
   const burn = burnSec(k, s);
   if (slot.phase === 'cooking' && slot.t >= cook - EPS) {
-    slot.t -= cook;
-    if (s.kind === 'grill' && slot.side === 1) {
-      slot.phase = 'needFlip';
-      return;
-    }
     slot.phase = 'ready';
     if (s.kind === 'batch') slot.portions = BATCH_PORTIONS;
-    if (s.kind === 'hold') slot.held = false;
     slot.t = 0;
     events.push({ type: 'ready', station: s.id, slot: i });
     return;
   }
-  if ((slot.phase === 'needFlip' || slot.phase === 'ready') && burn !== null && (s.kind === 'grill' || s.kind === 'oven') && slot.t >= burn - EPS) {
+  if (slot.phase === 'ready' && burn !== null && (s.kind === 'grill' || s.kind === 'oven') && slot.t >= burn - EPS) {
     slot.phase = 'burnt';
     slot.t = 0;
     events.push({ type: 'burnt', station: s.id, slot: i });

@@ -48,11 +48,16 @@ test('introSeen belongs to the kept run (a knock-out plays the opening again)', 
 test('each branch has a 4-shot opening of 10–15 s whose pictures are all cut', async () => {
   const raster = (await import('../../../src/rasterArt.json')).default as Record<string, unknown>;
   const { BRANCH_IDS } = await import('../../../src/core/branch/data');
+  // the main shop's own pictures (the counter, the floor) are always loaded
+  const { ASSET_KEYS } = await import('../../../src/assets');
+  const always = new Set<string>(ASSET_KEYS);
   for (const b of BRANCH_IDS) {
     const shots = CUTSCENES[`branch_${b}`];
     expect(shots, b).toHaveLength(4);
     expect(totalSec(shots)).toBeGreaterThanOrEqual(10);
     expect(totalSec(shots)).toBeLessThanOrEqual(15);
-    for (const k of cutsceneKeys(`branch_${b}`)) expect(raster[k], k).toBeTruthy();
+    for (const k of cutsceneKeys(`branch_${b}`)) expect(raster[k] || always.has(k), k).toBeTruthy();
+    // the first customer comes alone
+    expect(shots[2].layers.filter((l) => l.key.includes('_cust_')), b).toHaveLength(1);
   }
 });

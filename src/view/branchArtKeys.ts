@@ -1,4 +1,4 @@
-import { BRANCHES, BRANCH_IDS, type BranchId } from '../core/branch/data';
+import { BRANCHES, BRANCH_IDS, ICE, ICE_ART, type BranchId } from '../core/branch/data';
 
 /** Pictures on each branch's `*_stations` sheet, in reading order (beach's first is its counter). */
 export const STATION_PICS: Record<BranchId, number> = { beach: 5, kyoto: 4, rooftop: 4, amphawa: 6 };
@@ -10,15 +10,18 @@ export const CUT_PLAYER = ['suitcase', 'wow', 'apron', 'cheer'] as const;
 /** Every picture of one branch's kitchen (docs: art-src/branches/<branch>). */
 export function branchArtKeys(b: BranchId): string[] {
   const d = BRANCHES[b];
-  return [
+  return [...new Set([
     `br_${b}_bg`,
     ...d.dishes.map((x) => `br_${b}_dish_${x.id}`),
-    ...d.parts.map((x) => `br_${b}_part_${x.id}`),
+    ...d.parts.filter((x) => !x.dishPic).map((x) => `br_${b}_part_${x.id}`),
+    // raw items in pots wear a part's picture (the cake mix the lava cake's, a syrup its own)
+    ...Object.entries(d.potRaws ?? {}).filter(([k]) => k !== ICE).map(([, v]) => `br_${b}_part_${v}`),
+    ...(d.stations.some((s) => s.kind === 'blend') ? [ICE_ART.bucket, ICE_ART.scoop] : []),
     ...Array.from({ length: STATION_PICS[b] }, (_, i) => `br_${b}_station_${i}`),
     ...d.trays.map((_, i) => `br_${b}_tray_${i}`),
     ...d.customers.flatMap((c) => MOODS.map((m) => `${c}_${m}`)),
     ...(b === 'amphawa' ? BOATS.map((x) => `br_amphawa_boat_${x}`) : []),
-  ];
+  ])];
 }
 
 /** The opening cutscene's own pictures for a branch (the kitchen ones come from branchArtKeys). */
