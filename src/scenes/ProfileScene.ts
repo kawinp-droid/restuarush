@@ -82,6 +82,7 @@ export class ProfileScene extends Phaser.Scene {
       case 'regular': return t('profile.lock.regular', { name: t(`regular.${u.id}` as TextKey) });
       case 'critic': return t('profile.lock.critic');
       case 'boss': return t('profile.lock.boss', { name: t(`boss.${u.boss}` as TextKey) });
+      case 'contest': return t('contest.lockAvatar' as TextKey);
     }
   }
 

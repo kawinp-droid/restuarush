@@ -33,7 +33,7 @@ describe('avatars', () => {
     expect(avatarUnlocked({ ...s, stars }, 'helper_server')).toBe(true);
   });
   it('every avatar has a texture', () => {
-    for (const a of AVATARS) expect(avatarArt(a.id)).toMatch(/^(customer|regular|critic|boss|helper)/);
+    for (const a of AVATARS) expect(avatarArt(a.id)).toMatch(/^(customer|regular|critic|boss|helper|avatar_contest)/);
   });
   it('shopRow carries the avatar', () => {
     const s = { ...defaultSave(), shopName: 'x', avatar: 'customer_2' };
@@ -45,4 +45,11 @@ describe('avatars', () => {
     expect(parseAvatar('nope')).toBe(null);
     expect(parseAvatar(5)).toBe(null);
   });
+});
+
+it('contest_champion is locked until a win', () => {
+  const s = defaultSave();
+  expect(avatarUnlocked(s, 'contest_champion')).toBe(false);
+  expect(avatarUnlocked({ ...s, contest: { ...s.contest, wins: 1, bestMs: 900000 } }, 'contest_champion')).toBe(true);
+  expect(avatarArt('contest_champion')).toBe('avatar_contest_champion');
 });

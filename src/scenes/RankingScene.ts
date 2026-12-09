@@ -7,7 +7,8 @@ import { shopRow, type Board } from '../net/rankingRows';
 import { getSave, updateSave } from '../saveStore';
 import { H, W } from '../view/layout';
 import { button, COLORS, setButtonEnabled, text, TXT } from '../view/ui';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
+import { clock } from './ContestScene';
 import { avatarFace, defaultAvatar } from '../view/avatar';
 
 const LIST_TOP = 196;
@@ -16,6 +17,7 @@ const ROW_H = 60;
 const LIST_W = 900;
 const LIST_X = (W - LIST_W) / 2;
 const MEDAL = [0xffd23f, 0xd8ccff, 0xe3a06a];
+const TAB_FILL: Record<Board, number> = { challenge: COLORS.tomato, endless: COLORS.lettuce, contest: 0xd6336c };
 
 export class RankingScene extends Phaser.Scene {
   private board: Board = 'challenge';
@@ -51,8 +53,9 @@ export class RankingScene extends Phaser.Scene {
     button(this, L + 90, 50, t('common.back'), () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
     button(this, R - 150, 50, t('rank.rename'), () => this.rename(), { w: 230, h: 70, size: 30, fill: COLORS.mustard }).setDepth(11);
 
-    this.tabs.challenge = button(this, W / 2 - 160, 150, t('menu.challenge'), () => this.show('challenge'), { w: 300, h: 64, size: 32 });
-    this.tabs.endless = button(this, W / 2 + 160, 150, t('rank.tabEndless'), () => this.show('endless'), { w: 300, h: 64, size: 32, fill: COLORS.lettuce });
+    this.tabs.challenge = button(this, W / 2 - 300, 150, t('menu.challenge'), () => this.show('challenge'), { w: 280, h: 64, size: 30 });
+    this.tabs.endless = button(this, W / 2, 150, t('rank.tabEndless'), () => this.show('endless'), { w: 280, h: 64, size: 30, fill: COLORS.lettuce });
+    this.tabs.contest = button(this, W / 2 + 300, 150, t('contest.board' as TextKey), () => this.show('contest'), { w: 280, h: 64, size: 30, fill: TAB_FILL.contest });
 
     // list area: a panel, then rows clipped to it
     const frame = this.add.graphics();
@@ -71,9 +74,9 @@ export class RankingScene extends Phaser.Scene {
     this.board = board;
     this.scrollY = 0;
     this.maxScroll = 0;
-    for (const b of ['challenge', 'endless'] as const) {
+    for (const b of ['challenge', 'endless', 'contest'] as const) {
       const t = this.tabs[b];
-      if (t) setButtonEnabled(t, true, b === board ? (b === 'challenge' ? COLORS.tomato : COLORS.lettuce) : COLORS.grey);
+      if (t) setButtonEnabled(t, true, b === board ? TAB_FILL[b] : COLORS.grey);
     }
     this.list!.removeAll(true);
     this.list!.y = LIST_TOP;
@@ -105,7 +108,7 @@ export class RankingScene extends Phaser.Scene {
     }
     // once a pending score lands, read again so this shop shows in the list
     if (pending) void synced.then((ok) => { if (ok && id === this.loadId && this.scene.isActive()) this.show(board); });
-    if (rows.length === 0) this.message(t('rank.emptyTitle'), t(board === 'challenge' ? 'rank.emptyChallenge' : 'rank.emptyEndless'));
+    if (rows.length === 0) this.message(t('rank.emptyTitle'), t(board === 'challenge' ? 'rank.emptyChallenge' : board === 'endless' ? 'rank.emptyEndless' : 'contest.boardEmpty' as TextKey));
     rows.forEach((r, i) => this.row(this.list!, i * ROW_H, i + 1, r, r.id === me));
     this.maxScroll = Math.max(0, rows.length * ROW_H - (LIST_BOTTOM - LIST_TOP));
     if (!rows.some((r) => r.id === me)) this.pinMine(rank);
@@ -116,8 +119,8 @@ export class RankingScene extends Phaser.Scene {
     const save = getSave();
     const mine = shopRow(save);
     if (!mine) return;
-    const value = this.board === 'challenge' ? mine.stars : mine.endless_total;
-    const r: RankRow = { id: 'me', name: mine.name, value, best_level: mine.best_level, avatar: mine.avatar };
+    const value = this.board === 'challenge' ? mine.stars : this.board === 'endless' ? mine.endless_total : mine.contest_ms ?? 0;
+    const r: RankRow = { id: 'me', name: mine.name, value, best_level: mine.best_level, avatar: mine.avatar, champion: mine.contest_ms !== null };
     this.row(this.pinned!, LIST_BOTTOM + 14, value > 0 ? rank : null, r, true);
   }
 
@@ -132,11 +135,22 @@ export class RankingScene extends Phaser.Scene {
     const rankText = text(this, x + 44, cy, rank === null ? '-' : String(rank), rank !== null && rank > 99 ? 22 : 28, rank !== null && rank <= 3 ? '#2a1430' : TXT.main, true);
     const face = avatarFace(this, r.avatar ?? defaultAvatar(r.id), x + 112, cy, 23, mine ? 0xffffff : COLORS.ink);
     const name = text(this, x + 148, cy, r.name, 28, TXT.main, mine).setOrigin(0, 0.5);
-    const value = this.board === 'challenge' ? `★ ${r.value}` : r.value.toLocaleString('en-US');
-    const val = text(this, x + w - 24, cy, value, 30, this.board === 'challenge' ? TXT.gold : TXT.good, true).setOrigin(1, 0.5);
+    const value = this.board === 'challenge' ? `★ ${r.value}` : this.board === 'endless' ? r.value.toLocaleString('en-US') : r.value > 0 ? clock(r.value / 1000) : '-';
+    const val = text(this, x + w - 24, cy, value, 30, this.board === 'endless' ? TXT.good : TXT.gold, true).setOrigin(1, 0.5);
     const items: Phaser.GameObjects.GameObject[] = [g, rankText, face, name, val];
+    // a contest champion wears a small gold cup next to the name, on every board
+    if (r.champion) items.push(this.cup(x + 148 + name.width + 22, cy));
     if (this.board === 'endless') items.push(this.add.image(x + w - 40 - val.width, cy, 'coin').setDisplaySize(30, 30));
     into.add(items);
+  }
+
+  /** A small gold trophy drawn in place (the contest art is not loaded on this screen). */
+  private cup(x: number, y: number): Phaser.GameObjects.Graphics {
+    const c = this.add.graphics({ x, y });
+    c.fillStyle(COLORS.ink, 1).fillRoundedRect(-13, -15, 26, 20, 6).fillRect(-4, 3, 8, 8).fillRoundedRect(-11, 9, 22, 8, 3);
+    c.fillStyle(0xffd23f, 1).fillRoundedRect(-10, -12, 20, 15, 5).fillRect(-2, 3, 4, 7).fillRoundedRect(-8, 11, 16, 4, 2);
+    c.lineStyle(3, 0xffd23f, 1).strokeCircle(-12, -6, 5).strokeCircle(12, -6, 5);
+    return c;
   }
 
   private message(title: string, sub: string, detail = ''): void {

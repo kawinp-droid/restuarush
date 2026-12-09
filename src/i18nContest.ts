@@ -123,6 +123,9 @@ export const contestTh = {
   'contest.intro.go': 'ไปดูเลย',
   'contest.intro.later': 'ไว้ก่อน',
   'contest.menu': 'ศึกเชฟเดือด · รอบ {n}/5',
+  'contest.lockAvatar': 'ได้เมื่อเป็นแชมป์ศึกเชฟเดือด',
+  'contest.board': 'ศึกเชฟเดือด',
+  'contest.boardEmpty': 'ยังไม่มีแชมป์ ลองเป็นคนแรกสิ!',
 } as const;
 
 export const contestEn: Record<keyof typeof contestTh, string> = {
@@ -249,4 +252,7 @@ export const contestEn: Record<keyof typeof contestTh, string> = {
   'contest.intro.go': 'Take a look',
   'contest.intro.later': 'Later',
   'contest.menu': 'Chef Showdown · round {n}/5',
+  'contest.lockAvatar': 'Win the Chef Showdown',
+  'contest.board': 'Chef Showdown',
+  'contest.boardEmpty': 'No champion yet. Be the first!',
 };

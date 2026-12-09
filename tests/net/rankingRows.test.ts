@@ -17,7 +17,7 @@ test('bestLevel is the highest level with at least one star', () => {
 
 test('shopRow sends name, stars, best level and endless total; no name, no row', () => {
   const s = { ...save(), shopName: 'ร้านเรา', endless: { rounds: 3, totalEarned: 420, bestRound: 200 } };
-  expect(shopRow(s)).toEqual({ name: 'ร้านเรา', stars: 6, best_level: 5, endless_total: 420, avatar: null });
+  expect(shopRow(s)).toEqual({ name: 'ร้านเรา', stars: 6, best_level: 5, endless_total: 420, avatar: null, contest_ms: null });
   expect(shopRow({ ...s, shopName: null })).toBeNull();
 });
 
@@ -27,6 +27,16 @@ test('shopRow always satisfies the server check stars <= 3 * best_level', () => 
 });
 
 test('myRankFilter counts the shops strictly ahead', () => {
-  expect(myRankFilter('challenge', { stars: 6, best_level: 5, endless_total: 0 })).toBe('stars.gt.6,and(stars.eq.6,best_level.gt.5)');
-  expect(myRankFilter('endless', { stars: 6, best_level: 5, endless_total: 420 })).toBe('endless_total.gt.420');
+  expect(myRankFilter('challenge', { stars: 6, best_level: 5, endless_total: 0, contest_ms: null })).toBe('stars.gt.6,and(stars.eq.6,best_level.gt.5)');
+  expect(myRankFilter('endless', { stars: 6, best_level: 5, endless_total: 420, contest_ms: null })).toBe('endless_total.gt.420');
+});
+
+test('shopRow sends the best contest time in ms (null before a win)', () => {
+  const s = { ...save(), shopName: 'x' };
+  expect(shopRow(s)!.contest_ms).toBeNull();
+  expect(shopRow({ ...s, contest: { ...s.contest, wins: 1, bestMs: 1234567.8 } })!.contest_ms).toBe(1234568);
+});
+
+test('myRankFilter(contest) counts shops with a lower time', () => {
+  expect(myRankFilter('contest', { stars: 0, best_level: 0, endless_total: 0, contest_ms: 900000 })).toBe('contest_ms.lt.900000');
 });

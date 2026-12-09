@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { centerView, edges, FULL } from '../view/screen';
 import { musicJingle, playMusic, setKitchenSong, setMusicTempo, stopMusic } from '../music';
 import { queueTheme, themeArt, themeLoaded } from '../view/themes';
+import { contestImage, queueContestArt } from '../view/contestArt';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping, type PizzaPrep } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
@@ -130,6 +131,8 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     queueTheme(this, getSave().themes.current);
+    // the chef contest's trophy and champion frame stay in the shop once won
+    if (getSave().contest.wins > 0) queueContestArt(this, ['trophy', 'champion_frame']);
   }
 
   create(): void {
@@ -558,6 +561,12 @@ export class GameScene extends Phaser.Scene {
     // the plant and the trinket stand on the counter at the two ends
     put(on.plant, L + 66, COUNTER_Y + 14, 104, 120, 1, 21);
     put(on.counter, R - 62, COUNTER_Y + 14, 86, 86, 1, 21);
+    // the chef contest champion's rewards: a frame on the wall and the cup on the counter
+    if (getSave().contest.wins > 0) {
+      (contestImage(this, 646, 170, 'champion_frame', 92, 112) as Phaser.GameObjects.Components.Depth).setDepth(2);
+      const cup = contestImage(this, R - 150, COUNTER_Y - 26, 'trophy', 64, 80) as Phaser.GameObjects.Components.Depth;
+      cup.setDepth(21);
+    }
   }
 
   private drawHud(): void {

@@ -41,7 +41,7 @@ test('the board is read without signing in', async () => {
   });
   vi.stubGlobal('fetch', fetchMock);
   const r = await import('../../src/net/ranking');
-  await expect(r.fetchTop('challenge')).resolves.toEqual([{ id: 'a', name: 'ร้านแฟน', value: 12, best_level: 5, avatar: null }]);
+  await expect(r.fetchTop('challenge')).resolves.toEqual([{ id: 'a', name: 'ร้านแฟน', value: 12, best_level: 5, avatar: null, champion: false }]);
   const url = String(fetchMock.mock.calls[0][0]);
   expect(url).toContain('https://x.supabase.co/rest/v1/shops?');
   expect(url).toContain('stars=gt.0');
@@ -74,7 +74,7 @@ test('before the avatar column exists, the board falls back to the old row shape
     : new Response(JSON.stringify([{ id: 'a', name: 'ร้านแฟน', stars: 12, best_level: 5, endless_total: 0 }]), { status: 200 })));
   vi.stubGlobal('fetch', fetchMock);
   const r = await import('../../src/net/ranking');
-  await expect(r.fetchTop('challenge')).resolves.toEqual([{ id: 'a', name: 'ร้านแฟน', value: 12, best_level: 5, avatar: null }]);
+  await expect(r.fetchTop('challenge')).resolves.toEqual([{ id: 'a', name: 'ร้านแฟน', value: 12, best_level: 5, avatar: null, champion: false }]);
   expect(r.lastRankingError()).toBe('');
   // later reads skip the avatar column
   await r.fetchTop('challenge');
@@ -101,4 +101,53 @@ test('before the avatar column exists, the score still uploads without it', asyn
   await expect(r.syncShop()).resolves.toBe(true);
   expect(sent[sent.length - 1]).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0 });
   expect(store.getSave().syncPending).toBe(false);
+});
+
+test('upload falls back to the old row when the server has no contest_ms column', async () => {
+  vi.doMock('../../src/net/config', () => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' }));
+  const sent: Record<string, unknown>[] = [];
+  vi.doMock('@supabase/supabase-js', () => ({
+    createClient: () => ({
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }) },
+      from: () => ({
+        upsert: async (row: Record<string, unknown>) => {
+          sent.push(row);
+          return { error: 'contest_ms' in row ? { code: 'PGRST204', message: "Could not find the 'contest_ms' column of 'shops'" } : null };
+        },
+      }),
+    }),
+  }));
+  const store = await import('../../src/saveStore');
+  store.updateSave((s) => ({ ...s, shopName: 'ร้าน', avatar: 'customer_2', stars: { 1: 3 }, syncPending: true, contest: { ...s.contest, wins: 1, bestMs: 800000 } }));
+  const r = await import('../../src/net/ranking');
+  await expect(r.syncShop()).resolves.toBe(true);
+  // the avatar still goes up; only the missing column is dropped
+  expect(sent[sent.length - 1]).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0, avatar: 'customer_2' });
+  expect(store.getSave().syncPending).toBe(false);
+});
+
+test('fetchTop(contest) without the column returns an empty board, not an error', async () => {
+  online();
+  const fetchMock = vi.fn(async (url: string) => (url.includes('contest_ms')
+    ? new Response('{"code":"42703","message":"column shops.contest_ms does not exist"}', { status: 400 })
+    : new Response(JSON.stringify([{ id: 'a', name: 'ร้านแฟน', stars: 12, best_level: 5, endless_total: 0, avatar: null }]), { status: 200 })));
+  vi.stubGlobal('fetch', fetchMock);
+  const r = await import('../../src/net/ranking');
+  await expect(r.fetchTop('contest')).resolves.toEqual([]);
+  // the other boards still read, without the contest column
+  await expect(r.fetchTop('challenge')).resolves.toEqual([{ id: 'a', name: 'ร้านแฟน', value: 12, best_level: 5, avatar: null, champion: false }]);
+});
+
+test('fetchTop(contest) lists the fastest champions first, value in ms', async () => {
+  online();
+  const fetchMock = vi.fn(async (url: string) => {
+    void url;
+    return new Response(JSON.stringify([{ id: 'a', name: 'เร็ว', stars: 900, best_level: 300, endless_total: 0, avatar: null, contest_ms: 700000 }]), { status: 200 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const r = await import('../../src/net/ranking');
+  await expect(r.fetchTop('contest')).resolves.toEqual([{ id: 'a', name: 'เร็ว', value: 700000, best_level: 300, avatar: null, champion: true }]);
+  const url = String(fetchMock.mock.calls[0][0]);
+  expect(url).toContain('contest_ms=not.is.null');
+  expect(url).toContain('order=contest_ms.asc,updated_at.asc');
 });

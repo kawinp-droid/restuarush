@@ -9,7 +9,8 @@ export type AvatarUnlock =
   | { kind: 'helper'; spot: HelperSpot }
   | { kind: 'regular'; id: RegularId }
   | { kind: 'critic' }
-  | { kind: 'boss'; boss: BossKind };
+  | { kind: 'boss'; boss: BossKind }
+  | { kind: 'contest' };
 
 export interface AvatarDef { id: string; art: string; unlock: AvatarUnlock }
 
@@ -19,6 +20,8 @@ export const AVATARS: readonly AvatarDef[] = [
   ...REGULARS.map((r): AvatarDef => ({ id: `regular_${r.id}`, art: `${r.art}_happy`, unlock: { kind: 'regular', id: r.id } })),
   { id: 'critic', art: 'critic_happy', unlock: { kind: 'critic' } },
   ...BOSS_KINDS.map((boss): AvatarDef => ({ id: `boss_${boss}`, art: `boss_${boss}_happy`, unlock: { kind: 'boss', boss } })),
+  // the chef contest's champion picture (a contest art key, kept loaded once won)
+  { id: 'contest_champion', art: 'avatar_contest_champion', unlock: { kind: 'contest' } },
 ];
 
 const byId = new Map(AVATARS.map((a) => [a.id, a]));
@@ -28,7 +31,7 @@ export function avatarArt(id: string | null): string {
   return byId.get(id ?? '')?.art ?? 'customer_1_happy';
 }
 
-type AvatarSave = Pick<SaveData, 'stars' | 'friends' | 'tips'>;
+type AvatarSave = Pick<SaveData, 'stars' | 'friends' | 'tips' | 'contest'>;
 
 export function avatarUnlocked(save: AvatarSave, id: string): boolean {
   const a = byId.get(id);
@@ -39,6 +42,7 @@ export function avatarUnlocked(save: AvatarSave, id: string): boolean {
     case 'helper': return highestUnlockedLevel(save as SaveData) >= helperUnlock(u.spot);
     case 'regular': return friendLevel(save.friends[u.id] ?? 0) >= 3;
     case 'critic': return save.tips.includes('critic');
+    case 'contest': return save.contest.wins > 0;
     case 'boss': return Object.entries(save.stars).some(([lvl, st]) => (st ?? 0) > 0 && bossKind(Number(lvl)) === u.boss);
   }
 }

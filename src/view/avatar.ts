@@ -18,6 +18,7 @@ export function defaultAvatar(seed: string): string {
  */
 function roundTexture(scene: Phaser.Scene, id: string | null): string {
   const art = avatarArt(id);
+  if (!scene.textures.exists(art)) return placeholderTexture(scene);
   const key = `avatar_round_${art}`;
   if (scene.textures.exists(key)) return key;
   const frame = scene.textures.getFrame(art);
@@ -35,6 +36,26 @@ function roundTexture(scene: Phaser.Scene, id: string | null): string {
   ctx.fillRect(0, 0, TEX, TEX);
   ctx.drawImage(frame.source.image as CanvasImageSource, sx, sy, side, side, 0, 0, TEX, TEX);
   ctx.restore();
+  canvas.refresh();
+  return key;
+}
+
+/** A gold disc with a cup, for a picture whose art is not in the build yet. */
+function placeholderTexture(scene: Phaser.Scene): string {
+  const key = 'avatar_round_placeholder';
+  if (scene.textures.exists(key)) return key;
+  const canvas = scene.textures.createCanvas(key, TEX, TEX)!;
+  const ctx = canvas.getContext();
+  const c = TEX / 2;
+  ctx.fillStyle = '#ffd23f';
+  ctx.beginPath(); ctx.arc(c, c, c, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2a1430';
+  ctx.fillRect(c - 44, c - 50, 88, 56);
+  ctx.fillRect(c - 10, c + 6, 20, 26);
+  ctx.fillRect(c - 36, c + 32, 72, 16);
+  ctx.lineWidth = 12; ctx.strokeStyle = '#2a1430';
+  ctx.beginPath(); ctx.arc(c - 50, c - 26, 18, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(c + 50, c - 26, 18, 0, Math.PI * 2); ctx.stroke();
   canvas.refresh();
   return key;
 }
