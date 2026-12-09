@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCH_IDS, BRANCHES, type BranchId } from '../../../src/core/branch/data';
 import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, workPlate, GUIDE_MAX } from '../../../src/core/branch/guide';
-import { addToPlate, createKitchen, defaultBranchStats, load, serve, take, trash, type Kitchen } from '../../../src/core/branch/kitchen';
+import { addToPlate, createKitchen, defaultBranchStats, load, serve, serveFromSlot, serveItem, take, trash, type Kitchen } from '../../../src/core/branch/kitchen';
 import { branchLevelSpec } from '../../../src/core/branch/levels';
 
 /** Do what the hand shows, the way a tap does it; returns the steps' texts. */
@@ -15,6 +15,8 @@ function follow(k: Kitchen, orderId: number, mistake?: (k: Kitchen, n: number) =
     const dish = k.orders.find((o) => o.id === orderId)!.dishes[0];
     const plate = workPlate(k, BRANCHES[k.spec.branch].dishes.find((d) => d.id === dish)!.parts);
     if (s.waiting) practiceTick(k, 0.5);
+    else if (s.text === 'branch.guide.serveDirect' && 'slot' in s.at) serveFromSlot(k, s.at.slot.station, s.at.slot.i, orderId);
+    else if (s.text === 'branch.guide.serveDirect' && 'bin' in s.at) serveItem(k, s.at.bin, orderId);
     else if ('order' in (s.to ?? {})) serve(k, (s.at as { plate: number }).plate, orderId);
     else if ('plate' in s.at) k.plates[s.at.plate].parts = [];
     else if ('bin' in s.at && s.to && 'slot' in s.to) load(k, s.to.slot.station, s.to.slot.i, s.at.bin);
@@ -39,7 +41,8 @@ describe('branch dish guide', () => {
         const k = kitchen(b);
         const o = practiceOrder(k, d.id);
         const steps = follow(k, o.id);
-        expect(steps[steps.length - 1]).toBe('branch.guide.serve');
+        // a one-part dish (a drink, plain soft serve, dango) goes straight to the customer, no plate
+        expect(steps[steps.length - 1]).toBe(d.parts.length === 1 ? 'branch.guide.serveDirect' : 'branch.guide.serve');
         expect(k.orders).toHaveLength(0);
       });
     }

@@ -1,5 +1,5 @@
-import { branchDish, branchPart, ICE, type BranchId } from './data';
-import { newOrder, partsRuined, type Kitchen, type Order } from './kitchen';
+import { BRANCH_IDS, BRANCHES, branchDish, branchPart, ICE, type BranchId } from './data';
+import { newOrder, partsRuined, soloDish, type Kitchen, type Order } from './kitchen';
 
 /**
  * Hands-on first cook of a branch dish. The first time a dish is on a branch's menu, the round waits
@@ -28,8 +28,14 @@ export interface GuideStep {
   waiting: boolean;
 }
 
-/** Tips ids that mark a dish's guide as seen (in the branch save's `tips`). */
-export const guideTipId = (dish: string): string => `dish:${dish}`;
+/** A dish of one part (a drink, plain soft serve, dango) in any branch: served straight, no plate (v0.7.0). */
+const SOLO = new Set(BRANCH_IDS.flatMap((b) => BRANCHES[b].dishes.filter((d) => d.parts.length === 1).map((d) => d.id)));
+
+/**
+ * Tips ids that mark a dish's guide as seen (in the branch save's `tips`). A one-part dish has a new
+ * id since v0.7.0, so players who learnt it via a plate are shown the straight-to-the-customer way once.
+ */
+export const guideTipId = (dish: string): string => (SOLO.has(dish) ? `dish2:${dish}` : `dish:${dish}`);
 
 /** Most dishes guided before one round; the rest wait for the next rounds. */
 export const GUIDE_MAX = 3;
@@ -98,6 +104,16 @@ export function guideStep(k: Kitchen, orderId: number): GuideStep | null {
   for (const s of k.def.stations) {
     const i = k.stations[s.id].findIndex((x) => x.phase === 'burnt');
     if (i >= 0) return { text: 'branch.guide.burnt', station: s.id, at: { slot: { station: s.id, i } }, waiting: false };
+  }
+
+  // a one-part dish skips the plate: the part goes straight to the customer once it is ready
+  const solo = soloDish(k, dish.parts[0]) === dish.id && dish.parts.length === 1;
+  if (solo) {
+    const part = dish.parts[0];
+    const p = branchPart(b, part);
+    if (p.from === 'tray' || p.from === 'pot') return { text: 'branch.guide.serveDirect', item: part, at: { bin: part }, to: { order: o.id }, waiting: false };
+    const ready = k.stations[p.from]?.findIndex((x) => x.phase === 'ready' && x.part === part) ?? -1;
+    if (ready >= 0) return { text: 'branch.guide.serveDirect', item: part, at: { slot: { station: p.from, i: ready } }, to: { order: o.id }, waiting: false };
   }
 
   const plate = workPlate(k, dish.parts);

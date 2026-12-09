@@ -297,9 +297,41 @@ function payout(k: Kitchen, base: number, frac: number): number {
  * or the order does not want it; the critic also fines a wrong dish.
  */
 export function serve(k: Kitchen, plate: number, orderId: number): KitchenEvent[] {
-  const o = k.orders.find((x) => x.id === orderId);
   const dish = plateDish(k, plate);
-  if (k.ended || !o || !dish) return [];
+  if (k.ended || !dish) return [];
+  return serveDish(k, dish, orderId, plate, () => binPlate(k, plate));
+}
+
+/**
+ * A part that is a whole dish by itself on this menu (a smoothie, a plain soft serve, a cup of tea,
+ * dango): it needs no plate and goes straight to the customer, like the main shop's drinks. v0.7.0
+ */
+export function soloDish(k: Kitchen, part: string): string | null {
+  return k.spec.menu.find((id) => {
+    const ps = branchDish(k.spec.branch, id).parts;
+    return ps.length === 1 && ps[0] === part;
+  }) ?? null;
+}
+
+/** Serve the ready part at a station spot straight to an order (no plate); refused like `serve`. */
+export function serveFromSlot(k: Kitchen, station: string, slot: number, orderId: number): KitchenEvent[] {
+  const x = slotOf(k, station, slot);
+  const dish = x && x.phase === 'ready' && x.part ? soloDish(k, x.part) : null;
+  if (k.ended || !dish) return [];
+  return serveDish(k, dish, orderId, -1, () => take(k, station, slot));
+}
+
+/** Serve a tray / pot item that is a dish by itself straight to an order. */
+export function serveItem(k: Kitchen, part: string, orderId: number): KitchenEvent[] {
+  const dish = soloDish(k, part);
+  if (k.ended || !dish) return [];
+  return serveDish(k, dish, orderId, -1, () => undefined);
+}
+
+/** `dish` to an order; `used` clears what it came from once it is accepted. `plate` -1 = not from a plate. */
+function serveDish(k: Kitchen, dish: string, orderId: number, plate: number, used: () => void): KitchenEvent[] {
+  const o = k.orders.find((x) => x.id === orderId);
+  if (!o) return [];
   const i = o.dishes.indexOf(dish);
   if (i < 0) {
     const fine = (o.kind === 'critic' ? Math.round(gimmickPrice(k, dish) * CRITIC_FINE) : 0) + gimmickFine(k);
@@ -307,9 +339,9 @@ export function serve(k: Kitchen, plate: number, orderId: number): KitchenEvent[
     k.coins = Math.max(0, k.coins - fine);
     return [{ type: 'fine', orderId, coins: fine }];
   }
-  const bonus = gimmickServeBonus(k, plate, dish);
+  const bonus = plate >= 0 ? gimmickServeBonus(k, plate, dish) : 0;
   o.dishes.splice(i, 1);
-  binPlate(k, plate);
+  used();
   const out: KitchenEvent[] = [{ type: 'served', orderId, plate }];
   if (bonus > 0) {
     k.coins += bonus;

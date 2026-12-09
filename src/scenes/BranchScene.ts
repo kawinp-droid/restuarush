@@ -4,7 +4,7 @@ import { BRANCHES, branchPart, ICE, ICE_ART, isPart, itemArt, binArt, machineArt
 import { DRIFT_START_X } from '../core/branch/gimmicks';
 import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
 import {
-  abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, take, tickKitchen, trash,
+  abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
   PLATE_MAX, type Kitchen, type KitchenEvent, type Order,
 } from '../core/branch/kitchen';
 import { branchLevelSpec } from '../core/branch/levels';
@@ -206,8 +206,9 @@ export class BranchScene extends Phaser.Scene {
         makeSource(this, zone, {
           ghost: (gx, gy) => this.ghostOf(this.slotPart(view) ?? '', gx, gy),
           canDrag: () => this.live() && this.slotPhase(view) === 'ready',
-          targets: () => this.plateTargets(),
-          onDrop: (tgt) => this.slotToPlate(view, Number(tgt.id.split(':')[1])),
+          // a drink or plain dessert that is a dish by itself goes straight to the customer too
+          targets: () => [...this.plateTargets(), ...(this.soloAt(view) ? this.orderTargets() : [])],
+          onDrop: (tgt) => (tgt.id.startsWith('order:') ? this.slotToOrder(view, Number(tgt.id.split(':')[1])) : this.slotToPlate(view, Number(tgt.id.split(':')[1]))),
           onTap: () => this.tapSlot(view),
           tapSlop: TAP_SLOP,
         });
@@ -304,7 +305,7 @@ export class BranchScene extends Phaser.Scene {
     makeSource(this, zone, {
       ghost: (gx, gy) => this.ghostOf(it, gx, gy),
       canDrag: () => this.live(),
-      targets: () => [...this.slotTargets(it), ...(this.isPlatePart(it) ? this.plateTargets() : [])],
+      targets: () => [...this.slotTargets(it), ...(this.isPlatePart(it) ? this.plateTargets() : []), ...(this.isPlatePart(it) && soloDish(this.k, it) ? this.orderTargets() : [])],
       onDrop: (tgt) => this.dropItem(it, tgt),
       onTap: () => this.tapItem(it),
       tapSlop: TAP_SLOP,
@@ -414,6 +415,11 @@ export class BranchScene extends Phaser.Scene {
       this.loadSlot(half, it);
       return;
     }
+    const who = this.isPlatePart(it) ? this.wants(soloDish(this.k, it)) : null;
+    if (who !== null) {
+      this.after(serveItem(this.k, it, who), who);
+      return;
+    }
     const plate = this.isPlatePart(it) ? this.bestPlate(it) : -1;
     if (plate >= 0 && this.k.plates[plate].parts.length > 0 && this.putOnPlate(plate, it)) return;
     const slot = this.slots.find((v) => this.takes(v, it));
@@ -430,6 +436,7 @@ export class BranchScene extends Phaser.Scene {
     const [kind, n] = tgt.id.split(':');
     if (kind === 'slot') return this.loadSlot(this.slots[Number(n)], it);
     if (kind === 'plate') return this.putOnPlate(Number(n), it);
+    if (kind === 'order') return this.after(serveItem(this.k, it, Number(n)), Number(n));
     return false;
   }
 
@@ -468,6 +475,11 @@ export class BranchScene extends Phaser.Scene {
       return;
     }
     if (ph === 'ready') {
+      const who = this.wants(this.soloAt(v));
+      if (who !== null) {
+        this.slotToOrder(v, who);
+        return;
+      }
       const part = this.slotPart(v)!;
       const p = this.bestPlate(part);
       if (p < 0 || !this.slotToPlate(v, p)) sfx('reject');
@@ -483,6 +495,36 @@ export class BranchScene extends Phaser.Scene {
     if (!part || this.slotPhase(v) !== 'ready' || !plate || plate.parts.length >= PLATE_MAX || plateRuined(this.k, p)) return false;
     take(this.k, v.st.id, v.i);
     return this.putOnPlate(p, part);
+  }
+
+  /** The dish a station spot's ready part is by itself (a drink, plain soft serve), or null. */
+  private soloAt(v: SlotView): string | null {
+    const part = this.slotPhase(v) === 'ready' ? this.slotPart(v) : null;
+    return part ? soloDish(this.k, part) : null;
+  }
+
+  /** The most impatient customer on screen who wants `dish`, or null. */
+  private wants(dish: string | null): number | null {
+    if (!dish) return null;
+    const o = [...this.k.orders].filter((x) => x.dishes.includes(dish) && this.orders.has(x.id)).sort((a, b) => a.patience - b.patience)[0];
+    return o ? o.id : null;
+  }
+
+  private slotToOrder(v: SlotView, orderId: number): boolean {
+    if (!this.live()) return false;
+    return this.after(serveFromSlot(this.k, v.st.id, v.i, orderId), orderId);
+  }
+
+  /** Events of a serve; a refused one shakes the customer. */
+  private after(ev: KitchenEvent[], orderId: number): boolean {
+    if (ev.length === 0) {
+      sfx('reject');
+      const v = this.orders.get(orderId);
+      if (v) this.tweens.add({ targets: v.c, x: v.c.x + 8, duration: 40, yoyo: true, repeat: 2 });
+      return false;
+    }
+    this.handle(ev);
+    return ev.some((e) => e.type === 'served');
   }
 
   private tapPlate(i: number): void {
@@ -533,11 +575,13 @@ export class BranchScene extends Phaser.Scene {
   private showTips(done: () => void): void {
     const save = getSave().branches[this.b];
     const used = stationsFor(this.b, this.k.spec.menu);
-    const kinds = BRANCHES[this.b].stations.filter((s) => used.has(s.id) && !save.tips.includes(s.id));
+    // drink machines and blenders serve straight to the customer since v0.7.0: their card shows once more
+    const tipId = (s: { id: string; kind: string }): string => (s.kind === 'fill' || s.kind === 'blend' ? `${s.id}:2` : s.id);
+    const kinds = BRANCHES[this.b].stations.filter((s) => used.has(s.id) && !save.tips.includes(tipId(s)));
     const first = !save.tips.includes('_gimmick');
     const list: { id: string; title: string; body: string }[] = [];
     if (first) list.push({ id: '_gimmick', title: tx(`branch.name.${this.b}`), body: `${tx(`branch.gimmick.${BRANCHES[this.b].gimmick}`)}\n${tx('branch.hint.drag')}` });
-    for (const s of kinds) list.push({ id: s.id, title: tx('branch.tip.title', { station: tx(`branch.station.${s.id}`) }), body: tx(`branch.tip.${s.kind}`) });
+    for (const s of kinds) list.push({ id: tipId(s), title: tx('branch.tip.title', { station: tx(`branch.station.${s.id}`) }), body: tx(`branch.tip.${s.kind}`) });
     const next = (): void => {
       const tip = list.shift();
       if (!tip) {
