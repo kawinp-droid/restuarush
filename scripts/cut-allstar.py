@@ -1,0 +1,165 @@
+"""Cut the All Star sheets in art-src/allstar/ (docs/art-request-16-allstar.md) into game pictures.
+
+  python scripts/cut-allstar.py
+
+Sheets: allstar-A..G (.png, .jpg or .jpeg). Cuts only the sheets that are there, so the sets can
+arrive one at a time; a missing picture keeps falling back to the normal contest art in the game
+(src/core/contest/cast.ts). Writes public/assets/<key>.webp and adds the keys to src/rasterArt.json.
+Reuses cut-contest.py's sizing and cell cutting.
+"""
+import glob
+import importlib.util
+import json
+import os
+
+from PIL import Image, ImageEnhance, ImageFilter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, file))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+cut = load('cut_art', 'cut-art.py')
+contest = load('cut_contest', 'cut-contest.py')
+
+SRC = os.path.join(cut.SRC, 'allstar')
+CHEFS = ['fr', 'jp', 'th']
+CAST = ['as_player', 'as_tm1', 'as_tm2', 'as_tm3', 'as_tm4']
+
+# sheet letter -> (columns, rows, keys row by row)
+GRIDS = {
+    'B': (3, 3, [f'as_chef_{c}_{m}' for c in CHEFS for m in ('walk', 'idle', 'angry')]),
+    'F': (4, 2, ['as_player_trophy', 'as_player_shock', 'as_chef_fr_clap', 'as_chef_jp_clap',
+                 'as_chef_th_clap', 'as_chef_fr_point', 'as_chef_jp_point', 'as_chef_th_point']),
+}
+# one row of items split at the green gaps
+ROWS = {
+    'C': CAST,
+    'D': [f'{k}_intro' for k in CAST],
+    'G': ['as_trophy', 'as_champion_frame', 'avatar_allstar_champion', 'as_badge'],
+}
+# set E: 5 backgrounds, 3 on the top row and 2 below, divided by thick green lines
+PANELS = [['as_bg_gate', 'as_bg_runway', 'as_bg_spot'], ['as_bg_judges', 'as_bg_ceremony']]
+INSET = 6
+
+BIG = ('as_chef_', 'as_player', 'as_tm')
+
+
+def sheet(letter):
+    found = sorted(glob.glob(os.path.join(SRC, f'allstar-{letter}.*')))
+    return Image.open(found[0]).convert('RGB') if found else None
+
+
+def max_side(key):
+    if key.startswith(BIG):
+        return 520
+    if key in ('as_trophy', 'as_champion_frame', 'avatar_allstar_champion'):
+        return 400
+    return 360
+
+
+def save(key, img, manifest):
+    m = max_side(key)
+    s = min(1.0, m / max(img.size))
+    if s < 1:
+        img = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS)
+    img.save(os.path.join(cut.OUT, f'{key}.webp'), 'WEBP', quality=88, method=6)
+    manifest[key] = {'w': img.width, 'h': img.height, 'bw': 1, 'bh': 1, 'by': 0.5}
+
+
+def green_runs(img, axis):
+    """Spans (start, end) along `axis` (0 = rows, 1 = columns) that are not green divider lines."""
+    px = img.load()
+    w, h = img.size
+    n, m = (h, w) if axis == 0 else (w, h)
+    step = max(1, m // 200)
+
+    def is_green(i, j):
+        r, g, b = px[j, i] if axis == 0 else px[i, j]
+        return g > 170 and r < 120 and b < 120
+
+    line = [sum(is_green(i, j) for j in range(0, m, step)) / len(range(0, m, step)) > 0.85 for i in range(n)]
+    spans, start = [], None
+    for i, g in enumerate(line + [True]):
+        if not g and start is None:
+            start = i
+        elif g and start is not None:
+            if i - start > n // 8:
+                spans.append((start, i))
+            start = None
+    return spans
+
+
+def panels(img):
+    """Set E's backgrounds, found from its green divider lines: row by row, left to right."""
+    out = []
+    for y0, y1 in green_runs(img, 0):
+        band = img.crop((0, y0, img.width, y1))
+        out.append([band.crop((x0 + INSET, INSET, x1 - INSET, band.height - INSET)) for x0, x1 in green_runs(band, 1)])
+    return out
+
+
+def main():
+    with open(cut.MANIFEST, encoding='utf-8') as f:
+        manifest = json.load(f)
+    done = []
+    sprites = {}
+    for letter, (cols, rows, keys) in GRIDS.items():
+        im = sheet(letter)
+        if im is None:
+            continue
+        for key, img in zip(keys, contest.cells(cut.key_out(im), cols, rows)):
+            sprites[key] = img
+    for letter, keys in ROWS.items():
+        im = sheet(letter)
+        if im is None:
+            continue
+        items = cut.split_columns(cut.key_out(im), min_gap=30, min_w=120)
+        if len(items) != len(keys):
+            raise SystemExit(f'allstar-{letter}: found {len(items)} items, expected {len(keys)}')
+        for key, img in zip(keys, items):
+            sprites[key] = img.crop(contest.solid_bbox(img))
+    for key, img in sprites.items():
+        save(key, img, manifest)
+        done.append(key)
+
+    a = sheet('A')
+    if a is not None:
+        contest.save_bg('allstar_bg', a, 1920, manifest)
+        done.append('allstar_bg')
+    e = sheet('E')
+    if e is not None:
+        found = panels(e)
+        if [len(r) for r in found] != [len(r) for r in PANELS]:
+            raise SystemExit(f'allstar-E: found panels {[len(r) for r in found]}, expected {[len(r) for r in PANELS]}')
+        for keys, imgs in zip(PANELS, found):
+            for key, img in zip(keys, imgs):
+                contest.save_bg(key, img, 1300, manifest)
+                done.append(key)
+        # the champion's moment frozen: the ceremony stage dimmed, the gold frame in front (as cut_bg_frame)
+        frame_src = sprites.get('as_champion_frame')
+        if frame_src is None and os.path.exists(os.path.join(cut.OUT, 'as_champion_frame.webp')):
+            frame_src = Image.open(os.path.join(cut.OUT, 'as_champion_frame.webp')).convert('RGBA')
+        if frame_src is not None:
+            cer = found[1][1]
+            back = cer.resize((1300, round(cer.height * 1300 / cer.width)), Image.LANCZOS)
+            back = ImageEnhance.Brightness(back.filter(ImageFilter.GaussianBlur(6))).enhance(0.55).convert('RGBA')
+            s = back.height * 0.8 / frame_src.height
+            fr = frame_src.resize((round(frame_src.width * s), round(frame_src.height * s)), Image.LANCZOS)
+            back.alpha_composite(fr, ((back.width - fr.width) // 2, (back.height - fr.height) // 2))
+            contest.save_bg('as_bg_frame', back, 1300, manifest)
+            done.append('as_bg_frame')
+
+    with open(cut.MANIFEST, 'w', encoding='utf-8') as f:
+        json.dump(dict(sorted(manifest.items())), f, indent=1)
+        f.write('\n')
+    print(f'{len(done)} All Star pictures written' + (f': {", ".join(done)}' if done else ' (no sheets in art-src/allstar yet)'))
+
+
+if __name__ == '__main__':
+    main()
