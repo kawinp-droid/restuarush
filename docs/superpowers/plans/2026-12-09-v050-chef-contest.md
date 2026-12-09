@@ -344,12 +344,36 @@ create index if not exists shops_contest_idx on public.shops (contest_ms asc, up
 
 ---
 
-### Task 12: Version, full check, screenshots (no deploy)
+### Task 12: Cutscenes (comic panels, camera moves + layers)
+
+**Files:**
+- Create: `src/core/contest/cutscenes.ts` (the scripts as data), `src/scenes/CutsceneScene.ts`
+- Modify: `src/view/contestArt.ts` (cutscene keys), `docs/art-request-12-chef-contest.md` (cutscene art), `src/scenes/ContestHubScene.ts` (play them), `src/core/contest/progress.ts` (`ContestSave.introSeen: boolean`, parsed and merged forward with OR), `src/main.ts`, `src/i18n.ts`
+- Test: `tests/core/contest/cutscenes.test.ts`
+
+**Interfaces:**
+- Produces:
+  - `type Shot = { bg: string; layers: { key: string; from?: {x:number;y:number}; to: {x:number;y:number}; bob?: boolean; delay?: number }[]; camera?: { zoomFrom: number; zoomTo: number; panX?: number }; say?: { who: string; textKey: string }; fx?: ('shake'|'flash'|'confetti'|'fireworks'|'spotlight')[]; sec: number }`
+  - `CUTSCENES: { opening: Shot[]; elimination: Shot[]; champion: Shot[] }`
+  - `CutsceneScene` init `{ id: 'opening'|'elimination'|'champion'; vars?: Record<string,string>; next: { scene: string; data?: object } }`. A tap moves to the next shot. A "ข้าม" button jumps to `next`. Typewriter text, panel slide-in, camera zoom/pan tweens, layer tweens at a different speed from the background (parallax), and fx done with Phaser tweens and particles. It uses `contestImage` placeholders when art is missing.
+- Scripts follow the spec's "คัตซีน" section: opening 5 shots (10–15 s total), elimination 1–2 shots (3–5 s, with var `{station}`), champion 5 shots (10–15 s, with vars `{time}`).
+- Hub: the first "เริ่มรอบ 1" with `!introSeen` plays `opening` and then sets `introSeen`. Rounds 2–5 play `elimination` before the round. A win plays `champion` before the champion screen.
+- New art keys: `cut_bg_{door|lineup|stage|spotlight|ceremony|frame}`, `cut_player_{trophy|shock}`, `cut_chef_{clap|point}`. `cut_bg_frame` is the same picture as `champion_frame`.
+
+- [ ] **Step 1: Write the failing tests**: `opening and champion last 10–15 s and elimination 3–5 s`, `every key a cutscene uses is in CONTEST_ART_KEYS`, `every say textKey exists in th and en`, `introSeen merges forward`.
+- [ ] **Step 2: Run** `npx vitest run tests/core/contest/cutscenes.test.ts`. Expected: FAIL.
+- [ ] **Step 3: Implement** it, and add the cutscene art to the art request.
+- [ ] **Step 4: Run** `npx vitest run` and `npm run build`. Expected: PASS and clean. In the dev server, play all three cutscenes with the placeholders and check that tap-to-advance and skip work.
+- [ ] **Step 5: Commit** `feat(contest): opening, elimination and champion cutscenes`
+
+---
+
+### Task 13: Version, full check, screenshots (no deploy)
 
 **Files:**
 - Modify: `package.json` (`"version": "0.5.0"`)
 
 - [ ] **Step 1:** Bump the version. Run `npx vitest run` and `npm run build`. Expected: all PASS and a clean build.
-- [ ] **Step 2:** With a Playwright script at 844×390 that route-aborts `'**/*supabase.co/**'`, take screenshots of: the menu with the popup, the menu button, the hub at round 1 and round 5, a round 1 stage mid-play (chef walking in, Yes Chef), a round 5 stage, the break overlay, the eliminated card, the champion screen, and the shop with the trophy and frame. Check Review Focus #5 on the round 5 shot.
+- [ ] **Step 2:** With a Playwright script at 844×390 that route-aborts `'**/*supabase.co/**'`, take screenshots of: the menu with the popup, one frame from each cutscene, the menu button, the hub at round 1 and round 5, a round 1 stage mid-play (chef walking in, Yes Chef), a round 5 stage, the break overlay, the eliminated card, the champion screen, and the shop with the trophy and frame. Check Review Focus #5 on the round 5 shot.
 - [ ] **Step 3:** Send the screenshots to the user. **Do not push `dev:main`.** Tell them how to run it locally (`npm run dev`, then open the LAN URL on the phone with `?contest=1`), and that `supabase/v050.sql` must be pasted before the ranking tab fills.
 - [ ] **Step 4: Commit** `v0.5.0: chef contest event (local test build)`
