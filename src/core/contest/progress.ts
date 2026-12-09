@@ -7,13 +7,14 @@ export const CONTEST_ROUNDS = 5;
 /** Stars in all (every Challenge level's best) that open the contest. */
 export const CONTEST_UNLOCK_STARS = 500;
 
+/** Which contest is being played: the normal one, or All Star (opened by the first normal win). */
+export type ContestMode = 'normal' | 'allStar';
+
 /**
- * Where the player is in the chef contest. Saved only between rounds: `playing` marks a round that
+ * One contest run (normal or All Star). Saved only between rounds: `playing` marks a round that
  * was started and not finished, so an app closed mid-round replays that round on the next open.
  */
-export interface ContestSave {
-  /** The one-time intro popup has been shown. */
-  seen: boolean;
+export interface ContestRun {
   /** The opening cutscene has played (before the first round 1). */
   introSeen: boolean;
   /** The round to play next. */
@@ -26,20 +27,36 @@ export interface ContestSave {
   wins: number;
   /** Fastest winning run; null before the first win. */
   bestMs: number | null;
-  /** Opened by the `?contest=1` test link (before 500 stars). */
-  open: boolean;
   /** This run skipped rounds by the test link: winning it records no win and no time. */
   jumped: boolean;
   /** A hat was lost in the round being played: closing the app now counts as elimination. */
   hatLost: boolean;
   /** The last run ended because the app was closed after a lost hat (the hub says so once). */
   lostOnClose: boolean;
-  /** Stations whose how-to card has been shown ('plate' and the cook stations). */
-  tips: string[];
 }
 
+/** Where the player is in the chef contest: the normal run itself, plus the All Star run. */
+export interface ContestSave extends ContestRun {
+  /** The one-time intro popup has been shown. */
+  seen: boolean;
+  /** Opened by the `?contest=1` test link (before 500 stars). */
+  open: boolean;
+  /** Stations whose how-to card has been shown ('plate' and the cook stations). */
+  tips: string[];
+  /** The All Star run (docs/superpowers/specs/2026-12-09-allstar-design.md); the ranking counts only its time. */
+  allStar: ContestRun;
+  /** The mode picked on the hub. */
+  mode: ContestMode;
+  /** All Star opened by the `?allstar=1` test link (before a normal win). */
+  allStarOpen: boolean;
+}
+
+export const defaultRun = (): ContestRun => ({
+  introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, jumped: false, hatLost: false, lostOnClose: false,
+});
+
 export const defaultContest = (): ContestSave => ({
-  seen: false, introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, open: false, jumped: false, hatLost: false, lostOnClose: false, tips: [],
+  ...defaultRun(), seen: false, open: false, tips: [], allStar: defaultRun(), mode: 'normal', allStarOpen: false,
 });
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -48,11 +65,10 @@ function isOrder(v: unknown): v is CookStation[] {
   return Array.isArray(v) && v.length === COOK_STATIONS.length && COOK_STATIONS.every((s) => v.includes(s));
 }
 
-export function parseContest(raw: unknown): ContestSave {
-  const out = defaultContest();
+export function parseRun(raw: unknown): ContestRun {
+  const out = defaultRun();
   if (typeof raw !== 'object' || raw === null) return out;
   const r = raw as Record<string, unknown>;
-  if (typeof r.seen === 'boolean') out.seen = r.seen;
   if (typeof r.introSeen === 'boolean') out.introSeen = r.introSeen;
   if (isCount(r.round) && r.round >= 1 && r.round <= CONTEST_ROUNDS) out.round = r.round as ContestRound;
   if (isOrder(r.order)) out.order = [...r.order];
@@ -60,13 +76,42 @@ export function parseContest(raw: unknown): ContestSave {
   if (typeof r.playing === 'boolean') out.playing = r.playing;
   if (isCount(r.wins)) out.wins = r.wins;
   if (isCount(r.bestMs) && r.bestMs > 0) out.bestMs = r.bestMs;
-  if (typeof r.open === 'boolean') out.open = r.open;
   if (typeof r.jumped === 'boolean') out.jumped = r.jumped;
   if (typeof r.hatLost === 'boolean') out.hatLost = r.hatLost;
   if (typeof r.lostOnClose === 'boolean') out.lostOnClose = r.lostOnClose;
-  if (Array.isArray(r.tips)) out.tips = r.tips.filter((x): x is string => typeof x === 'string');
   return out;
 }
+
+export function parseContest(raw: unknown): ContestSave {
+  const out: ContestSave = { ...defaultContest(), ...parseRun(raw) };
+  if (typeof raw !== 'object' || raw === null) return out;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.seen === 'boolean') out.seen = r.seen;
+  if (typeof r.open === 'boolean') out.open = r.open;
+  if (Array.isArray(r.tips)) out.tips = r.tips.filter((x): x is string => typeof x === 'string');
+  if (r.mode === 'allStar') out.mode = 'allStar';
+  if (typeof r.allStarOpen === 'boolean') out.allStarOpen = r.allStarOpen;
+  // a save from before v0.7.0: its wins (on the old, hard numbers) become All Star wins, once
+  if (typeof r.allStar === 'object' && r.allStar !== null) out.allStar = parseRun(r.allStar);
+  else out.allStar = { ...defaultRun(), wins: out.wins, bestMs: out.bestMs };
+  return out;
+}
+
+/** All Star opens with the first normal win (or the test link). */
+export const allStarUnlocked = (c: ContestSave): boolean => c.wins > 0 || c.allStar.wins > 0 || c.allStarOpen;
+
+/** The mode being played: the hub's pick, normal while All Star is still locked. */
+export const activeMode = (c: ContestSave): ContestMode => (c.mode === 'allStar' && allStarUnlocked(c) ? 'allStar' : 'normal');
+
+const RUN_KEYS = Object.keys(defaultRun()) as (keyof ContestRun)[];
+const pickRun = (c: ContestRun): ContestRun => Object.fromEntries(RUN_KEYS.map((k) => [k, c[k]])) as unknown as ContestRun;
+
+/** The run of `mode`. */
+export const runOf = (c: ContestSave, mode: ContestMode): ContestRun => (mode === 'allStar' ? c.allStar : pickRun(c));
+
+/** `c` with the run of `mode` replaced (the other run untouched). */
+export const withRun = (c: ContestSave, mode: ContestMode, run: ContestRun): ContestSave =>
+  (mode === 'allStar' ? { ...c, allStar: pickRun(run) } : { ...c, ...pickRun(run) });
 
 /** Stars in all: the main shop's and every branch's. */
 export function contestUnlocked(save: { stars: Record<number, number | undefined>; contest?: ContestSave; branches?: BranchesSave }): boolean {
@@ -76,28 +121,32 @@ export function contestUnlocked(save: { stars: Record<number, number | undefined
 }
 
 /**
- * The test link: `?contest=1` opens the contest on this device's save, `&round=N` jumps a run that
- * has not started to round N. It never touches wins or the best time, and a jumped run's win
- * records neither (see clearRound), so it cannot fake a ranking time.
+ * The test link: `?contest=1` opens the contest on this device's save, `&allstar=1` opens All Star
+ * and picks it, `&round=N` jumps that mode's run to round N if it has not started. It never touches
+ * wins or the best time, and a jumped run's win records neither (see clearRound), so it cannot fake
+ * a ranking time.
  */
 export function applyTestLink(c: ContestSave, params: URLSearchParams): ContestSave {
   if (params.get('contest') !== '1') return c;
-  const out = { ...c, open: true };
+  const all = params.get('allstar') === '1';
+  const out: ContestSave = all ? { ...c, open: true, allStarOpen: true, mode: 'allStar' } : { ...c, open: true };
+  const mode: ContestMode = all ? 'allStar' : 'normal';
+  const run = runOf(out, mode);
   const n = Number(params.get('round'));
-  const fresh = c.round === 1 && c.runMs === 0 && !c.playing;
-  if (fresh && Number.isInteger(n) && n > 1 && n <= CONTEST_ROUNDS) return { ...out, round: n as ContestRound, jumped: true };
+  const fresh = run.round === 1 && run.runMs === 0 && !run.playing;
+  if (fresh && Number.isInteger(n) && n > 1 && n <= CONTEST_ROUNDS) return withRun(out, mode, { ...run, round: n as ContestRound, jumped: true });
   return out;
 }
 
 /** The stations the player runs this round: plating always, plus one cook station per round after the first. */
-export function playerStations(c: ContestSave): Station[] {
+export function playerStations(c: ContestRun): Station[] {
   return ['plate', ...c.order.slice(0, c.round - 1)];
 }
 
-export const startRound = (c: ContestSave): ContestSave => ({ ...c, playing: true, hatLost: false });
+export const startRound = <T extends ContestRun>(c: T): T => ({ ...c, playing: true, hatLost: false });
 
 /** A mistake in the round being played (saved at once, so a closed app still knows). */
-export const loseHat = (c: ContestSave): ContestSave => (c.hatLost ? c : { ...c, hatLost: true });
+export const loseHat = <T extends ContestRun>(c: T): T => (c.hatLost ? c : { ...c, hatLost: true });
 
 function shuffled(seed: number): CookStation[] {
   const rng = createRng(seed);
@@ -109,10 +158,10 @@ function shuffled(seed: number): CookStation[] {
   return a;
 }
 
-const freshRun = (c: ContestSave, seed: number): ContestSave => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false, jumped: false, hatLost: false });
+const freshRun = <T extends ContestRun>(c: T, seed: number): T => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false, jumped: false, hatLost: false });
 
 /** A round's three courses all served: on to the next round, or a win after round 5. */
-export function clearRound(c: ContestSave, roundMs: number, seed: number): { contest: ContestSave; won: boolean } {
+export function clearRound<T extends ContestRun>(c: T, roundMs: number, seed: number): { contest: T; won: boolean } {
   const runMs = c.runMs + Math.max(0, Math.round(roundMs));
   if (c.round < CONTEST_ROUNDS) return { contest: { ...c, round: (c.round + 1) as ContestRound, runMs, playing: false, hatLost: false }, won: false };
   if (c.jumped) return { contest: freshRun(c, seed), won: true };
@@ -120,30 +169,32 @@ export function clearRound(c: ContestSave, roundMs: number, seed: number): { con
   return { contest: freshRun({ ...c, wins: c.wins + 1, bestMs }, seed), won: true };
 }
 
-/** Out of the contest: the run starts again at round 1. */
-/** Knocked out: back to round 1, and signing up again plays the opening once more. */
-export const eliminate = (c: ContestSave, seed: number): ContestSave => ({ ...freshRun(c, seed), introSeen: false });
+/** Knocked out: back to round 1; with `replayIntro` (normal mode) signing up again plays the opening once more. */
+export const eliminate = <T extends ContestRun>(c: T, seed: number, replayIntro = true): T => ({ ...freshRun(c, seed), introSeen: replayIntro ? false : c.introSeen });
 
 /**
  * The app was closed mid-round. With no hat lost, that round replays (no loss, none of its time
  * counted). After a lost hat it counts as elimination, so closing the app cannot dodge a loss.
  */
-export function resumeAfterClose(c: ContestSave, seed: number): ContestSave {
+export function resumeAfterClose<T extends ContestRun>(c: T, seed: number, replayIntro = true): T {
   if (!c.playing) return c;
-  if (c.hatLost) return { ...eliminate(c, seed), lostOnClose: true };
+  if (c.hatLost) return { ...eliminate(c, seed, replayIntro), lostOnClose: true };
   return { ...c, playing: false };
 }
 
-/** The run from `kept` (its opening flag too: it plays again after a knock-out); wins and the best time only move forward. */
+const bestOf = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : Math.min(a, b));
+
+/** The runs from `kept` (its opening flag too: it plays again after a knock-out); wins and the best time only move forward. */
 export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave {
-  const times = [kept.bestMs, other.bestMs].filter((v): v is number => v !== null);
   return {
     ...kept,
     seen: kept.seen || other.seen,
     open: kept.open || other.open,
     wins: Math.max(kept.wins, other.wins),
-    bestMs: times.length ? Math.min(...times) : null,
+    bestMs: bestOf(kept.bestMs, other.bestMs),
     tips: [...new Set([...kept.tips, ...other.tips])],
+    allStarOpen: kept.allStarOpen || other.allStarOpen,
+    allStar: { ...kept.allStar, wins: Math.max(kept.allStar.wins, other.allStar.wins), bestMs: bestOf(kept.allStar.bestMs, other.allStar.bestMs) },
   };
 }
 
@@ -155,7 +206,7 @@ export type LeaveReason = 'menuLeave' | 'blur' | 'closed';
 export const leaveIsLoss = (reason: LeaveReason): boolean => reason === 'menuLeave';
 
 /** A seed fixed for one round of one run: the hub and the kitchen draw the same head chefs from it. */
-export function roundSeed(c: ContestSave): number {
+export function roundSeed(c: ContestRun): number {
   const order = c.order.reduce((h, st) => h * 5 + COOK_STATIONS.indexOf(st) + 1, 0);
   return (c.round * 7919 + c.wins * 104729 + order * 31) >>> 0;
 }
