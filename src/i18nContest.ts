@@ -201,6 +201,8 @@ export const contestTh = {
   'contest.as.cut.c5': 'เวลารวม {time} · แชมป์ All Star',
   'contest.as.board': 'All Star',
   'contest.as.lockAvatar': 'ได้เมื่อเป็นแชมป์ All Star',
+  'contest.as.menu': 'All Star · รอบ {n}/5',
+  'contest.as.rewards': 'ได้รับ: ถ้วยดาวทอง · รูปโปรไฟล์แชมป์ All Star · เวลาขึ้นอันดับ All Star',
 } as const;
 
 export const contestEn: Record<keyof typeof contestTh, string> = {
@@ -405,4 +407,6 @@ export const contestEn: Record<keyof typeof contestTh, string> = {
   'contest.as.cut.c5': 'Total time {time} · All Star Champion',
   'contest.as.board': 'All Star',
   'contest.as.lockAvatar': 'Win Chef Showdown All Star',
+  'contest.as.menu': 'All Star · Round {n}/5',
+  'contest.as.rewards': 'Rewards: gold star cup · All Star champion picture · your time on the All Star board',
 };

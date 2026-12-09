@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
 import { roundChefs } from '../core/contest/menu';
-import { playerStations, roundSeed } from '../core/contest/progress';
+import { activeMode, allStarUnlocked, playerStations, roundSeed, runOf, withRun, type ContestMode } from '../core/contest/progress';
+import { castKey, castName } from '../core/contest/cast';
 import { TEAMMATE_AT } from '../core/contest/teammates';
 import { createRng } from '../core/rng';
 import { t, type TextKey } from '../i18n';
@@ -14,6 +15,7 @@ import { W } from '../view/layout';
 import { centerView, FULL } from '../view/screen';
 import { burst, button, COLORS, nightBg, panel, text, TXT } from '../view/ui';
 import { clock } from './ContestScene';
+import { padlock } from './MenuScene';
 
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
 
@@ -36,30 +38,41 @@ export class ContestHubScene extends Phaser.Scene {
     queueContestArt(this);
   }
 
+  private mode: ContestMode = 'normal';
+
   create(): void {
     centerView(this);
+    this.mode = activeMode(getSave().contest);
     playSong(contestSong({ screen: 'hub', won: this.data0.result === 'won' }));
-    nightBg(this);
+    if (this.mode === 'allStar') {
+      // the All Star arena behind everything, dimmed
+      contestImage(this, W / 2, 360, 'allstar_bg', FULL.w, 720);
+      this.add.rectangle(FULL.x, FULL.y, FULL.w, FULL.h, 0x0b0820, 0.62).setOrigin(0);
+    } else nightBg(this);
     if (this.data0.result === 'won') this.champion();
     else this.hub();
   }
 
   private hub(): void {
-    const c = getSave().contest;
+    const save = getSave().contest;
+    const all = this.mode === 'allStar';
+    const c = runOf(save, this.mode);
     const r = this.data0.result;
-    text(this, W / 2, 70, tx('contest.title'), 60, TXT.gold, true).setStroke('#2a1430', 10);
+    this.modeSwitch();
+    text(this, W / 2, 70, tx(all ? 'contest.as.title' : 'contest.title'), all ? 54 : 60, TXT.gold, true).setStroke('#2a1430', 10);
     text(this, W / 2, 128, tx('contest.hud.round', { n: c.round }), 34, '#ffffff', true);
     if (c.wins > 0 && c.bestMs) text(this, W / 2, 168, tx('contest.hub.best', { n: c.wins, time: clock(c.bestMs / 1000) }), 22, TXT.soft);
+    else if (all) text(this, W / 2, 168, tx('contest.as.hubNote'), 22, TXT.soft);
 
-    panel(this, W / 2, 400, 1000, 380, COLORS.panel);
+    panel(this, W / 2, 400, 1000, 380, all ? 0x1c1a3a : COLORS.panel);
     // the round's two head chefs
     text(this, 330, 248, tx('contest.hub.chefs'), 24, TXT.soft, true);
     const chefs = roundChefs(c.round, createRng(roundSeed(c)));
     chefs.forEach((id, i) => {
       const x = 230 + i * 200;
-      contestImage(this, x, 380, `chef_${id}_idle`, 140, 190);
-      text(this, x, 500, tx(`contest.chef.${id}`), 22, '#ffffff', true);
-      text(this, x, 528, tx(`contest.chefFrom.${id}`), 16, TXT.soft);
+      contestImage(this, x, 380, castKey(this.mode, `chef_${id}_idle`), 140, 190);
+      text(this, x, 500, tx(castName(this.mode, 'chef', id)), 22, '#ffffff', true);
+      text(this, x, 528, tx(castName(this.mode, 'chefFrom', id)), 16, TXT.soft);
     });
     // the player's stations, the newest one called out
     const mine = playerStations(c);
@@ -68,11 +81,16 @@ export class ContestHubScene extends Phaser.Scene {
     const newest = mine[mine.length - 1];
     const lead = c.round === 1 || newest === 'plate'
       ? tx('contest.hub.firstRound')
-      : tx('contest.hub.newStation', { name: tx(`contest.tm.${TEAMMATE_AT[newest]}`), station: tx(`contest.station.${newest}`) });
+      : tx('contest.hub.newStation', { name: tx(castName(this.mode, 'tm', TEAMMATE_AT[newest])), station: tx(`contest.station.${newest}`) });
     text(this, 850, 340, lead, 24, TXT.gold, true).setWordWrapWidth(460).setAlign('center');
     text(this, 850, 420, tx('contest.hub.rules'), 20, TXT.soft).setWordWrapWidth(460).setAlign('center');
     button(this, 850, 520, tx(c.round === 1 && !c.introSeen ? 'contest.hub.enter' : 'contest.hub.start', { n: c.round }), () => this.begin(), { w: 380, h: 90, size: 38, fill: COLORS.lettuce });
     button(this, 120, 660, t('common.back'), () => { dropContestArtOnClose(this); this.scene.start('Menu'); }, { w: 180, h: 70, size: 30, fill: 0xffffff });
+    if (all) {
+      // both All Star cutscenes can be watched again
+      button(this, 1040, 660, tx('contest.as.replayOpening'), () => this.replay('as_opening'), { w: 250, h: 64, size: 24, fill: 0xffd23f });
+      if (c.wins > 0) button(this, 770, 660, tx('contest.as.replayChampion'), () => this.replay('as_champion'), { w: 250, h: 64, size: 24, fill: 0xffd23f });
+    }
 
     if (r === 'cleared') {
       sfx('win');
@@ -82,27 +100,57 @@ export class ContestHubScene extends Phaser.Scene {
       this.card(tx('contest.hub.outTitle'), tx('contest.hub.outBody'));
     } else if (c.lostOnClose) {
       // the app was closed after a lost hat: say once why the run is back at round 1
-      updateSave((s) => ({ ...s, contest: { ...s.contest, lostOnClose: false } }));
+      updateSave((s) => ({ ...s, contest: withRun(s.contest, this.mode, { ...runOf(s.contest, this.mode), lostOnClose: false }) }));
       sfx('lose');
       this.card(tx('contest.hub.outTitle'), tx('contest.hub.outClosed'));
     }
   }
 
+  /** "ปกติ" / "All Star" tabs at the top left; All Star stays locked until the first normal win. */
+  private modeSwitch(): void {
+    const save = getSave().contest;
+    const open = allStarUnlocked(save);
+    (['normal', 'allStar'] as const).forEach((m, i) => {
+      const on = this.mode === m;
+      const locked = m === 'allStar' && !open;
+      const b = button(this, 110 + i * 160, 52, tx(`contest.as.mode.${m}`), () => {
+        if (locked) return this.toast(tx('contest.as.locked'), TXT.soft);
+        if (on) return;
+        updateSave((s) => ({ ...s, contest: { ...s.contest, mode: m } }));
+        this.scene.restart({});
+      }, { w: 150, h: 60, size: 24, fill: locked ? COLORS.grey : on ? (m === 'allStar' ? 0xffd23f : 0xd6336c) : 0xffffff });
+      if (!on) b.setAlpha(locked ? 0.7 : 0.85);
+      if (locked) b.add(padlock(this, -56, -2).setScale(0.6));
+    });
+  }
+
+  /** Watch an All Star cutscene again, back to the hub after. */
+  private replay(id: 'as_opening' | 'as_champion'): void {
+    const run = runOf(getSave().contest, this.mode);
+    const vars = id === 'as_opening' ? this.openingVars() : { time: clock((run.bestMs ?? 0) / 1000) };
+    this.scene.start('Cutscene', { id, vars, next: { scene: 'ContestHub', data: {} } } satisfies CutsceneData);
+  }
+
+  private openingVars(): Record<string, string> {
+    return { shop: getSave().shopName ?? tx('contest.you') };
+  }
+
   /** Into the kitchen: the opening cutscene before the very first round 1, the elimination one before rounds 2–5. */
   private begin(): void {
-    const c = getSave().contest;
+    const all = this.mode === 'allStar';
+    const c = runOf(getSave().contest, this.mode);
     const next = { scene: 'Contest' };
     if (c.round === 1 && !c.introSeen) {
-      updateSave((s) => ({ ...s, contest: { ...s.contest, introSeen: true } }));
-      this.scene.start('Cutscene', { id: 'opening', next } satisfies CutsceneData);
+      updateSave((s) => ({ ...s, contest: withRun(s.contest, this.mode, { ...runOf(s.contest, this.mode), introSeen: true }) }));
+      this.scene.start('Cutscene', { id: all ? 'as_opening' : 'opening', vars: all ? this.openingVars() : undefined, next } satisfies CutsceneData);
       return;
     }
     if (c.round > 1) {
       const st = playerStations(c)[c.round - 1];
       if (st && st !== 'plate') {
         const tm = TEAMMATE_AT[st];
-        const vars = { tm, name: tx(`contest.tm.${tm}`), station: tx(`contest.station.${st}`) };
-        this.scene.start('Cutscene', { id: 'elimination', vars, next } satisfies CutsceneData);
+        const vars = { tm, name: tx(castName(this.mode, 'tm', tm)), station: tx(`contest.station.${st}`) };
+        this.scene.start('Cutscene', { id: all ? 'as_elimination' : 'elimination', vars, next } satisfies CutsceneData);
         return;
       }
     }
@@ -127,16 +175,17 @@ export class ContestHubScene extends Phaser.Scene {
 
   /** Round 5 won: trophy, frame, picture, title and the times. */
   private champion(): void {
-    const c = getSave().contest;
+    const all = this.mode === 'allStar';
+    const c = runOf(getSave().contest, this.mode);
     sfx('win');
-    text(this, W / 2, 70, tx('contest.win.title'), 56, TXT.gold, true).setStroke('#2a1430', 10);
-    contestImage(this, 300, 360, 'champion_frame', 300, 360);
-    contestImage(this, 640, 330, 'trophy', 200, 240);
-    contestImage(this, 980, 300, 'avatar_contest_champion', 160, 160);
-    text(this, 980, 410, tx('contest.champion'), 24, TXT.gold, true).setStroke('#2a1430', 6);
+    text(this, W / 2, 70, tx(all ? 'contest.as.winTitle' : 'contest.win.title'), 56, TXT.gold, true).setStroke('#2a1430', 10);
+    contestImage(this, 300, 360, castKey(this.mode, 'champion_frame'), 300, 360);
+    contestImage(this, 640, 330, castKey(this.mode, 'trophy'), 200, 240);
+    contestImage(this, 980, 300, castKey(this.mode, 'avatar_contest_champion'), 160, 160);
+    text(this, 980, 410, tx(all ? 'contest.as.champion' : 'contest.champion'), 24, TXT.gold, true).setStroke('#2a1430', 6);
     if (this.data0.runMs) text(this, 640, 492, tx('contest.win.time', { time: clock(this.data0.runMs / 1000) }), 32, '#ffffff', true);
     if (c.bestMs) text(this, 640, 528, tx('contest.win.best', { time: clock(c.bestMs / 1000) }), 24, TXT.gold, true);
-    text(this, 640, 560, tx('contest.win.rewards'), 22, TXT.soft).setWordWrapWidth(900).setAlign('center');
+    text(this, 640, 560, tx(all ? 'contest.as.rewards' : 'contest.win.rewards'), 22, TXT.soft).setWordWrapWidth(900).setAlign('center');
     text(this, 640, 596, tx('contest.win.again'), 20, TXT.soft);
     button(this, W / 2, 666, 'OK', () => this.scene.start('ContestHub', {}), { w: 260, h: 76, fill: COLORS.lettuce });
     for (let i = 0; i < 6; i++) this.time.delayedCall(i * 350, () => burst(this, 200 + Math.random() * 880, 120 + Math.random() * 300, 18));

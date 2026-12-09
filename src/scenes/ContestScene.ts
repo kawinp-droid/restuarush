@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
 import { CHEF_WALK_SEC, YES_CHEF_SEC } from '../core/contest/config';
 import { COOK_STATIONS, COURSES, component, roundChefs, type CookStation, type Course } from '../core/contest/menu';
-import { clearRound, eliminate, loseHat, playerStations, roundSeed, seeTip, startRound } from '../core/contest/progress';
+import { activeMode, clearRound, eliminate, loseHat, playerStations, roundSeed, runOf, seeTip, startRound, withRun, type ContestMode, type ContestRun } from '../core/contest/progress';
+import { castKey, castName } from '../core/contest/cast';
 import { createRng } from '../core/rng';
 import {
   createStage, plateAdd, plateClear, plateDish, plateRuined, serveTo, stageParts, startCook, takeCooked, tickStage, trashSlot,
@@ -93,6 +94,7 @@ export class ContestScene extends Phaser.Scene {
   private wasRuined = false;
   private lastSec = 0;
   private bubbles: Phaser.GameObjects.Text[] = [];
+  private mode: ContestMode = 'normal';
 
   constructor() {
     super('Contest');
@@ -108,9 +110,24 @@ export class ContestScene extends Phaser.Scene {
     this.roundMs = 0;
     this.chefs.clear();
     this.pauseLayer = null;
-    updateSave((s) => ({ ...s, contest: startRound(s.contest) }));
+    this.mode = activeMode(getSave().contest);
+    this.setRun(startRound);
     // the pictures stay while moving between the contest screens; the hub frees them on the way out
     this.startStage();
+  }
+
+  /** The run being played (normal or All Star). */
+  private run(): ContestRun {
+    return runOf(getSave().contest, this.mode);
+  }
+
+  private setRun(f: (r: ContestRun) => ContestRun): void {
+    updateSave((sv) => ({ ...sv, contest: withRun(sv.contest, this.mode, f(runOf(sv.contest, this.mode))) }));
+  }
+
+  /** Out: back to round 1 (the All Star opening does not play again). */
+  private knockOut(): void {
+    this.setRun((r) => eliminate(r, Date.now() >>> 0, this.mode === 'normal'));
   }
 
   private get course(): Course {
@@ -132,10 +149,10 @@ export class ContestScene extends Phaser.Scene {
     this.wasRuined = false;
     this.lastSec = -1;
 
-    const c = getSave().contest;
+    const c = this.run();
     const seed = roundSeed(c);
     const chefs = roundChefs(c.round, createRng(seed));
-    this.s = createStage(c.round, this.course, chefs, playerStations(c), seed * 3 + this.stage);
+    this.s = createStage(c.round, this.course, chefs, playerStations(c), seed * 3 + this.stage, this.mode);
     this.build();
     this.frozen = true;
     // a how-to card for each station the player runs for the first time, then the countdown
@@ -155,7 +172,7 @@ export class ContestScene extends Phaser.Scene {
 
   private build(): void {
     const s = this.s;
-    this.pic(W / 2, 360, 'contest_bg', FULL.w, 720).setDepth(-10);
+    this.pic(W / 2, 360, castKey(this.mode, 'contest_bg'), FULL.w, 720).setDepth(-10);
     // in front of the counter: the shop's kitchen floor, the stations stand on it like the shop's counters
     const floorTop = COUNTER_TOP + COUNTER_H - 4;
     if (this.textures.exists('bg_kitchen')) {
@@ -211,8 +228,9 @@ export class ContestScene extends Phaser.Scene {
     if (c.busy === busy) return;
     c.busy = busy;
     c.box.removeAll(true);
-    const key = busy && this.textures.exists(`${c.who}_cook`) ? `${c.who}_cook` : c.who;
-    c.box.add(contestImage(this, 0, 0, key, 150, COOK_H) as unknown as Obj);
+    // an All Star cook falls back to their standing picture, then the normal cook (core/contest/cast)
+    const key = busy && (this.mode === 'allStar' || this.textures.exists(`${c.who}_cook`)) ? `${c.who}_cook` : c.who;
+    c.box.add(contestImage(this, 0, 0, castKey(this.mode, key), 150, COOK_H) as unknown as Obj);
   }
 
   /** Both dishes as picture cards: the dish, then its parts in order; ticks follow the plate. */
@@ -275,7 +293,7 @@ export class ContestScene extends Phaser.Scene {
     const s = this.s;
     const mineSt = s.mine.includes(st);
     this.counterBlock(x, w, 'counter_steel', mineSt ? 0xffffff : 0xb8b0c8);
-    const label = mineSt ? tx(`contest.station.${st}`) : tx('contest.teamCooks', { name: tx(`contest.tm.${TEAMMATE_AT[st]}`) });
+    const label = mineSt ? tx(`contest.station.${st}`) : tx('contest.teamCooks', { name: tx(castName(this.mode, 'tm', TEAMMATE_AT[st])) });
     this.add2(text(this, x + w / 2, STATION_TOP + 2, label, 17, mineSt ? TXT.gold : '#ffffff', true).setStroke('#2a1430', 0).setBackgroundColor('#1b1028').setPadding(10, 2, 10, 2).setDepth(13));
     const slots: SlotUi[] = [];
     const n = s.stations[st].length;
@@ -506,7 +524,7 @@ export class ContestScene extends Phaser.Scene {
         case 'chefIn': {
           const used = new Set([...this.chefs.values()].map((c) => c.root.getData('spot') as number));
           const spot = Math.max(0, CHEF_SPOTS.findIndex((_, i) => !used.has(i)));
-          const v = new ChefView(this, e.ticket, CHEF_SPOTS[spot], PERSON_Y, () => this.tapChef(e.ticket.id), this.back);
+          const v = new ChefView(this, e.ticket, CHEF_SPOTS[spot], PERSON_Y, () => this.tapChef(e.ticket.id), this.back, this.mode);
           v.root.setData('spot', spot);
           this.chefs.set(e.ticket.id, v);
           // the chef calls the order out once at the pass
@@ -532,7 +550,7 @@ export class ContestScene extends Phaser.Scene {
         }
         case 'mistake': {
           // remembered at once: closing the app after this counts as a loss
-          if (!getSave().contest.hatLost) updateSave((sv) => ({ ...sv, contest: loseHat(sv.contest) }));
+          if (!this.run().hatLost) this.setRun(loseHat);
           sfx('angry');
           this.cameras.main.shake(260, 0.01);
           this.redFlash();
@@ -655,12 +673,12 @@ export class ContestScene extends Phaser.Scene {
       });
       return;
     }
-    const c = getSave().contest;
+    const c = this.run();
     const runMs = c.runMs + this.roundMs;
     const r = clearRound(c, this.roundMs, Date.now() >>> 0);
-    updateSave((sv) => ({ ...sv, contest: r.contest, syncPending: r.won ? true : sv.syncPending }));
+    updateSave((sv) => ({ ...sv, contest: withRun(sv.contest, this.mode, r.contest), syncPending: r.won ? true : sv.syncPending }));
     this.time.delayedCall(900, () => {
-      if (r.won) this.scene.start('Cutscene', { id: 'champion', vars: { time: clock(runMs / 1000) }, next: { scene: 'ContestHub', data: { result: 'won', runMs } } });
+      if (r.won) this.scene.start('Cutscene', { id: this.mode === 'allStar' ? 'as_champion' : 'champion', vars: { time: clock(runMs / 1000) }, next: { scene: 'ContestHub', data: { result: 'won', runMs } } });
       else this.scene.start('ContestHub', { result: 'cleared', runMs });
     });
   }
@@ -670,7 +688,7 @@ export class ContestScene extends Phaser.Scene {
     stopMusic();
     sfx('lose');
     this.redFlash();
-    updateSave((sv) => ({ ...sv, contest: eliminate(sv.contest, Date.now() >>> 0) }));
+    this.knockOut();
     const msg = text(this, W / 2, 300, `${tx(`contest.out.${reason}`)}\n${tx('contest.out.title')}`, 56, TXT.bad, true)
       .setStroke('#2a1430', 10).setAlign('center').setDepth(150);
     this.add2(msg);
@@ -696,7 +714,7 @@ export class ContestScene extends Phaser.Scene {
     const head = text(this, W / 2, 190, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
     const resume = button(this, W / 2, 330, t('game.resume'), () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
     const quit = button(this, W / 2, 470, tx('contest.pause.leave'), () => {
-      updateSave((sv) => ({ ...sv, contest: eliminate(sv.contest, Date.now() >>> 0) }));
+      this.knockOut();
       this.scene.start('ContestHub', { result: 'out' });
     }, { w: 420, fill: 0xffffff });
     const note = text(this, W / 2, 560, tx('contest.pause.leaveNote'), 26, '#ffffff');

@@ -11,7 +11,7 @@ import { highestUnlockedLevel } from '../core/save';
 import { burgerStack } from '../view/items';
 import { showCheckin } from '../view/checkinPopup';
 import { showContestIntro } from '../view/contestPopup';
-import { contestUnlocked } from '../core/contest/progress';
+import { activeMode, contestUnlocked } from '../core/contest/progress';
 import { branchesOpen } from '../core/branch/progress';
 import { avatarFace } from '../view/avatar';
 import { showSavePicker } from '../view/savePicker';
@@ -56,7 +56,7 @@ export class MenuScene extends Phaser.Scene {
     // the chef contest, right under Challenge: always there, locked until the shop has 500 stars
     const contestOpen = contestUnlocked(save);
     if (contestOpen) {
-      const b = button(this, 745, 390, t('contest.menu', { n: save.contest.round }).replace(' · ', '\n'), () => this.scene.start('ContestHub', {}), { w: 205, h: 76, size: 20, fill: 0xd6336c });
+      const b = button(this, 745, 390, (activeMode(save.contest) === 'allStar' ? t('contest.as.menu' as TextKey, { n: save.contest.allStar.round }) : t('contest.menu', { n: save.contest.round })).replace(' · ', '\n'), () => this.scene.start('ContestHub', {}), { w: 205, h: 76, size: 20, fill: 0xd6336c });
       this.tweens.add({ targets: b, scale: 1.03, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     } else {
       const b = button(this, 745, 390, t('contest.menuLocked' as TextKey).replace(' · ', '\n'), () => this.lockedToast('contest.lockedNote'), { w: 205, h: 76, size: 18, fill: COLORS.grey });
@@ -142,7 +142,7 @@ export class MenuScene extends Phaser.Scene {
 
 /** TH | EN pill left of the coin badge; tapping switches language and redraws the menu. */
 /** A small grey lock, drawn (no picture needed). */
-function padlock(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Graphics {
+export function padlock(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics({ x, y });
   g.lineStyle(6, 0xffffff, 1).beginPath().arc(0, -8, 11, Math.PI, 0).strokePath();
   g.lineBetween(-11, -8, -11, 0).lineBetween(11, -8, 11, 0);

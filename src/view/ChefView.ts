@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { Ticket } from '../core/contest/stage';
 import { contestImage } from './contestArt';
+import { castKey } from '../core/contest/cast';
+import type { ContestMode } from '../core/contest/progress';
 import { bar, text, TXT } from './ui';
 
 /** Full-body size: the counter hides the lower half. */
@@ -27,7 +29,7 @@ export class ChefView {
   private glow: Phaser.FX.Glow | null = null;
 
   constructor(private scene: Phaser.Scene, readonly ticket: Ticket, private spotX: number, private baseY: number, onTap: () => void,
-    parent?: Phaser.GameObjects.Container) {
+    parent?: Phaser.GameObjects.Container, private mode: ContestMode = 'normal') {
     this.root = scene.add.container(ENTER_X, baseY).setDepth(20);
     parent?.add(this.root);
     const card = contestImage(scene, 0, HEAD_Y - 42, `dish_${ticket.dish}`, 88, 56);
@@ -44,7 +46,7 @@ export class ChefView {
     if (this.mood === m) return;
     this.mood = m;
     this.body?.destroy();
-    const img = contestImage(this.scene, 0, 0, `chef_${this.ticket.chef}_${m}`, CHEF_W, CHEF_H);
+    const img = contestImage(this.scene, 0, 0, castKey(this.mode, `chef_${this.ticket.chef}_${m}`), CHEF_W, CHEF_H);
     // the walking pictures face right: flip them while walking in (leftwards), not when leaving
     if (m === 'walk' && !this.leaving && 'setFlipX' in img) (img as unknown as Phaser.GameObjects.Image).setFlipX(true);
     this.body = img as unknown as Phaser.GameObjects.GameObject & { destroy(): void };
