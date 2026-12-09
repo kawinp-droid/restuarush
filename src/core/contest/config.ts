@@ -25,8 +25,8 @@ export const QUOTA: Record<ContestRound, Record<Course, number>> = {
 };
 /** A head chef's patience per ticket, by course. */
 export const PATIENCE_SEC: Record<Course, number> = { appetizer: 40, main: 60, dessert: 50 };
-/** Patience shrinks each round (x the course's PATIENCE_SEC), by less as the player takes on more stations. */
-export const PATIENCE_ROUND: Record<ContestRound, number> = { 1: 0.8, 2: 0.65, 3: 0.52, 4: 0.46, 5: 0.42 };
+/** Patience by round (x the course's PATIENCE_SEC): it stops shrinking at round 3, as the player takes on more stations. */
+export const PATIENCE_ROUND: Record<ContestRound, number> = { 1: 0.8, 2: 0.65, 3: 0.5, 4: 0.5, 5: 0.5 };
 /** Cooking spots per cook station. */
 export const SLOTS_PER_STATION = 2;
 /** Ready pieces of one part that may wait on the pass. */
