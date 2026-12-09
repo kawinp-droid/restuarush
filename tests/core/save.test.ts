@@ -166,3 +166,12 @@ test('v0.7.1: the All Star champion picture won only by the copied stats goes ba
   const real = { ...c, allStar: { ...c.allStar, wins: 1, bestMs: 550000 } };
   expect(loadSave(store(JSON.stringify({ ...defaultSave(), avatar: 'allstar_champion', contest: real }))).avatar).toBe('allstar_champion');
 });
+
+test('v0.7.2: a normal champion uploads once more so the new normal board gets the time', () => {
+  const c = { ...defaultSave().contest, wins: 1, bestMs: 600000, normalRanked: undefined };
+  const s = loadSave(store(JSON.stringify({ ...defaultSave(), syncPending: false, contest: c })));
+  expect(s.syncPending).toBe(true);
+  expect(loadSave(store(JSON.stringify({ ...s, syncPending: false }))).syncPending).toBe(false);
+  // no win, nothing to upload
+  expect(loadSave(store(JSON.stringify({ ...defaultSave(), syncPending: false, contest: { ...defaultSave().contest, normalRanked: undefined } }))).syncPending).toBe(false);
+});

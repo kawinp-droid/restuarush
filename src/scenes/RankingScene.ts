@@ -17,7 +17,8 @@ const ROW_H = 60;
 const LIST_W = 900;
 const LIST_X = (W - LIST_W) / 2;
 const MEDAL = [0xffd23f, 0xd8ccff, 0xe3a06a];
-const TAB_FILL: Record<Board, number> = { challenge: COLORS.tomato, endless: COLORS.lettuce, contest: 0xd6336c };
+const TAB_FILL: Record<Board, number> = { challenge: COLORS.tomato, endless: COLORS.lettuce, contest: 0xd6336c, contestNormal: 0xf08c00 };
+const BOARDS = ['challenge', 'endless', 'contestNormal', 'contest'] as const;
 
 export class RankingScene extends Phaser.Scene {
   private board: Board = 'challenge';
@@ -53,9 +54,13 @@ export class RankingScene extends Phaser.Scene {
     button(this, L + 90, 50, t('common.back'), () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(11);
     button(this, R - 150, 50, t('rank.rename'), () => this.rename(), { w: 230, h: 70, size: 30, fill: COLORS.mustard }).setDepth(11);
 
-    this.tabs.challenge = button(this, W / 2 - 300, 150, t('menu.challenge'), () => this.show('challenge'), { w: 280, h: 64, size: 30 });
-    this.tabs.endless = button(this, W / 2, 150, t('rank.tabEndless'), () => this.show('endless'), { w: 280, h: 64, size: 30, fill: COLORS.lettuce });
-    this.tabs.contest = button(this, W / 2 + 300, 150, t('contest.board' as TextKey), () => this.show('contest'), { w: 280, h: 64, size: 30, fill: TAB_FILL.contest });
+    // four tabs (v0.7.2): the normal chef contest sits before All Star
+    const LABEL: Record<Board, string> = {
+      challenge: t('menu.challenge'), endless: t('rank.tabEndless'), contestNormal: t('contest.boardNormal' as TextKey), contest: t('contest.board' as TextKey),
+    };
+    BOARDS.forEach((b, i) => {
+      this.tabs[b] = button(this, W / 2 + (i - 1.5) * 262, 150, LABEL[b], () => this.show(b), { w: 250, h: 64, size: 26, fill: TAB_FILL[b] });
+    });
 
     // list area: a panel, then rows clipped to it
     const frame = this.add.graphics();
@@ -74,7 +79,7 @@ export class RankingScene extends Phaser.Scene {
     this.board = board;
     this.scrollY = 0;
     this.maxScroll = 0;
-    for (const b of ['challenge', 'endless', 'contest'] as const) {
+    for (const b of BOARDS) {
       const t = this.tabs[b];
       if (t) setButtonEnabled(t, true, b === board ? TAB_FILL[b] : COLORS.grey);
     }
@@ -119,8 +124,9 @@ export class RankingScene extends Phaser.Scene {
     const save = getSave();
     const mine = shopRow(save);
     if (!mine) return;
-    const value = this.board === 'challenge' ? mine.stars : this.board === 'endless' ? mine.endless_total : mine.contest_ms ?? 0;
-    const r: RankRow = { id: 'me', name: mine.name, value, best_level: mine.best_level, avatar: mine.avatar, champion: mine.contest_ms !== null };
+    const value = this.board === 'challenge' ? mine.stars : this.board === 'endless' ? mine.endless_total
+      : (this.board === 'contest' ? mine.contest_ms : mine.contest_normal_ms) ?? 0;
+    const r: RankRow = { id: 'me', name: mine.name, value, best_level: mine.best_level, avatar: mine.avatar, champion: mine.contest_ms !== null || mine.contest_normal_ms !== null };
     this.row(this.pinned!, LIST_BOTTOM + 14, value > 0 ? rank : null, r, true);
   }
 

@@ -53,6 +53,8 @@ export interface ContestSave extends ContestRun {
   allStarOpen: boolean;
   /** v0.7.1: the All Star stats that v0.7.0 copied from the normal run have been cleared (once). */
   allStarFixed: boolean;
+  /** v0.7.2: the normal time has been offered to the new normal ranking board. */
+  normalRanked: boolean;
 }
 
 export const defaultRun = (): ContestRun => ({
@@ -60,7 +62,7 @@ export const defaultRun = (): ContestRun => ({
 });
 
 export const defaultContest = (): ContestSave => ({
-  ...defaultRun(), seen: false, open: false, tips: [], allStar: defaultRun(), mode: 'normal', allStarOpen: false, allStarFixed: true,
+  ...defaultRun(), seen: false, open: false, tips: [], allStar: defaultRun(), mode: 'normal', allStarOpen: false, allStarFixed: true, normalRanked: true,
 });
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -103,6 +105,7 @@ export function parseContest(raw: unknown): ContestSave {
     out.allStar = { ...out.allStar, wins: 0, bestMs: null };
   }
   out.allStarFixed = true;
+  out.normalRanked = true;
   return out;
 }
 

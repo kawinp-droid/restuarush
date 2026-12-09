@@ -100,7 +100,7 @@ test('before the avatar column exists, the score still uploads without it', asyn
   const r = await import('../../src/net/ranking');
   await expect(r.syncShop()).resolves.toBe(true);
   // no All Star time: an empty contest_ms goes up, so a time copied by v0.7.0 leaves the board
-  expect(sent[sent.length - 1]).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0, contest_ms: null });
+  expect(sent[sent.length - 1]).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0, contest_ms: null, contest_normal_ms: null });
   expect(store.getSave().syncPending).toBe(false);
 });
 
@@ -123,7 +123,7 @@ test('upload falls back to the old row when the server has no contest_ms column'
   const r = await import('../../src/net/ranking');
   await expect(r.syncShop()).resolves.toBe(true);
   // the avatar still goes up; only the missing column is dropped
-  expect(sent[sent.length - 1]).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0, avatar: 'customer_2' });
+  expect(sent[sent.length - 1]).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0, avatar: 'customer_2', contest_normal_ms: 800000 });
   expect(store.getSave().syncPending).toBe(false);
 });
 
@@ -151,4 +151,51 @@ test('fetchTop(contest) lists the fastest champions first, value in ms', async (
   const url = String(fetchMock.mock.calls[0][0]);
   expect(url).toContain('contest_ms=not.is.null');
   expect(url).toContain('order=contest_ms.asc,updated_at.asc');
+});
+
+test('fetchTop(contestNormal) reads the normal contest column, fastest first', async () => {
+  online();
+  const fetchMock = vi.fn(async (url: string) => {
+    void url;
+    return new Response(JSON.stringify([{ id: 'a', name: 'ปกติ', stars: 900, best_level: 300, endless_total: 0, avatar: null, contest_ms: null, contest_normal_ms: 650000 }]), { status: 200 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const r = await import('../../src/net/ranking');
+  // a normal champion wears the cup too
+  await expect(r.fetchTop('contestNormal')).resolves.toEqual([{ id: 'a', name: 'ปกติ', value: 650000, best_level: 300, avatar: null, champion: true }]);
+  const url = String(fetchMock.mock.calls[0][0]);
+  expect(url).toContain('contest_normal_ms=not.is.null');
+  expect(url).toContain('order=contest_normal_ms.asc,updated_at.asc');
+});
+
+test('before the v0.7.2 SQL, the normal board is empty and the other boards still read', async () => {
+  online();
+  const fetchMock = vi.fn(async (url: string) => (url.includes('contest_normal_ms')
+    ? new Response('{"code":"42703","message":"column shops.contest_normal_ms does not exist"}', { status: 400 })
+    : new Response(JSON.stringify([{ id: 'a', name: 'ร้าน', stars: 12, best_level: 5, endless_total: 0, avatar: null, contest_ms: 700000 }]), { status: 200 })));
+  vi.stubGlobal('fetch', fetchMock);
+  const r = await import('../../src/net/ranking');
+  await expect(r.fetchTop('contestNormal')).resolves.toEqual([]);
+  await expect(r.fetchTop('contest')).resolves.toEqual([{ id: 'a', name: 'ร้าน', value: 700000, best_level: 5, avatar: null, champion: true }]);
+});
+
+test('before the v0.7.2 SQL, the upload drops only the normal contest column', async () => {
+  vi.doMock('../../src/net/config', () => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' }));
+  const sent: Record<string, unknown>[] = [];
+  vi.doMock('@supabase/supabase-js', () => ({
+    createClient: () => ({
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }) },
+      from: () => ({
+        upsert: async (row: Record<string, unknown>) => {
+          sent.push(row);
+          return { error: 'contest_normal_ms' in row ? { code: 'PGRST204', message: "Could not find the 'contest_normal_ms' column of 'shops'" } : null };
+        },
+      }),
+    }),
+  }));
+  const store = await import('../../src/saveStore');
+  store.updateSave((s) => ({ ...s, shopName: 'ร้าน', stars: { 1: 3 }, syncPending: true, contest: { ...s.contest, wins: 1, bestMs: 800000 } }));
+  const r = await import('../../src/net/ranking');
+  await expect(r.syncShop()).resolves.toBe(true);
+  expect(sent[sent.length - 1]).toEqual({ id: 'u1', name: 'ร้าน', stars: 3, best_level: 1, endless_total: 0, avatar: null, contest_ms: null });
 });
