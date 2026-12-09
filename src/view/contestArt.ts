@@ -38,6 +38,7 @@ export function contestImage(scene: Phaser.Scene, x: number, y: number, key: str
   const label = scene.add.text(0, 0, artLabel(key), {
     fontFamily: FONT, fontSize: `${size}px`, color: key === 'contest_bg' ? '#ffffff' : INK, align: 'center', wordWrap: { width: w - 8 },
   }).setOrigin(0.5);
+  label.setVisible(w >= 60 && h >= 36 && key !== 'contest_bg');
   c.add([g, label]);
   c.setSize(w, h);
   return c;

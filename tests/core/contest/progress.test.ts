@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clearRound, contestUnlocked, defaultContest, eliminate, mergeContest, parseContest, playerStations, resumeAfterClose, startRound,
+  clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, resumeAfterClose, roundSeed, startRound,
   type ContestSave,
 } from '../../../src/core/contest/progress';
 import { COOK_STATIONS } from '../../../src/core/contest/menu';
@@ -103,5 +103,20 @@ describe('cloud choice keeps contest wins', () => {
     expect(out.contest.round).toBe(2);
     expect(out.contest.wins).toBe(2);
     expect(out.contest.seen).toBe(true);
+  });
+});
+
+describe('leaving a round', () => {
+  it('only leaving from the pause menu is a loss', () => {
+    expect(leaveIsLoss('menuLeave')).toBe(true);
+    expect(leaveIsLoss('blur')).toBe(false);
+    expect(leaveIsLoss('closed')).toBe(false);
+  });
+
+  it('the round seed is the same for the hub and the kitchen, and changes with the run', () => {
+    const c = at(3, { order: ['veg', 'sauce', 'protein', 'pastry'] });
+    expect(roundSeed(c)).toBe(roundSeed({ ...c }));
+    expect(roundSeed(c)).not.toBe(roundSeed(at(4, { order: c.order })));
+    expect(roundSeed(c)).not.toBe(roundSeed(at(3, { order: ['pastry', 'sauce', 'protein', 'veg'] })));
   });
 });

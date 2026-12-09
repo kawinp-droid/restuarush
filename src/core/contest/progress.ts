@@ -95,3 +95,13 @@ export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave
     bestMs: times.length ? Math.min(...times) : null,
   };
 }
+
+/** How a round can be left before its end; only walking out through the pause menu counts as a loss. */
+export type LeaveReason = 'menuLeave' | 'blur' | 'closed';
+export const leaveIsLoss = (reason: LeaveReason): boolean => reason === 'menuLeave';
+
+/** A seed fixed for one round of one run: the hub and the kitchen draw the same head chefs from it. */
+export function roundSeed(c: ContestSave): number {
+  const order = c.order.reduce((h, st) => h * 5 + COOK_STATIONS.indexOf(st) + 1, 0);
+  return (c.round * 7919 + c.wins * 104729 + order * 31) >>> 0;
+}
