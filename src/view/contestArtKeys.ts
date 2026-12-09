@@ -14,6 +14,7 @@ export const CONTEST_ART_KEYS: readonly string[] = [
   'station_protein', 'station_sauce', 'station_veg', 'station_pastry', 'contest_plate',
   ...COMPONENTS.map((c) => `comp_${c.id}`),
   ...DISHES.map((d) => `dish_${d.id}`),
+  'dish_mystery', 'contest_counter',
   'hat', 'trophy', 'champion_frame', 'avatar_contest_champion',
   // cutscenes
   ...['door', 'lineup', 'stage', 'spotlight', 'ceremony', 'frame'].map((b) => `cut_bg_${b}`),
@@ -38,7 +39,7 @@ export function artLabel(key: string): string {
   if ((m = /^station_(\w+)$/.exec(key))) return tx(`contest.station.${m[1]}`);
   if (/^tm\d$/.test(key)) return tx(`contest.tm.${key}`);
   const fixed: Record<string, string> = {
-    contest_bg: 'contest.art.bg', contest_player: 'contest.art.player', contest_plate: 'contest.art.plate', hat: 'contest.art.hat',
+    contest_bg: 'contest.art.bg', contest_counter: 'contest.art.bg', contest_player: 'contest.art.player', contest_plate: 'contest.art.plate', hat: 'contest.art.hat',
     trophy: 'contest.art.trophy', champion_frame: 'contest.art.frame', avatar_contest_champion: 'contest.art.avatar',
   };
   return fixed[key] ? tx(fixed[key]) : key;

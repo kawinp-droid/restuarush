@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHEF_WALK_SEC, HATS, MAX_TICKETS, PATIENCE_SEC, STAGE_SEC } from '../../../src/core/contest/config';
 import { component, dishFor } from '../../../src/core/contest/menu';
 import {
-  createStage, plateAdd, plateClear, plateDish, serveTo, startCook, takeCooked, tickStage, trashSlot, type StageState,
+  createStage, plateAdd, plateClear, plateDish, plateRuined, serveTo, startCook, takeCooked, tickStage, trashSlot, type StageState,
 } from '../../../src/core/contest/stage';
 
 const ALL = ['plate', 'protein', 'sauce', 'veg', 'pastry'] as const;
@@ -33,20 +33,48 @@ describe('contest stage', () => {
     expect(s.hats).toBe(HATS);
   });
 
-  it('plating accepts only the next piece of a recipe that is on the shelf', () => {
+  it('any part on the shelf (or a garnish) can go on the plate, in any order', () => {
     const s = mainStage();
     expect(plateAdd(s, 'mash')).toBe(false); // not on the shelf
     s.shelf.mash = 1;
     s.shelf.steak = 1;
-    expect(plateAdd(s, 'steak')).toBe(false); // not first
+    expect(plateAdd(s, 'steak')).toBe(true); // out of order: allowed, but the plate is now ruined
+    expect(s.shelf.steak).toBe(0);
+    expect(plateRuined(s)).toBe(true);
+    expect(plateDish(s)).toBeNull();
+    expect(plateAdd(s, 'microgreens')).toBe(true); // garnish needs no shelf
     expect(plateAdd(s, 'mash')).toBe(true);
-    expect(s.shelf.mash).toBe(0);
-    expect(plateAdd(s, 'microgreens')).toBe(false); // plate garnish, but out of order
-    expect(plateAdd(s, 'steak')).toBe(true);
+    expect(plateRuined(s)).toBe(true);
+  });
+
+  it('a plate on its way to a recipe is not ruined', () => {
+    const s = mainStage();
+    s.shelf.mash = 1;
+    expect(plateAdd(s, 'mash')).toBe(true);
+    expect(plateRuined(s)).toBe(false);
+    expect(plateRuined(createStage(1, 'main', ['fr', 'jp'], ['plate'], 1))).toBe(false); // empty
+  });
+
+  it('clearing the plate throws its parts away', () => {
+    const s = mainStage();
+    s.shelf.mash = 1;
+    s.shelf.steak = 1;
+    plateAdd(s, 'mash');
+    plateAdd(s, 'steak');
     plateClear(s);
     expect(s.plate).toEqual([]);
-    expect(s.shelf.mash).toBe(1);
-    expect(s.shelf.steak).toBe(1);
+    expect(s.shelf.mash).toBe(0);
+    expect(s.shelf.steak).toBe(0);
+  });
+
+  it('a ruined plate cannot be served and costs nothing', () => {
+    const s = mainStage();
+    const t = arrived(s);
+    s.shelf.steak = 1;
+    plateAdd(s, 'steak');
+    expect(serveTo(s, t.id)).toEqual([]);
+    expect(s.hats).toBe(HATS);
+    expect(s.plate).toEqual(['steak']);
   });
 
   it('a full plate served to the right chef counts, to the wrong chef costs a hat', () => {

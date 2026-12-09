@@ -1,18 +1,18 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
 import { CHEF_WALK_SEC, YES_CHEF_SEC } from '../core/contest/config';
-import { COURSES, component, roundChefs, type CookStation, type Course } from '../core/contest/menu';
-import { clearRound, eliminate, loseHat, playerStations, roundSeed, startRound } from '../core/contest/progress';
+import { COOK_STATIONS, COURSES, component, roundChefs, type CookStation, type Course } from '../core/contest/menu';
+import { clearRound, eliminate, loseHat, playerStations, roundSeed, seeTip, startRound } from '../core/contest/progress';
 import { createRng } from '../core/rng';
 import {
-  createStage, plateAdd, plateClear, plateDish, serveTo, stageParts, startCook, takeCooked, tickStage, trashSlot,
+  createStage, plateAdd, plateClear, plateDish, plateRuined, serveTo, stageParts, startCook, takeCooked, tickStage, trashSlot,
   type StageEvent, type StageState,
 } from '../core/contest/stage';
 import { TEAMMATE_AT } from '../core/contest/teammates';
 import { t, type TextKey } from '../i18n';
 import { playMusic, stopMusic } from '../music';
 import { getSave, updateSave } from '../saveStore';
-import { ChefView } from '../view/ChefView';
+import { CHEF_H, CHEF_W, ChefView } from '../view/ChefView';
 import { contestImage, queueContestArt } from '../view/contestArt';
 import { partCells } from '../view/contestLayout';
 import { W } from '../view/layout';
@@ -28,29 +28,42 @@ export function clock(sec: number): string {
   return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`;
 }
 
-// layout (design 1280×720)
-// left: teammates (back), the pass, the player's stations (front); right: head chefs, then the plate
-const TEAM_Y = 195;
-const CHEF_Y = 250;
-const CHEF_SPOTS = [905, 1035, 1165];
-const SHELF_Y = 330;
+// layout (design 1280×720). Back: the cooks and the head chefs, standing behind one long counter that
+// hides their lower half. The counter top is the pass (cooked parts wait there). Front: the four
+// cook stations on the left, the plate on the right.
+const RECIPE_Y = 72;
+const RECIPE_H = 76;
+const PERSON_Y = 352;
+const COUNTER_TOP = 376;
+const COUNTER_H = 72;
+const SHELF_Y = COUNTER_TOP + COUNTER_H / 2;
+const LEFT_X = 20;
 const LEFT_W = 850;
-const STATION_TOP = 392;
-const STATION_H = 318;
-const SLOT_Y = 474;
-const SLOT_H = 84;
-const PART_TOP = 526;
-const PART_BOTTOM = 696;
-const PLATE_X = 1110;
-const PLATE_PANEL_Y = 540;
-const SIDE_X = 20;
+const COL_W = LEFT_W / 4;
+const STATION_TOP = 454;
+const STATION_BOTTOM = 716;
+const SLOT_Y = 494;
+const SLOT_H = 70;
+const PART_TOP = 536;
+const PART_BOTTOM = 712;
+const PLATE_L = 884;
+const PLATE_R = 1262;
+const PLATE_X = (PLATE_L + PLATE_R) / 2;
+const PLATE_Y = 548;
+const TOOL_Y = 668;
+const PLAYER_X = 925;
+const CHEF_SPOTS = [1045, 1140, 1235];
+const HURRY = 0.3;
 
 type Obj = Phaser.GameObjects.GameObject & { destroy(): void };
+type Pic = Obj & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth;
+interface SlotUi { box: Phaser.GameObjects.Graphics; pic: Pic | null; comp: string | null; cx: number; w: number }
+interface RecipeUi { dish: string; frame: Phaser.GameObjects.Graphics; ticks: Phaser.GameObjects.Graphics[]; x: number }
 
 /**
- * The chef contest kitchen: three courses of one round, with a break between them. Teammates cook
- * across the counter; the player's own stations are in front, the pass (shelf) above them, the plate
- * on the right. Head chefs walk in for every ticket; tap one to hand over a finished plate.
+ * The chef contest kitchen: three courses of one round, with a break between them. The cooks stand
+ * behind the counter at their stations and put what they cook on the pass; the player drags parts
+ * from the pass onto the plate in recipe order and hands the plate to the head chef who ordered it.
  */
 export class ContestScene extends Phaser.Scene {
   private s!: StageState;
@@ -59,12 +72,18 @@ export class ContestScene extends Phaser.Scene {
   private frozen = true;
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private chefs = new Map<number, ChefView>();
+  private hurried = new Set<number>();
   private dyn: Obj[] = [];
-  private hud!: { course: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; served: Phaser.GameObjects.Text; hats: Phaser.GameObjects.Container };
-  private stationUi: { st: CookStation; slots: { box: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; x: number; w: number }[] }[] = [];
-  private shelfUi = new Map<string, Phaser.GameObjects.Text>();
-  private plateUi!: { list: Phaser.GameObjects.Text; hint: Phaser.GameObjects.Text };
-  private recipeTxt!: Phaser.GameObjects.Text;
+  private back!: Phaser.GameObjects.Container;
+  private hud!: { time: Phaser.GameObjects.Text; served: Phaser.GameObjects.Text; hats: Phaser.GameObjects.Container };
+  private stationUi: { st: CookStation; slots: SlotUi[] }[] = [];
+  private shelfUi = new Map<string, { n: Phaser.GameObjects.Text; pic: Pic }>();
+  private recipes: RecipeUi[] = [];
+  private plateLayer!: Phaser.GameObjects.Container;
+  private plateHint!: Phaser.GameObjects.Text;
+  private plateKey = '';
+  private wasRuined = false;
+  private lastSec = 0;
   private bubbles: Phaser.GameObjects.Text[] = [];
 
   constructor() {
@@ -95,9 +114,14 @@ export class ContestScene extends Phaser.Scene {
     this.dyn = [];
     for (const c of this.chefs.values()) c.root.destroy();
     this.chefs.clear();
+    this.hurried.clear();
     this.stationUi = [];
     this.shelfUi.clear();
+    this.recipes = [];
     this.bubbles = [];
+    this.plateKey = '';
+    this.wasRuined = false;
+    this.lastSec = 0;
 
     const c = getSave().contest;
     const seed = roundSeed(c);
@@ -105,7 +129,10 @@ export class ContestScene extends Phaser.Scene {
     this.s = createStage(c.round, this.course, chefs, playerStations(c), seed * 3 + this.stage);
     this.build();
     this.frozen = true;
-    this.countdown();
+    // a how-to card for each station the player runs for the first time, then the countdown
+    const seen = new Set(getSave().contest.tips);
+    const order: string[] = ['plate', ...COOK_STATIONS];
+    this.showTips(order.filter((st) => this.s.mine.includes(st as CookStation) && !seen.has(st)), () => this.countdown());
   }
 
   private add2<T extends Obj>(o: T): T {
@@ -113,111 +140,136 @@ export class ContestScene extends Phaser.Scene {
     return o;
   }
 
+  private pic(x: number, y: number, key: string, w: number, h: number): Pic {
+    return this.add2(contestImage(this, x, y, key, w, h) as unknown as Pic);
+  }
+
   private build(): void {
     const s = this.s;
-    const bg = contestImage(this, W / 2, 360, 'contest_bg', FULL.w, 720);
-    bg.setDepth(-10);
-    this.add2(bg as unknown as Obj);
+    this.pic(W / 2, 360, 'contest_bg', FULL.w, 720).setDepth(-10);
 
     // HUD
     const hudBg = this.add2(this.add.graphics());
-    hudBg.fillStyle(0x1b1028, 0.85).fillRect(FULL.x, 0, FULL.w, 64);
-    const course = this.add2(text(this, 20, 32, `${tx('contest.hud.round', { n: s.round })} · ${tx(`contest.course.${s.course}`)}`, 28, TXT.gold, true).setOrigin(0, 0.5));
-    const time = this.add2(text(this, W / 2, 32, '', 34, '#ffffff', true));
+    hudBg.fillStyle(0x1b1028, 0.88).fillRect(FULL.x, 0, FULL.w, 64);
+    this.add2(text(this, 20, 32, `${tx('contest.hud.round', { n: s.round })} · ${tx(`contest.course.${s.course}`)}`, 28, TXT.gold, true).setOrigin(0, 0.5));
+    const time = this.add2(text(this, W / 2, 32, '', 36, '#ffffff', true));
     const served = this.add2(text(this, 900, 32, '', 28, TXT.good, true));
     const hats = this.add2(this.add.container(1050, 32));
     for (let i = 0; i < 3; i++) hats.add(contestImage(this, i * 44, 0, 'hat', 40, 40) as unknown as Obj);
-    const pauseBtn = this.add2(button(this, 1236, 32, 'II', () => this.pause(t('game.paused')), { w: 84, h: 60, size: 26, fill: COLORS.indigo }));
-    void pauseBtn;
-    this.hud = { course, time, served, hats };
+    this.add2(button(this, 1236, 32, 'II', () => this.pause(t('game.paused')), { w: 84, h: 60, size: 26, fill: COLORS.indigo }));
+    this.hud = { time, served, hats };
 
-    // recipe card
-    this.recipeTxt = this.add2(text(this, 20, 94, '', 19, '#ffffff').setOrigin(0, 0.5));
-    this.recipeTxt.setStroke('#2a1430', 5).setLineSpacing(4);
+    this.buildRecipes();
 
-    // teammates across the counter, at the cook stations that are not the player's
-    const theirs = (['protein', 'sauce', 'veg', 'pastry'] as const).filter((st) => !s.mine.includes(st));
-    theirs.forEach((st, i) => {
-      const x = 80 + i * 140;
-      const tm = contestImage(this, x, TEAM_Y, TEAMMATE_AT[st], 84, 108) as unknown as Obj & Phaser.GameObjects.Components.Transform;
-      this.add2(tm);
-      this.tweens.add({ targets: tm, y: TEAM_Y - 5, duration: 600 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      this.add2(text(this, x, TEAM_Y + 64, tx(`contest.station.${st}`), 18, TXT.soft, true).setStroke('#2a1430', 4));
-      this.bubbles.push(this.add2(this.bubble(x, TEAM_Y - 30)));
+    // the back row: everyone stands behind the counter, cut off at the counter's top
+    this.back = this.add2(this.add.container(0, 0).setDepth(5));
+    const cut = this.make.graphics({}, false);
+    cut.fillRect(FULL.x, FULL.y, FULL.w, COUNTER_TOP + 8 - FULL.y);
+    this.back.setMask(cut.createGeometryMask());
+    this.add2(cut);
+    COOK_STATIONS.forEach((st, i) => {
+      if (s.mine.includes(st)) return;
+      const x = LEFT_X + COL_W * (i + 0.5);
+      const tm = contestImage(this, x, PERSON_Y, TEAMMATE_AT[st], 150, CHEF_H) as unknown as Pic;
+      this.back.add(tm);
+      this.tweens.add({ targets: tm, y: PERSON_Y - 5, duration: 520 + i * 70, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.bubbles.push(this.add2(this.bubble(x + 40, PERSON_Y - 140)));
     });
+    this.back.add(contestImage(this, PLAYER_X, PERSON_Y, 'contest_player', 150, CHEF_H) as unknown as Pic);
+    this.bubbles.push(this.add2(this.bubble(PLAYER_X + 10, PERSON_Y - 140)));
 
-    // the pass: every cooked part today's two dishes use, with how many are ready
-    const counter = this.add2(this.add.graphics());
-    counter.fillStyle(0xc9c3d6, 0.95).fillRoundedRect(SIDE_X, SHELF_Y - 48, LEFT_W, 96, 16);
-    const parts = [...stageParts(s)].filter((c) => component(c).station !== 'plate');
-    const step = Math.min(110, (LEFT_W - 20) / parts.length);
-    parts.forEach((p, i) => {
-      const x = SIDE_X + 10 + step / 2 + i * step;
-      this.add2(contestImage(this, x, SHELF_Y - 6, `comp_${p}`, step - 10, 64) as unknown as Obj);
-      const n = this.add2(text(this, x + step / 2 - 18, SHELF_Y + 30, '0', 24, '#ffffff', true).setStroke('#2a1430', 6));
-      this.shelfUi.set(p, n);
-      const hit = this.add2(this.add.rectangle(x, SHELF_Y, step - 4, 92, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
-      hit.on('pointerup', () => this.tapPart(p));
-    });
-
-    // the player's own cook stations
-    const mine = s.mine.filter((x): x is CookStation => x !== 'plate');
-    if (mine.length === 0) {
-      this.add2(text(this, SIDE_X + LEFT_W / 2, STATION_TOP + STATION_H / 2, tx('contest.teamHint'), 26, '#ffffff', true).setStroke('#2a1430', 6));
-    }
-    const sw = mine.length ? Math.min(260, LEFT_W / mine.length) : 0;
-    mine.forEach((st, i) => this.buildStation(st, SIDE_X + i * sw, sw - 10));
-
-    // the player, by the plate
-    this.add2(contestImage(this, 900, 630, 'contest_player', 80, 130) as unknown as Obj);
-    this.bubbles.push(this.add2(this.bubble(900, 540)));
-
-    // the plate
-    this.add2(panel(this, PLATE_X, PLATE_PANEL_Y, 320, 330, 0x2a1d3a));
-    this.add2(contestImage(this, PLATE_X, 435, 'contest_plate', 230, 100) as unknown as Obj);
-    const list = this.add2(text(this, PLATE_X, 470, '', 18, '#ffffff', true));
-    list.setWordWrapWidth(290).setAlign('center').setStroke('#2a1430', 5);
-    const hint = this.add2(text(this, PLATE_X, 515, '', 19, TXT.gold, true).setWordWrapWidth(290).setAlign('center'));
-    this.plateUi = { list, hint };
-    const garnish = [...stageParts(s)].filter((c) => component(c).station === 'plate');
-    garnish.forEach((g, i) => {
-      const x = PLATE_X - 70 + i * 140;
-      this.add2(contestImage(this, x, 580, `comp_${g}`, 124, 62) as unknown as Obj);
-      const hit = this.add2(this.add.rectangle(x, 580, 132, 76, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
-      hit.on('pointerup', () => this.tapPart(g));
-    });
-    this.add2(button(this, PLATE_X, 662, tx('contest.clearPlate'), () => { plateClear(this.s); sfx('trash'); this.sync(); }, { w: 220, h: 80, size: 28, fill: COLORS.tomato }));
-
+    this.buildCounter();
+    COOK_STATIONS.forEach((st, i) => this.buildStation(st, LEFT_X + COL_W * i + 4, COL_W - 8));
+    this.buildPlate();
     this.sync();
+  }
+
+  /** Both dishes as picture cards: the dish, then its parts in order; ticks follow the plate. */
+  private buildRecipes(): void {
+    const cardW = (LEFT_W - 10) / 2;
+    this.s.dishes.forEach((d, i) => {
+      const x = LEFT_X + i * (cardW + 10);
+      const g = this.add2(this.add.graphics().setDepth(30));
+      g.fillStyle(0x1b1028, 0.82).fillRoundedRect(x, RECIPE_Y, cardW, RECIPE_H, 14);
+      this.pic(x + 44, RECIPE_Y + RECIPE_H / 2, `dish_${d.id}`, 76, 64).setDepth(31);
+      this.add2(text(this, x + 90, RECIPE_Y + 14, tx(`contest.dish.${d.id}`), 17, TXT.gold, true).setOrigin(0, 0.5).setDepth(31));
+      const n = d.recipe.length;
+      const step = Math.min(72, (cardW - 100) / n);
+      const ticks: Phaser.GameObjects.Graphics[] = [];
+      d.recipe.forEach((c, j) => {
+        const cx = x + 90 + step / 2 + j * step;
+        const cy = RECIPE_Y + 48;
+        this.pic(cx, cy, `comp_${c}`, step - 16, 40).setDepth(31);
+        if (j < n - 1) this.add2(text(this, cx + step / 2, cy, '›', 24, '#ffffff', true).setDepth(31));
+        const tick = this.add2(this.add.graphics({ x: cx + step / 2 - 14, y: cy + 10 }).setDepth(32).setVisible(false));
+        tick.fillStyle(0x2fbf5a, 1).fillCircle(0, 0, 10).lineStyle(3, 0xffffff, 1);
+        tick.beginPath().moveTo(-5, 0).lineTo(-1, 4).lineTo(5, -4).strokePath();
+        ticks.push(tick);
+      });
+      const frame = this.add2(this.add.graphics().setDepth(32));
+      frame.lineStyle(4, 0xffd23f, 1).strokeRoundedRect(x, RECIPE_Y, cardW, RECIPE_H, 14).setVisible(false);
+      this.recipes.push({ dish: d.id, frame, ticks, x });
+    });
+  }
+
+  /** The long steel counter; its top on the left is the pass, holding what the cooks have made. */
+  private buildCounter(): void {
+    if (this.textures.exists('contest_counter')) {
+      this.add2(this.add.image(W / 2, COUNTER_TOP, 'contest_counter').setOrigin(0.5, 0).setDisplaySize(FULL.w, COUNTER_H + 10).setDepth(10));
+    } else {
+      const g = this.add2(this.add.graphics().setDepth(10));
+      g.fillStyle(0xbfc5d2, 1).fillRect(FULL.x, COUNTER_TOP, FULL.w, COUNTER_H);
+      g.fillStyle(0xeef1f6, 1).fillRect(FULL.x, COUNTER_TOP, FULL.w, 8);
+      g.fillStyle(0x7e8496, 1).fillRect(FULL.x, COUNTER_TOP + COUNTER_H - 8, FULL.w, 8);
+      g.fillStyle(0xffffff, 0.18);
+      for (let x = FULL.x + 40; x < FULL.x + FULL.w; x += 160) g.fillRect(x, COUNTER_TOP + 12, 26, COUNTER_H - 24);
+    }
+    const parts = [...stageParts(this.s)].filter((c) => component(c).station !== 'plate');
+    const step = Math.min(120, (LEFT_W - 20) / parts.length);
+    parts.forEach((p, i) => {
+      const x = LEFT_X + 10 + step / 2 + i * step;
+      const pic = this.pic(x, SHELF_Y - 2, `comp_${p}`, step - 18, 58).setDepth(11);
+      const n = this.add2(text(this, x + step / 2 - 16, SHELF_Y + 22, '0', 22, '#ffffff', true).setStroke('#2a1430', 6).setDepth(12));
+      this.shelfUi.set(p, { n, pic });
+      this.dragSource(x, SHELF_Y, step - 4, COUNTER_H, p);
+    });
   }
 
   private bubble(x: number, y: number): Phaser.GameObjects.Text {
     return text(this, x, y, tx('contest.yesChef'), 22, '#2a1430', true).setStroke('#2a1430', 0).setBackgroundColor('#ffffff').setPadding(10, 6, 10, 6).setDepth(40).setVisible(false);
   }
 
+  /** One cook station in front of the counter: the player's (tap a part to cook it) or a teammate's (watch). */
   private buildStation(st: CookStation, x: number, w: number): void {
     const s = this.s;
-    this.add2(panel(this, x + w / 2, STATION_TOP + STATION_H / 2, w, STATION_H, 0x3b2c50));
-    this.add2(text(this, x + w / 2, STATION_TOP + 26, tx(`contest.station.${st}`), 22, TXT.gold, true));
-    const slots: { box: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; x: number; w: number }[] = [];
+    const mineSt = s.mine.includes(st);
+    this.add2(panel(this, x + w / 2, (STATION_TOP + STATION_BOTTOM) / 2, w, STATION_BOTTOM - STATION_TOP, mineSt ? 0x3b2c50 : 0x2a2236).setDepth(9));
+    const label = mineSt ? tx(`contest.station.${st}`) : tx('contest.teamCooks', { name: tx(`contest.tm.${TEAMMATE_AT[st]}`) });
+    this.add2(text(this, x + w / 2, STATION_TOP + 2, label, 17, mineSt ? TXT.gold : '#ffffff', true).setStroke('#2a1430', 0).setBackgroundColor('#1b1028').setPadding(10, 2, 10, 2).setDepth(13));
+    const slots: SlotUi[] = [];
     const n = s.stations[st].length;
-    const slotW = (w - 24 - (n - 1) * 8) / n;
+    const slotW = (w - 20 - (n - 1) * 8) / n;
     for (let i = 0; i < n; i++) {
-      const sx = x + 12 + i * (slotW + 8);
-      const box = this.add2(this.add.graphics());
-      const label = this.add2(text(this, sx + slotW / 2, SLOT_Y, '', 18, '#ffffff', true).setWordWrapWidth(slotW - 6).setAlign('center'));
-      const hit = this.add2(this.add.rectangle(sx + slotW / 2, SLOT_Y, slotW, SLOT_H, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
+      const cx = x + 10 + slotW / 2 + i * (slotW + 8);
+      slots.push({ box: this.add2(this.add.graphics().setDepth(11)), pic: null, comp: null, cx, w: slotW });
+      if (!mineSt) continue;
+      const hit = this.add2(this.add.rectangle(cx, SLOT_Y, slotW, SLOT_H, 0xffffff, 0.001).setInteractive({ useHandCursor: true }).setDepth(14));
       hit.on('pointerup', () => this.tapSlot(st, i));
-      slots.push({ box, label, x: sx, w: slotW });
     }
     this.stationUi.push({ st, slots });
+    if (!mineSt) {
+      this.pic(x + w / 2, (PART_TOP + PART_BOTTOM) / 2, `station_${st}`, w - 30, PART_BOTTOM - PART_TOP - 20).setDepth(10).setAlpha(0.75);
+      return;
+    }
     // the raw parts this station makes today: tap one to start cooking it
     const parts = [...stageParts(s)].filter((c) => component(c).station === st);
     const cells = partCells(parts.length, x, w, PART_TOP, PART_BOTTOM);
     parts.forEach((p, i) => {
       const c = cells[i];
-      this.add2(contestImage(this, c.x, c.y, `comp_${p}`, c.w, c.h) as unknown as Obj);
-      const hit = this.add2(this.add.rectangle(c.x, c.y, c.w, c.h, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
+      const g = this.add2(this.add.graphics().setDepth(10));
+      g.fillStyle(0xffffff, 0.08).fillRoundedRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h, 10);
+      this.pic(c.x, c.y, `comp_${p}`, c.w - 8, c.h - 8).setDepth(11);
+      const hit = this.add2(this.add.rectangle(c.x, c.y, c.w, c.h, 0xffffff, 0.001).setInteractive({ useHandCursor: true }).setDepth(14));
       hit.on('pointerup', () => {
         if (this.frozen) return;
         if (startCook(this.s, st, p)) sfx('sizzle');
@@ -227,18 +279,83 @@ export class ContestScene extends Phaser.Scene {
     });
   }
 
+  /** The plate (drop parts on it, drag or tap a chef to serve), the plate garnishes and the bin. */
+  private buildPlate(): void {
+    this.add2(panel(this, PLATE_X, (STATION_TOP + STATION_BOTTOM) / 2, PLATE_R - PLATE_L, STATION_BOTTOM - STATION_TOP, 0x2a1d3a).setDepth(9));
+    this.pic(PLATE_X, PLATE_Y, 'contest_plate', 300, 150).setDepth(10);
+    this.plateLayer = this.add2(this.add.container(PLATE_X, PLATE_Y).setDepth(12));
+    // the hint sits on the empty right end of the counter, above the plate
+    this.plateHint = this.add2(text(this, PLATE_X, SHELF_Y, '', 22, TXT.gold, true).setStroke('#2a1430', 6).setWordWrapWidth(360).setAlign('center').setDepth(13));
+    // the plate itself is dragged to a chef once it is a finished dish
+    const hit = this.add2(this.add.rectangle(PLATE_X, PLATE_Y, 300, 150, 0xffffff, 0.001).setInteractive({ draggable: true, useHandCursor: true }).setDepth(14));
+    let ghost: Pic | null = null;
+    hit.on('dragstart', (p: Phaser.Input.Pointer) => {
+      const d = plateDish(this.s);
+      if (this.frozen || !d) return;
+      ghost = this.pic(p.worldX, p.worldY, `dish_${d.id}`, 160, 90).setDepth(300).setAlpha(0.9);
+    });
+    hit.on('drag', (p: Phaser.Input.Pointer) => ghost?.setPosition(p.worldX, p.worldY));
+    hit.on('dragend', (p: Phaser.Input.Pointer) => {
+      if (!ghost) return;
+      ghost.destroy();
+      ghost = null;
+      const near = [...this.chefs.entries()].find(([, v]) => Math.abs(v.root.x - p.worldX) < CHEF_W / 2 + 10 && p.worldY < COUNTER_TOP + 30);
+      if (near) this.tapChef(near[0]);
+    });
+
+    const garnish = [...stageParts(this.s)].filter((c) => component(c).station === 'plate');
+    garnish.forEach((g, i) => {
+      const x = PLATE_L + 70 + i * 120;
+      const bg = this.add2(this.add.graphics().setDepth(10));
+      bg.fillStyle(0xffffff, 0.1).fillRoundedRect(x - 52, TOOL_Y - 40, 104, 80, 12);
+      this.pic(x, TOOL_Y, `comp_${g}`, 90, 66).setDepth(11);
+      this.dragSource(x, TOOL_Y, 104, 80, g);
+    });
+    this.add2(button(this, PLATE_R - 72, TOOL_Y, tx('contest.clearPlate'), () => {
+      if (this.frozen || this.s.plate.length === 0) return;
+      plateClear(this.s);
+      sfx('trash');
+      this.sync();
+    }, { w: 124, h: 80, size: 26, fill: COLORS.tomato }).setDepth(14));
+  }
+
+  /** A part that is dragged onto the plate (from the pass, or a garnish from the plate station). */
+  private dragSource(x: number, y: number, w: number, h: number, part: string): void {
+    const hit = this.add2(this.add.rectangle(x, y, w, h, 0xffffff, 0.001).setInteractive({ draggable: true, useHandCursor: true }).setDepth(15));
+    let ghost: Pic | null = null;
+    let moved = false;
+    hit.on('dragstart', (p: Phaser.Input.Pointer) => {
+      if (this.frozen) return;
+      const garnish = component(part).station === 'plate';
+      if (!garnish && (this.s.shelf[part] ?? 0) <= 0) {
+        sfx('reject');
+        return;
+      }
+      moved = false;
+      ghost = this.pic(p.worldX, p.worldY, `comp_${part}`, 90, 70).setDepth(300);
+      sfx('tap');
+    });
+    hit.on('drag', (p: Phaser.Input.Pointer) => {
+      if (!ghost) return;
+      ghost.setPosition(p.worldX, p.worldY);
+      moved = true;
+    });
+    hit.on('dragend', (p: Phaser.Input.Pointer) => {
+      if (!ghost) return;
+      ghost.destroy();
+      ghost = null;
+      const onPlate = p.worldX > PLATE_L && p.worldX < PLATE_R && p.worldY > STATION_TOP - 20 && p.worldY < TOOL_Y - 30;
+      if (onPlate && plateAdd(this.s, part)) sfx('flip');
+      else if (!moved) this.toast(tx('contest.dragHint'), x, y - 60);
+      this.sync();
+    });
+  }
+
   private tapSlot(st: CookStation, i: number): void {
     if (this.frozen) return;
     const slot = this.s.stations[st][i];
     if (slot.phase === 'burnt' && trashSlot(this.s, st, i)) sfx('trash');
     else if (slot.phase === 'ready' && takeCooked(this.s, st, i)) sfx('tap');
-    else sfx('reject');
-    this.sync();
-  }
-
-  private tapPart(p: string): void {
-    if (this.frozen) return;
-    if (plateAdd(this.s, p)) sfx('tap');
     else sfx('reject');
     this.sync();
   }
@@ -253,9 +370,37 @@ export class ContestScene extends Phaser.Scene {
     this.sync();
   }
 
+  /** How-to cards, one per new station, each pointing at its station; then `done`. */
+  private showTips(list: string[], done: () => void): void {
+    const st = list[0];
+    if (!st) return done();
+    const items: Obj[] = [];
+    const bg = this.add.graphics().setDepth(140);
+    bg.fillStyle(0x000000, 0.62).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
+    const ring = this.add.graphics().setDepth(141);
+    const r = st === 'plate'
+      ? new Phaser.Geom.Rectangle(PLATE_L - 6, COUNTER_TOP - 6, PLATE_R - PLATE_L + 12, STATION_BOTTOM - COUNTER_TOP + 8)
+      : new Phaser.Geom.Rectangle(LEFT_X + COL_W * COOK_STATIONS.indexOf(st as CookStation) - 2, STATION_TOP - 10, COL_W + 4, STATION_BOTTOM - STATION_TOP + 12);
+    ring.lineStyle(6, 0xffd23f, 1).strokeRoundedRect(r.x, r.y, r.width, r.height, 18);
+    this.tweens.add({ targets: ring, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
+    const card = panel(this, W / 2, 230, 860, 300, 0x3a1d2e).setDepth(141);
+    const title = text(this, W / 2, 120, tx('contest.tip.title', { station: tx(`contest.station.${st}`) }), 40, TXT.gold, true).setStroke('#2a1430', 8).setDepth(142);
+    const body = text(this, W / 2 - 390, 160, tx(`contest.tip.${st}`), 24, '#ffffff', true).setOrigin(0, 0).setWordWrapWidth(780).setLineSpacing(10).setDepth(142);
+    const ok = button(this, W / 2, 340, tx('contest.tip.ok'), () => {
+      unlockAudio();
+      sfx('tap');
+      for (const o of items) o.destroy();
+      updateSave((sv) => ({ ...sv, contest: seeTip(sv.contest, st) }));
+      this.showTips(list.slice(1), done);
+    }, { w: 300, h: 76, size: 30, fill: COLORS.lettuce }).setDepth(142);
+    items.push(bg, ring, card, title, body, ok);
+    for (const o of items) this.add2(o);
+  }
+
   private countdown(): void {
     stopMusic();
-    const go = text(this, W / 2, 330, `${tx(`contest.course.${this.course}`)}\n${tx('contest.start')}`, 64, TXT.gold, true)
+    const go = text(this, W / 2, 300, `${tx(`contest.course.${this.course}`)}\n${tx('contest.start')}`, 64, TXT.gold, true)
       .setStroke('#2a1430', 10).setAlign('center').setDepth(150);
     this.add2(go);
     sfx('go');
@@ -271,7 +416,24 @@ export class ContestScene extends Phaser.Scene {
     if (this.frozen || this.pauseLayer) return;
     const dt = Math.min(0.1, deltaMs / 1000);
     this.handle(tickStage(this.s, dt));
-    for (const c of this.chefs.values()) c.sync(dt, CHEF_WALK_SEC);
+    for (const [id, c] of this.chefs) {
+      c.sync(dt, CHEF_WALK_SEC);
+      const tk = c.ticket;
+      if (tk.walkLeft <= 0 && tk.patienceMax > 0 && tk.patience / tk.patienceMax < HURRY && !this.hurried.has(id)) {
+        this.hurried.add(id);
+        c.shout(tx('contest.hurry'), TXT.bad);
+        sfx('angry');
+      }
+    }
+    // the last 20 seconds tick
+    const sec = Math.ceil(this.s.timeLeft);
+    if (sec !== this.lastSec) {
+      this.lastSec = sec;
+      if (sec <= 20 && sec > 0) {
+        sfx('tick');
+        this.tweens.add({ targets: this.hud.time, scale: { from: 1.25, to: 1 }, duration: 300 });
+      }
+    }
     this.sync();
   }
 
@@ -280,14 +442,16 @@ export class ContestScene extends Phaser.Scene {
       switch (e.type) {
         case 'chefIn': {
           const used = new Set([...this.chefs.values()].map((c) => c.root.getData('spot') as number));
-          const spot = CHEF_SPOTS.findIndex((_, i) => !used.has(i));
-          const v = new ChefView(this, e.ticket, CHEF_SPOTS[Math.max(0, spot)], CHEF_Y, () => this.tapChef(e.ticket.id));
-          v.root.setData('spot', Math.max(0, spot));
+          const spot = Math.max(0, CHEF_SPOTS.findIndex((_, i) => !used.has(i)));
+          const v = new ChefView(this, e.ticket, CHEF_SPOTS[spot], PERSON_Y, () => this.tapChef(e.ticket.id), this.back);
+          v.root.setData('spot', spot);
           this.chefs.set(e.ticket.id, v);
+          // the chef calls the order out once at the pass
+          this.time.delayedCall(CHEF_WALK_SEC * 1000, () => { if (v.root.active) v.shout(tx('contest.order', { dish: tx(`contest.dish.${e.ticket.dish}`) })); });
           break;
         }
         case 'yesChef': {
-          this.time.delayedCall(CHEF_WALK_SEC * 1000, () => {
+          this.time.delayedCall(CHEF_WALK_SEC * 1000 + 500, () => {
             for (const b of this.bubbles) {
               b.setVisible(true);
               this.time.delayedCall(YES_CHEF_SEC * 1000, () => b.setVisible(false));
@@ -298,7 +462,7 @@ export class ContestScene extends Phaser.Scene {
         case 'served': {
           sfx('serve');
           const v = this.chefs.get(e.ticketId);
-          if (v) burst(this, v.root.x, v.root.y - 60);
+          if (v) burst(this, v.root.x, PERSON_Y - 120);
           v?.leave(null);
           this.chefs.delete(e.ticketId);
           break;
@@ -307,17 +471,26 @@ export class ContestScene extends Phaser.Scene {
           // remembered at once: closing the app after this counts as a loss
           if (!getSave().contest.hatLost) updateSave((sv) => ({ ...sv, contest: loseHat(sv.contest) }));
           sfx('angry');
-          this.cameras.main.shake(180, 0.006);
+          this.cameras.main.shake(260, 0.01);
+          this.redFlash();
+          const hat = this.hud.hats.list[this.s.hats] as unknown as Pic | undefined;
+          if (hat) this.tweens.add({ targets: hat, scale: { from: 1.8, to: 1 }, duration: 450, ease: 'Back.out' });
           const v = this.chefs.get(e.ticketId);
           if (e.reason === 'patience') {
             v?.leave(tx('contest.mistake.patience'));
             this.chefs.delete(e.ticketId);
           } else {
-            this.flash(tx('contest.mistake.wrongDish'));
+            v?.shout(tx('contest.mistake.wrongDish'), TXT.bad);
           }
           break;
         }
-        case 'burnt': sfx('reject'); break;
+        case 'burnt': {
+          if (!this.s.mine.includes(e.station)) break;
+          sfx('reject');
+          const slot = this.stationUi.find((u) => u.st === e.station)?.slots[e.slot];
+          if (slot) this.toast(tx('contest.burntPop'), slot.cx, SLOT_Y - 30, TXT.bad);
+          break;
+        }
         case 'cookDone': if (this.s.mine.includes(e.station)) sfx('ready'); break;
         case 'cleared': this.stageCleared(); break;
         case 'out': this.out(e.reason); break;
@@ -325,9 +498,43 @@ export class ContestScene extends Phaser.Scene {
     }
   }
 
-  private flash(msg: string): void {
-    const w = text(this, PLATE_X, 300, msg, 34, TXT.bad, true).setStroke('#2a1430', 8).setDepth(60);
-    this.tweens.add({ targets: w, y: 260, alpha: 0, delay: 500, duration: 600, onComplete: () => w.destroy() });
+  private redFlash(): void {
+    const g = this.add2(this.add.graphics().setDepth(120));
+    g.fillStyle(0xff2030, 0.32).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    this.tweens.add({ targets: g, alpha: 0, duration: 500, onComplete: () => g.destroy() });
+  }
+
+  private toast(msg: string, x: number, y: number, color = '#ffffff'): void {
+    const w = text(this, x, y, msg, 24, color, true).setStroke('#2a1430', 7).setDepth(160);
+    this.tweens.add({ targets: w, y: y - 30, alpha: 0, delay: 700, duration: 500, onComplete: () => w.destroy() });
+  }
+
+  /** What is on the plate: the parts piled up, the finished dish, or a ruined mess. */
+  private drawPlate(): void {
+    const s = this.s;
+    const ruined = plateRuined(s);
+    const dish = plateDish(s);
+    const key = `${s.plate.join(',')}|${ruined}`;
+    if (key === this.plateKey) return;
+    this.plateKey = key;
+    this.plateLayer.removeAll(true);
+    if (dish) {
+      this.plateLayer.add(contestImage(this, 0, -6, `dish_${dish.id}`, 290, 145) as unknown as Obj);
+    } else if (ruined) {
+      this.plateLayer.add(contestImage(this, 0, -6, 'dish_mystery', 290, 145) as unknown as Obj);
+    } else {
+      const n = s.plate.length;
+      s.plate.forEach((c, i) => {
+        const x = (i - (n - 1) / 2) * 44;
+        const y = -6 - i * 6;
+        this.plateLayer.add(contestImage(this, x, y, `comp_${c}`, 96, 72) as unknown as Obj);
+      });
+    }
+    if (ruined && !this.wasRuined) {
+      sfx('angry');
+      this.tweens.add({ targets: this.plateLayer, x: { from: PLATE_X - 10, to: PLATE_X }, duration: 70, repeat: 4, yoyo: true });
+    }
+    this.wasRuined = ruined;
   }
 
   private sync(): void {
@@ -335,28 +542,39 @@ export class ContestScene extends Phaser.Scene {
     this.hud.time.setText(clock(s.timeLeft)).setColor(s.timeLeft <= 20 ? TXT.bad : '#ffffff');
     this.hud.served.setText(tx('contest.hud.served', { n: s.served, q: s.quota }));
     this.hud.hats.list.forEach((h, i) => (h as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(i < s.hats ? 1 : 0.2));
-    // recipe card: both dishes, the next part of the one being plated marked
-    this.recipeTxt.setText(s.dishes.map((d) => {
-      const on = s.plate.length > 0 && d.recipe.slice(0, s.plate.length).every((c, i) => c === s.plate[i]);
-      const parts = d.recipe.map((c, i) => (on && i < s.plate.length ? `✓${tx(`contest.part.${c}`)}` : tx(`contest.part.${c}`)));
-      return `${tx(`contest.dish.${d.id}`)}: ${parts.join(' → ')}`;
-    }).join('\n'));
-    for (const [p, label] of this.shelfUi) label.setText(String(s.shelf[p] ?? 0)).setAlpha((s.shelf[p] ?? 0) > 0 ? 1 : 0.45);
+    // recipe cards: the dish being plated gets a frame and ticks on its parts so far
+    for (const r of this.recipes) {
+      const d = s.dishes.find((x) => x.id === r.dish)!;
+      const on = s.plate.length > 0 && s.plate.length <= d.recipe.length && s.plate.every((c, i) => c === d.recipe[i]);
+      r.frame.setVisible(on);
+      r.ticks.forEach((tk, i) => tk.setVisible(on && i < s.plate.length));
+    }
+    for (const [p, u] of this.shelfUi) {
+      const n = s.shelf[p] ?? 0;
+      u.n.setText(String(n)).setAlpha(n > 0 ? 1 : 0.5);
+      u.pic.setAlpha(n > 0 ? 1 : 0.35);
+    }
     for (const ui of this.stationUi) {
       const slots = s.stations[ui.st];
       ui.slots.forEach((u, i) => {
         const slot = slots[i];
-        const { x: sx, w } = u;
+        const top = SLOT_Y - SLOT_H / 2;
         u.box.clear();
-        const fill = slot.phase === 'ready' ? 0x5ee07a : slot.phase === 'burnt' ? 0x4a2a2a : slot.phase === 'cooking' ? 0xffb347 : 0x564670;
-        u.box.fillStyle(fill, 0.95).fillRoundedRect(sx, SLOT_Y - SLOT_H / 2, w, SLOT_H, 12);
-        if (slot.phase === 'cooking') bar(u.box, sx + 8, SLOT_Y + 26, w - 16, 8, slot.t / component(slot.comp!).cookSec, 0xffffff);
-        if (slot.phase === 'ready' && component(slot.comp!).burnSec) bar(u.box, sx + 8, SLOT_Y + 26, w - 16, 8, 1 - slot.t / component(slot.comp!).burnSec!, 0xff5d6c);
-        u.label.setText(slot.comp ? (slot.phase === 'burnt' ? `${tx('contest.burnt')}\n${tx('contest.trash')}` : tx(`contest.part.${slot.comp}`)) : '');
+        const fill = slot.phase === 'ready' ? 0x5ee07a : slot.phase === 'burnt' ? 0x3a2020 : slot.phase === 'cooking' ? 0xffb347 : 0x564670;
+        u.box.fillStyle(fill, 0.95).fillRoundedRect(u.cx - u.w / 2, top, u.w, SLOT_H, 12);
+        if (slot.phase === 'cooking') bar(u.box, u.cx, top + SLOT_H - 9, u.w - 16, 8, slot.t / component(slot.comp!).cookSec, 0xffffff);
+        if (slot.phase === 'ready' && component(slot.comp!).burnSec) bar(u.box, u.cx, top + SLOT_H - 9, u.w - 16, 8, 1 - slot.t / component(slot.comp!).burnSec!, 0xff5d6c);
+        if (u.comp !== slot.comp) {
+          u.pic?.destroy();
+          u.pic = slot.comp ? this.pic(u.cx, SLOT_Y - 6, `comp_${slot.comp}`, u.w - 20, SLOT_H - 22).setDepth(12) : null;
+          u.comp = slot.comp;
+        }
+        u.pic?.setAlpha(slot.phase === 'burnt' ? 0.35 : 1);
       });
     }
-    this.plateUi.list.setText(s.plate.map((c) => tx(`contest.part.${c}`)).join(' + '));
-    this.plateUi.hint.setText(plateDish(s) ? tx('contest.serveHint') : '');
+    this.drawPlate();
+    this.plateHint.setText(plateDish(s) ? tx('contest.serveHint') : plateRuined(s) ? tx('contest.ruined') : '')
+      .setColor(plateRuined(s) ? TXT.bad : TXT.gold);
   }
 
   private stageCleared(): void {
@@ -386,8 +604,9 @@ export class ContestScene extends Phaser.Scene {
     this.frozen = true;
     stopMusic();
     sfx('lose');
+    this.redFlash();
     updateSave((sv) => ({ ...sv, contest: eliminate(sv.contest, Date.now() >>> 0) }));
-    const msg = text(this, W / 2, 330, `${tx(reason === 'hats' ? 'contest.out.hats' : 'contest.out.time')}\n${tx('contest.out.title')}`, 56, TXT.bad, true)
+    const msg = text(this, W / 2, 300, `${tx(reason === 'hats' ? 'contest.out.hats' : 'contest.out.time')}\n${tx('contest.out.title')}`, 56, TXT.bad, true)
       .setStroke('#2a1430', 10).setAlign('center').setDepth(150);
     this.add2(msg);
     this.time.delayedCall(1800, () => this.scene.start('ContestHub', { result: 'out' }));

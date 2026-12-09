@@ -172,23 +172,25 @@ export function trashSlot(s: StageState, station: CookStation, i: number): boole
 
 const isPrefix = (a: readonly string[], b: readonly string[]) => a.length <= b.length && a.every((x, i) => x === b[i]);
 
-/** Add a part to the plate: only the next part of one of today's recipes, and only if it is on the pass. */
+/**
+ * Put a part on the plate. Any cooked part on the pass (or a garnish) goes, in any order:
+ * a wrong one ruins the plate (see plateRuined), which then has to be cleared.
+ */
 export function plateAdd(s: StageState, comp: string): boolean {
   if (s.ended) return false;
-  const next = [...s.plate, comp];
-  if (!s.dishes.some((d) => isPrefix(next, d.recipe))) return false;
-  const garnish = component(comp).station === 'plate';
-  if (!garnish) {
+  if (component(comp).station !== 'plate') {
     if ((s.shelf[comp] ?? 0) <= 0) return false;
     s.shelf[comp] -= 1;
   }
-  s.plate = next;
+  s.plate = [...s.plate, comp];
   return true;
 }
 
-/** Empty the plate: cooked parts go back on the pass. */
+/** The plate is no longer on its way to any of today's dishes: it cannot be served. */
+export const plateRuined = (s: StageState): boolean => s.plate.length > 0 && !s.dishes.some((d) => isPrefix(s.plate, d.recipe));
+
+/** Wash the plate: what was on it is thrown away (the team cooks more). */
 export function plateClear(s: StageState): void {
-  for (const c of s.plate) if (component(c).station !== 'plate') s.shelf[c] = (s.shelf[c] ?? 0) + 1;
   s.plate = [];
 }
 

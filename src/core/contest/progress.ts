@@ -32,10 +32,12 @@ export interface ContestSave {
   hatLost: boolean;
   /** The last run ended because the app was closed after a lost hat (the hub says so once). */
   lostOnClose: boolean;
+  /** Stations whose how-to card has been shown ('plate' and the cook stations). */
+  tips: string[];
 }
 
 export const defaultContest = (): ContestSave => ({
-  seen: false, introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, open: false, jumped: false, hatLost: false, lostOnClose: false,
+  seen: false, introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, open: false, jumped: false, hatLost: false, lostOnClose: false, tips: [],
 });
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -60,6 +62,7 @@ export function parseContest(raw: unknown): ContestSave {
   if (typeof r.jumped === 'boolean') out.jumped = r.jumped;
   if (typeof r.hatLost === 'boolean') out.hatLost = r.hatLost;
   if (typeof r.lostOnClose === 'boolean') out.lostOnClose = r.lostOnClose;
+  if (Array.isArray(r.tips)) out.tips = r.tips.filter((x): x is string => typeof x === 'string');
   return out;
 }
 
@@ -135,8 +138,12 @@ export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave
     open: kept.open || other.open,
     wins: Math.max(kept.wins, other.wins),
     bestMs: times.length ? Math.min(...times) : null,
+    tips: [...new Set([...kept.tips, ...other.tips])],
   };
 }
+
+/** The how-to card of `station` has been shown. */
+export const seeTip = (c: ContestSave, station: string): ContestSave => (c.tips.includes(station) ? c : { ...c, tips: [...c.tips, station] });
 
 /** How a round can be left before its end; only walking out through the pause menu counts as a loss. */
 export type LeaveReason = 'menuLeave' | 'blur' | 'closed';

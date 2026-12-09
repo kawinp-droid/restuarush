@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import {
-  applyTestLink, clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, loseHat, resumeAfterClose, roundSeed, startRound,
+  applyTestLink, clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, loseHat, resumeAfterClose, roundSeed, seeTip, startRound,
   type ContestSave,
 } from '../../../src/core/contest/progress';
 import { COOK_STATIONS } from '../../../src/core/contest/menu';
@@ -69,6 +69,15 @@ describe('contest progress', () => {
     // a win and the best time are never taken away
     expect(c.wins).toBe(1);
     expect(c.bestMs).toBe(5000);
+  });
+
+  it('station tips are remembered once seen and survive a new run', () => {
+    expect(defaultContest().tips).toEqual([]);
+    const c = seeTip(seeTip(at(2), 'veg'), 'veg');
+    expect(c.tips).toEqual(['veg']);
+    expect(eliminate(c, 7).tips).toEqual(['veg']);
+    expect(parseContest({ tips: ['plate', 3, 'veg'] }).tips).toEqual(['plate', 'veg']);
+    expect(mergeContest(at(1, { tips: ['veg'] }), at(1, { tips: ['plate'] })).tips.sort()).toEqual(['plate', 'veg']);
   });
 
   it('a lost hat is forgotten once the round ends either way', () => {

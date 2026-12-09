@@ -23,6 +23,15 @@ export function queueContestArt(scene: Phaser.Scene, keys: readonly string[] = C
   for (const key of keys) if (RASTER[key] && !scene.textures.exists(key)) scene.load.image(key, `assets/${key}.webp`);
 }
 
+/** Load `keys` now (outside preload) and call `done` once they are in; at once if nothing is missing. */
+export function loadContestArt(scene: Phaser.Scene, keys: readonly string[], done: () => void): void {
+  const missing = keys.filter((k) => RASTER[k] && !scene.textures.exists(k));
+  if (missing.length === 0) return done();
+  for (const k of missing) scene.load.image(k, `assets/${k}.webp`);
+  scene.load.once('complete', done);
+  scene.load.start();
+}
+
 /** Free the contest pictures (phones have little graphics memory), keeping the rewards. */
 export function dropContestArt(scene: Phaser.Scene, keys: readonly string[] = CONTEST_ART_KEYS): void {
   for (const key of keys) if (!keepOnDrop(key) && scene.textures.exists(key)) scene.textures.remove(key);
