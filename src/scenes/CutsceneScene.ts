@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
-import { CUTSCENES, cutsceneKeys, fill, type CutsceneId, type Shot } from '../core/contest/cutscenes';
+import { CUTSCENES, cutsceneKeys, fill, isBranchCutscene, type CutsceneId, type Shot } from '../core/contest/cutscenes';
+import { branchSongFile } from '../core/branch/songs';
+import type { BranchId } from '../core/branch/data';
+import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { contestSong } from '../core/contest/songs';
 import { t, type TextKey } from '../i18n';
 import { playSong } from '../music';
@@ -56,7 +59,7 @@ export class CutsceneScene extends Phaser.Scene {
 
   create(): void {
     centerView(this);
-    playSong(contestSong({ screen: 'cutscene', cutscene: this.d.id }));
+    playSong(isBranchCutscene(this.d.id) ? branchSongFile(this.d.id.slice(7) as BranchId) : contestSong({ screen: 'cutscene', cutscene: this.d.id }));
     this.add.rectangle(FULL.x, FULL.y, FULL.w, FULL.h, 0x120a1c).setOrigin(0);
     const { right: R } = edges(this);
     button(this, R - 90, 46, t('contest.skip' as TextKey), () => this.leave(), { w: 150, h: 64, size: 28, fill: 0xffffff }).setDepth(100);
@@ -93,6 +96,12 @@ export class CutsceneScene extends Phaser.Scene {
     this.auto = this.time.delayedCall(s.sec * 1000 + Math.max(0, words - s.sec * 500), () => this.nextShot());
   }
 
+  /** A picture of this cutscene (branch pictures cover their box the branch way). */
+  private image(x: number, y: number, key: string, w: number, h: number): Movable {
+    const pic = isBranchCutscene(this.d.id) ? branchImage(this, x, y, key, w, h) : contestImage(this, x, y, key, w, h);
+    return pic as unknown as Movable;
+  }
+
   private say(s: Shot): string {
     return fill(t(s.say!.textKey as TextKey), this.d.vars ?? {});
   }
@@ -104,13 +113,13 @@ export class CutsceneScene extends Phaser.Scene {
     const panel = this.add.container(W + PW, H / 2 + 10);
     // the picture inside the frame, centred on the panel; zoomed and panned as a whole
     const view = this.add.container(0, 0);
-    const bg = contestImage(this, 0, 0, fill(s.bg, vars), PW + 120, PH + 80) as unknown as Movable;
+    const bg = this.image(0, 0, fill(s.bg, vars), PW + 120, PH + 80);
     const layers = this.add.container(0, 0);
     view.add([bg, layers]);
     for (const l of s.layers) {
       const key = fill(l.key, vars);
       const start = l.from ?? l.to;
-      const img = contestImage(this, start.x - W / 2, start.y - H / 2, key, l.w, l.h) as unknown as Movable;
+      const img = this.image(start.x - W / 2, start.y - H / 2, key, l.w, l.h);
       layers.add(img);
       const bob = () => { if (l.bob) this.tweens.add({ targets: img, y: img.y - 10, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' }); };
       if (l.from) {
@@ -235,7 +244,8 @@ export class CutsceneScene extends Phaser.Scene {
     sfx('tap');
     this.cameras.main.fadeOut(220, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => {
-      if (leavesContest(this.d.next.scene)) dropContestArtOnClose(this);
+      if (isBranchCutscene(this.d.id)) dropBranchArtWhenLeaving(this, this.d.next.scene);
+      else if (leavesContest(this.d.next.scene)) dropContestArtOnClose(this);
       this.scene.start(this.d.next.scene, this.d.next.data ?? {});
     });
   }

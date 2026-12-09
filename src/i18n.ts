@@ -2,12 +2,14 @@
  * Every piece of text the player sees, in Thai (default) and English. "Restuarush" and "Challenge"
  * are names and stay as they are in both. `{name}` marks a value filled in by `t()`.
  */
+import { branchEn, branchTh } from './i18nBranch';
 import { contestEn, contestTh } from './i18nContest';
 
 export type Lang = 'th' | 'en';
 
 const th = {
   ...contestTh,
+  ...branchTh,
   'common.back': 'กลับ',
   'common.upgrades': 'อัพเกรด',
   'common.home': 'หน้าแรก',
@@ -377,6 +379,7 @@ export type TextKey = keyof typeof th;
 
 const en: Record<TextKey, string> = {
   ...contestEn,
+  ...branchEn,
   'common.back': 'Back',
   'common.upgrades': 'Upgrades',
   'common.home': 'Home',

@@ -20,6 +20,11 @@ import { ShopScene } from './scenes/ShopScene';
 import { ContestScene } from './scenes/ContestScene';
 import { ContestHubScene } from './scenes/ContestHubScene';
 import { CutsceneScene } from './scenes/CutsceneScene';
+import { BranchListScene } from './scenes/BranchListScene';
+import { BranchHubScene } from './scenes/BranchHubScene';
+import { BranchMapScene } from './scenes/BranchMapScene';
+import { BranchScene } from './scenes/BranchScene';
+import { BranchShopScene } from './scenes/BranchShopScene';
 import { setLang, t } from './i18n';
 import { getSave } from './saveStore';
 import { startVersionGate } from './net/versionGate';
@@ -42,7 +47,7 @@ const game = new Phaser.Game({
   // sound goes through zzfx and music.ts; Phaser's own audio is unused, and its context.resume()
   // calls are never caught (an in-app browser that refuses audio showed it as an error)
   audio: { noAudio: true },
-  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene, DecorScene, FriendsScene, HelpersScene, ProfileScene, ContestScene, ContestHubScene, CutsceneScene],
+  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene, DecorScene, FriendsScene, HelpersScene, ProfileScene, ContestScene, ContestHubScene, CutsceneScene, BranchListScene, BranchHubScene, BranchMapScene, BranchScene, BranchShopScene],
 });
 
 // iOS (home-screen app especially) settles the safe-area insets and the viewport after rotating or
@@ -76,6 +81,8 @@ document.addEventListener('visibilitychange', () => {
   // the contest only pauses here: walking out through its pause menu is what eliminates
   const c = game.scene.getScene('Contest') as ContestScene | null;
   if (c && c.scene.isActive()) c.pause(t('game.break'));
+  const br = game.scene.getScene('Branch') as BranchScene | null;
+  if (br && br.scene.isActive()) br.pause(t('game.break'));
 });
 
 // Holding the phone upright covers the game with a "rotate" prompt (index.html): freeze the round meanwhile.
@@ -87,6 +94,8 @@ portrait.addEventListener('change', () => {
   // the contest only pauses here: walking out through its pause menu is what eliminates
   const c = game.scene.getScene('Contest') as ContestScene | null;
   if (c && c.scene.isActive()) c.pause(t('game.break'));
+  const br = game.scene.getScene('Branch') as BranchScene | null;
+  if (br && br.scene.isActive()) br.pause(t('game.break'));
 });
 
 // iOS needs a fresh user gesture to restart audio after the app was backgrounded.

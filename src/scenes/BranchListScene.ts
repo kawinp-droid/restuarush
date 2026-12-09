@@ -1,0 +1,99 @@
+import Phaser from 'phaser';
+import { sfx } from '../audio';
+import { BRANCHES, type BranchId } from '../core/branch/data';
+import { branchGateOpen, branchListOrder, branchStars, buyBranch } from '../core/branch/progress';
+import { t, type TextKey } from '../i18n';
+import { playMusic } from '../music';
+import { getSave, updateSave } from '../saveStore';
+import { W } from '../view/layout';
+import { centerView, edges, FULL } from '../view/screen';
+import { burst, button, COLORS, nightBg, panel, shade, text, TXT } from '../view/ui';
+import { coinBadge } from './MenuScene';
+
+const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
+
+const CARD_W = 290;
+const CARD_H = 430;
+/** A colour per branch for its card. */
+const TINT: Record<BranchId, number> = { beach: 0x2aa6c9, kyoto: 0xb8344a, rooftop: 0x3a3a7a, amphawa: 0x3f8f4a };
+
+/** The four branches: locked (needs a main level), for sale, or open with its stars. */
+export class BranchListScene extends Phaser.Scene {
+  constructor() {
+    super('BranchList');
+  }
+
+  create(): void {
+    centerView(this);
+    playMusic('menu');
+    const save = getSave();
+    const L = edges(this).left;
+    nightBg(this, 420);
+    const head = this.add.graphics();
+    head.fillStyle(COLORS.nightDeep, 0.95).fillRect(FULL.x, FULL.y, FULL.w, 100 - FULL.y);
+    head.fillStyle(COLORS.tomato, 1).fillRect(FULL.x, 98, FULL.w, 3);
+    text(this, L + 180, 52, tx('branch.listTitle'), 44, '#ffffff', true).setOrigin(0, 0.5);
+    button(this, L + 90, 50, t('common.back'), () => this.scene.start('Menu'), { w: 130, h: 70, size: 30, fill: 0xffffff });
+    coinBadge(this, save.coins);
+    text(this, W / 2, 680, tx('branch.coinsNote'), 22, TXT.soft);
+    branchListOrder(save).forEach((b, i) => this.card(b, W / 2 + (i - 1.5) * (CARD_W + 16), 390));
+  }
+
+  private card(b: BranchId, x: number, y: number): void {
+    const save = getSave();
+    const br = save.branches[b];
+    const def = BRANCHES[b];
+    const gate = branchGateOpen(save, b);
+    const fill = br.unlocked ? TINT[b] : gate ? shade(TINT[b], 0.7) : 0x3a3456;
+    const g = this.add.graphics();
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-CARD_W / 2 - 3, -CARD_H / 2 - 3, CARD_W + 6, CARD_H + 6, 24);
+    g.fillStyle(fill, 1).fillRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 22);
+    g.lineStyle(2, shade(fill, 1.5), 1).strokeRoundedRect(-CARD_W / 2 + 6, -CARD_H / 2 + 6, CARD_W - 12, CARD_H - 12, 18);
+    const parts: Phaser.GameObjects.GameObject[] = [g];
+    parts.push(text(this, 0, -CARD_H / 2 + 44, tx(`branch.name.${b}`), 30, '#ffffff', true).setStroke('#2a1430', 6));
+    // the branch's first dish as its picture (main-game art is always in; branch art loads in the hub)
+    const pic = this.textures.exists(`br_${b}_dish_${def.unlockOrder[0]}`) ? `br_${b}_dish_${def.unlockOrder[0]}` : null;
+    if (pic) parts.push(this.add.image(0, -40, pic).setScale(0.6));
+    parts.push(text(this, 0, 40, tx(`branch.gimmick.${def.gimmick}`), 17, '#ffffff').setWordWrapWidth(CARD_W - 30).setAlign('center'));
+    let label: string;
+    let onTap: () => void;
+    if (br.unlocked) {
+      label = tx('branch.open', { n: branchStars(br) });
+      onTap = () => this.scene.start('BranchHub', { branch: b });
+    } else if (gate) {
+      label = tx('branch.buy', { n: def.cost.toLocaleString() });
+      onTap = () => this.confirm(b);
+    } else {
+      label = tx('branch.locked', { n: def.unlockLevel });
+      onTap = () => sfx('reject');
+    }
+    const c = this.add.container(x, y, parts).setSize(CARD_W, CARD_H);
+    const btn = button(this, x, y + CARD_H / 2 - 56, label, onTap, {
+      w: CARD_W - 40, h: 70, size: br.unlocked ? 30 : 22, fill: br.unlocked ? COLORS.lettuce : gate ? COLORS.mustard : COLORS.grey,
+    });
+    if (!br.unlocked && !gate) btn.setAlpha(0.8);
+    c.setInteractive({ useHandCursor: true }).on('pointerup', onTap);
+  }
+
+  private confirm(b: BranchId): void {
+    const save = getSave();
+    const cost = BRANCHES[b].cost;
+    const layer = this.add.container(0, 0).setDepth(100);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.6).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
+    bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
+    const short = save.coins < cost;
+    layer.add([bg, panel(this, W / 2, 360, 680, 360),
+      text(this, W / 2, 250, tx('branch.confirmTitle', { name: tx(`branch.name.${b}`) }), 44, TXT.gold, true),
+      text(this, W / 2, 330, tx('branch.confirmBody', { n: cost.toLocaleString(), have: save.coins.toLocaleString() }), 28, short ? TXT.bad : '#ffffff', true),
+      button(this, W / 2 - 150, 450, t('common.back'), () => layer.destroy(), { w: 240, h: 80, size: 30, fill: 0xffffff }),
+      button(this, W / 2 + 150, 450, short ? tx('branch.short') : tx('branch.confirmYes'), () => {
+        const next = buyBranch(getSave(), b);
+        if (!next) { sfx('reject'); return; }
+        updateSave(() => ({ ...next, syncPending: true }));
+        sfx('coin');
+        burst(this, W / 2, 360, 24);
+        this.time.delayedCall(300, () => this.scene.start('BranchHub', { branch: b }));
+      }, { w: 240, h: 80, size: short ? 24 : 30, fill: short ? COLORS.grey : COLORS.lettuce })]);
+  }
+}

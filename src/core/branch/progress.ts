@@ -15,11 +15,13 @@ export interface BranchSave {
   lastPlayedAt: number;
   /** Stations whose how-to tip has been shown. */
   tips: string[];
+  /** Test link `?branch=<id>&level=N`: the map opens up to this level (never writes stars). */
+  linkLevel: number;
 }
 
 export type BranchesSave = Record<BranchId, BranchSave>;
 
-export const defaultBranch = (): BranchSave => ({ unlocked: false, introSeen: false, stars: {}, upgrades: {}, decor: defaultDecor(), lastPlayedAt: 0, tips: [] });
+export const defaultBranch = (): BranchSave => ({ unlocked: false, introSeen: false, stars: {}, upgrades: {}, decor: defaultDecor(), lastPlayedAt: 0, tips: [], linkLevel: 0 });
 
 export function defaultBranches(): BranchesSave {
   return Object.fromEntries(BRANCH_IDS.map((b) => [b, defaultBranch()])) as BranchesSave;
@@ -42,6 +44,7 @@ function parseOne(raw: unknown): BranchSave {
   if (isObj(raw.upgrades)) for (const [k, v] of Object.entries(raw.upgrades)) if (isCount(v) && v > 0) out.upgrades[k] = v;
   out.decor = parseDecor(raw.decor);
   if (isCount(raw.lastPlayedAt)) out.lastPlayedAt = raw.lastPlayedAt;
+  if (isCount(raw.linkLevel)) out.linkLevel = raw.linkLevel;
   if (Array.isArray(raw.tips)) out.tips = [...new Set(raw.tips.filter((x): x is string => typeof x === 'string'))];
   return out;
 }
@@ -71,6 +74,10 @@ export function mainBestLevel(save: Pick<SaveData, 'stars'>): number {
 
 export const branchGateOpen = (save: Pick<SaveData, 'stars'>, id: BranchId): boolean => mainBestLevel(save) >= BRANCHES[id].unlockLevel;
 
+/** The menu's branch button: open from the first branch's level, or once any branch is open. */
+export const branchesOpen = (save: Pick<SaveData, 'stars' | 'branches'>): boolean =>
+  BRANCH_IDS.some((b) => save.branches[b].unlocked || branchGateOpen(save, b));
+
 const withBranch = (save: SaveData, id: BranchId, b: BranchSave): SaveData => ({ ...save, branches: { ...save.branches, [id]: b } });
 
 /** Pay to open a branch: null below the gate, with too few coins, or when it is already open. */
@@ -96,6 +103,23 @@ export function branchNextLevel(b: BranchSave): number {
   let best = 0;
   for (const [lvl, st] of Object.entries(b.stars)) if ((st ?? 0) > 0) best = Math.max(best, Number(lvl));
   return best + 1;
+}
+
+/** The highest level the map lets the player start: one past the best cleared, or the test link's. */
+export const branchOpenLevel = (b: BranchSave): number => Math.max(branchNextLevel(b), b.linkLevel);
+
+/**
+ * The test link: `?branch=<id>` opens that branch on this device's save (no coins, intro still
+ * plays), `&level=N` lets its map start any level up to N. Never writes stars or coins.
+ */
+export function applyBranchLink(save: SaveData, params: URLSearchParams): SaveData {
+  const id = params.get('branch');
+  if (!id || !(BRANCH_IDS as readonly string[]).includes(id)) return save;
+  const b = id as BranchId;
+  const cur = save.branches[b];
+  const n = Number(params.get('level'));
+  const linkLevel = Number.isInteger(n) && n > 1 ? Math.max(cur.linkLevel, n) : cur.linkLevel;
+  return withBranch(save, b, { ...cur, unlocked: true, linkLevel });
 }
 
 export const touchBranch = (save: SaveData, id: BranchId, now: number): SaveData => withBranch(save, id, { ...save.branches[id], lastPlayedAt: now });

@@ -12,6 +12,7 @@ import { burgerStack } from '../view/items';
 import { showCheckin } from '../view/checkinPopup';
 import { showContestIntro } from '../view/contestPopup';
 import { contestUnlocked } from '../core/contest/progress';
+import { branchesOpen } from '../core/branch/progress';
 import { avatarFace } from '../view/avatar';
 import { showSavePicker } from '../view/savePicker';
 import { keepCloud, keepLocal, syncOnBoot } from '../net/account';
@@ -55,11 +56,17 @@ export class MenuScene extends Phaser.Scene {
     // the chef contest, right under Challenge: always there, locked until the shop has 500 stars
     const contestOpen = contestUnlocked(save);
     if (contestOpen) {
-      const b = button(this, 850, 390, t('contest.menu', { n: save.contest.round }), () => this.scene.start('ContestHub', {}), { w: 420, h: 76, size: 30, fill: 0xd6336c });
+      const b = button(this, 745, 390, t('contest.menu', { n: save.contest.round }).replace(' · ', '\n'), () => this.scene.start('ContestHub', {}), { w: 205, h: 76, size: 20, fill: 0xd6336c });
       this.tweens.add({ targets: b, scale: 1.03, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     } else {
-      const b = button(this, 850, 390, t('contest.menuLocked' as TextKey), () => this.lockedToast(), { w: 420, h: 76, size: 28, fill: COLORS.grey });
-      b.add(padlock(this, -186, 0));
+      const b = button(this, 745, 390, t('contest.menuLocked' as TextKey).replace(' · ', '\n'), () => this.lockedToast('contest.lockedNote'), { w: 205, h: 76, size: 18, fill: COLORS.grey });
+      b.add(padlock(this, -80, 0));
+    }
+    // the branches, beside the contest: locked until the first branch's main level
+    if (branchesOpen(save)) button(this, 955, 390, t('branch.menu'), () => this.scene.start('BranchList'), { w: 205, h: 76, size: 30, fill: 0x2aa6c9 });
+    else {
+      const b = button(this, 955, 390, t('branch.menuLocked'), () => this.lockedToast('branch.lockedNote'), { w: 205, h: 76, size: 28, fill: COLORS.grey });
+      b.add(padlock(this, -80, 0));
     }
     button(this, 850, 486, t('menu.openShop'), () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 88, size: 46, fill: COLORS.lettuce });
     button(this, 745, 588, t('common.upgrades'), () => this.scene.start('Shop', { from: 'Menu' }), { w: 205, h: 80, size: 34, fill: COLORS.mustard });
@@ -117,9 +124,9 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  private lockedToast(): void {
+  private lockedToast(key: 'contest.lockedNote' | 'branch.lockedNote'): void {
     sfx('reject');
-    const m = text(this, 850, 390, t('contest.lockedNote' as TextKey), 26, '#ffffff', true).setDepth(200);
+    const m = text(this, 850, 390, t(key as TextKey), 26, '#ffffff', true).setDepth(200);
     m.setBackgroundColor('#2a1430').setPadding(16, 8, 16, 8);
     this.tweens.add({ targets: m, alpha: 0, delay: 1600, duration: 400, onComplete: () => m.destroy() });
   }

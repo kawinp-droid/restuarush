@@ -32,12 +32,65 @@ export interface Shot {
   sec: number;
 }
 
-export type CutsceneId = 'opening' | 'elimination' | 'champion';
+import { BRANCHES, BRANCH_IDS, type BranchId } from '../branch/data';
+
+export type CutsceneId = 'opening' | 'elimination' | 'champion' | `branch_${BranchId}`;
 
 const TEAM = ['tm1', 'tm2', 'tm3', 'tm4'];
 const CHEFS = ['fr', 'jp', 'th'] as const;
 
+/** A branch's opening: the shop from outside, the player arriving, the first customers, the branch's twist. */
+function branchOpening(b: BranchId): Shot[] {
+  const people = BRANCHES[b].customers;
+  const twist: Record<BranchId, Pick<Shot, 'layers' | 'fx'>> = {
+    // the tourists rush in all at once
+    beach: { layers: people.map((c, i) => ({ key: `${c}_happy`, from: { x: 1500 + i * 80, y: 420 }, to: { x: 560 + i * 170, y: 420 }, w: 170, h: 220, delay: i * 0.1 })), fx: ['shake', 'confetti'] },
+    // a bowl of ramen, steaming
+    kyoto: { layers: [{ key: 'br_kyoto_dish_shoyu_ramen', from: { x: 820, y: 520 }, to: { x: 820, y: 380 }, w: 300, h: 260, bob: true }], fx: ['flash', 'confetti'] },
+    // the critic walks in with his notebook
+    rooftop: { layers: [{ key: 'critic_ok', from: { x: 1500, y: 430 }, to: { x: 860, y: 430 }, w: 230, h: 300, bob: true }], fx: ['shake'] },
+    // boats drift in along the canal
+    amphawa: {
+      layers: [0, 1].flatMap((i) => [
+        { key: `br_amphawa_boat_${i ? 'awning' : 'classic'}`, from: { x: 1550 + i * 360, y: 560 }, to: { x: 640 + i * 330, y: 560 }, w: 320, h: 130, delay: i * 0.4 },
+        { key: `${people[i]}_happy`, from: { x: 1550 + i * 360, y: 470 }, to: { x: 640 + i * 330, y: 470 }, w: 150, h: 190, delay: i * 0.4 },
+      ]),
+      fx: ['confetti'],
+    },
+  };
+  return [
+    { bg: `cut_ext_${b}`, layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: 'branch.cut.ext' }, sec: 3 },
+    {
+      bg: `cut_arrive_${b}`,
+      layers: [{ key: 'cut_player_suitcase', from: { x: -200, y: 450 }, to: { x: 420, y: 450 }, w: 260, h: 380 }],
+      say: { who: '', textKey: 'branch.cut.arrive' },
+      sec: 3,
+    },
+    {
+      bg: `br_${b}_bg`,
+      layers: [
+        { key: 'cut_player_wow', to: { x: 230, y: 440 }, w: 230, h: 340, bob: true },
+        ...people.map((c, i) => ({ key: `${c}_happy`, from: { x: 1450, y: 430 }, to: { x: 520 + i * 190, y: 430 }, w: 170, h: 220, delay: i * 0.5 })),
+      ],
+      say: { who: '', textKey: 'branch.cut.customers' },
+      sec: 3.5,
+    },
+    {
+      bg: `br_${b}_bg`,
+      layers: [{ key: 'cut_player_cheer', from: { x: 230, y: 560 }, to: { x: 230, y: 440 }, w: 240, h: 350, bob: true }, ...twist[b].layers],
+      say: { who: '', textKey: `branch.cut.gimmick.${b}` },
+      fx: twist[b].fx,
+      sec: 4,
+    },
+  ];
+}
+
+const BRANCH_CUTS = Object.fromEntries(BRANCH_IDS.map((b) => [`branch_${b}`, branchOpening(b)])) as Record<`branch_${BranchId}`, Shot[]>;
+
+export const isBranchCutscene = (id: CutsceneId): id is `branch_${BranchId}` => id.startsWith('branch_');
+
 export const CUTSCENES: Record<CutsceneId, Shot[]> = {
+  ...BRANCH_CUTS,
   opening: [
     // 1. a spotlight on the kitchen door, the event's name
     { bg: 'cut_bg_door', layers: [], camera: { zoomFrom: 1.2, zoomTo: 1 }, say: { who: '', textKey: 'contest.cut.o1' }, fx: ['spotlight'], sec: 2.5 },

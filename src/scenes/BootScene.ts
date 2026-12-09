@@ -8,6 +8,8 @@ import { RASTER, rasterKeys } from '../view/art';
 import { isThemeKey, queueTheme } from '../view/themes';
 import { CONTEST_ART_KEYS, keepOnDrop } from '../view/contestArtKeys';
 import { ALL_BRANCH_KEYS } from '../view/branchArtKeys';
+import { isBranchId } from '../core/branch/data';
+import { applyBranchLink } from '../core/branch/progress';
 import { sfx, unlockAudio } from '../audio';
 import { syncShop } from '../net/ranking';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
@@ -86,6 +88,14 @@ export class BootScene extends Phaser.Scene {
       // ?contest=1(&round=N): open the contest on this device for testing (never a win or a time)
       const link = new URLSearchParams(location.search);
       if (link.get('contest') === '1') updateSave((s) => ({ ...s, contest: applyTestLink(s.contest, link) }));
+      // ?branch=<id>(&level=N): open that branch on this device for testing (never stars or coins)
+      const branch = link.get('branch');
+      if (isBranchId(branch)) {
+        updateSave((s) => applyBranchLink(s, link));
+        void syncShop();
+        this.scene.start('BranchHub', { branch });
+        return;
+      }
       void syncShop(); // anything that failed to upload last time
       const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get('level') : null;
       if (dev) this.scene.start('Game', dev === 'endless' ? { mode: 'endless' } : { mode: 'challenge', level: Number(dev) });
