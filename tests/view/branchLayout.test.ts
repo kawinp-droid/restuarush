@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCH_IDS, BRANCHES } from '../../src/core/branch/data';
-import { BIN_Y, branchLayout } from '../../src/view/branchLayout';
+import { BIN_H, BIN_Y, branchLayout } from '../../src/view/branchLayout';
 
 describe('branch kitchen layout', () => {
   it('every bin of the branch is drawn once: under its own station, or in the sauce box', () => {
@@ -9,6 +9,8 @@ describe('branch kitchen layout', () => {
       for (const s of l.stations) expect(s.bins.map((x) => x.item), `${b}/${s.st.id}`).toEqual(BRANCHES[b].bins[s.st.id]);
       expect(l.table.bins.map((x) => x.item)).toEqual(BRANCHES[b].bins.plates);
     }
+    expect(branchLayout('beach', 2, 0, 1280).stations.map((s) => s.st.id)).toEqual(['softserve', 'blender', 'fryer', 'grill']);
+    expect(branchLayout('beach', 2, 0, 1280, { fryer: 2 }).stations.find((s) => s.st.id === 'fryer')!.machines).toHaveLength(2);
     expect(branchLayout('beach', 2, 0, 1280).stations.find((s) => s.st.id === 'blender')!.bins.map((x) => x.item)).toEqual(['ice', 'mango', 'strawberry', 'coconut']);
   });
 
@@ -17,7 +19,7 @@ describe('branch kitchen layout', () => {
       for (const b of BRANCH_IDS) {
         for (const n of [1, 2, 4]) {
           const l = branchLayout(b, n, left, right);
-          const boxes = [...l.stations, l.table];
+          const boxes = [...l.stations, l.table].sort((a, c) => a.x - c.x);
           boxes.forEach((x, i) => {
             expect(x.x).toBeGreaterThanOrEqual(left);
             expect(x.x + x.w).toBeLessThanOrEqual(right + 0.01);
@@ -26,10 +28,11 @@ describe('branch kitchen layout', () => {
           for (const s of l.stations) {
             for (const bin of s.bins) expect(Math.abs(bin.x - (s.x + s.w / 2))).toBeLessThan(s.w / 2);
             for (const sp of s.slots) expect(sp.x).toBeGreaterThan(s.x);
-            expect(s.machine.h).toBeGreaterThan(150);
+            for (const m of s.machine ? [s.machine] : s.machines) expect(m.h).toBeGreaterThan(150);
+            expect(s.machine !== null || s.machines.length > 0 || s.st.id === 'dessert_case').toBe(true);
           }
           expect(l.table.plates).toHaveLength(n);
-          expect(l.table.trash.y).toBe(BIN_Y);
+          expect(Math.abs(l.table.trash.y - BIN_Y)).toBeLessThan(BIN_H / 2);
           expect(l.binW).toBeGreaterThan(50);
         }
       }

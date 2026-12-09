@@ -27,9 +27,11 @@ export interface BranchStats {
   vipBonus: number;
   /** Share of the combo kept when a customer walks out. */
   comboKeep: number;
+  /** Per station id: machines bought beyond its own (a second fryer, like the main shop's). */
+  extraSlots: Record<string, number>;
 }
 
-export const defaultBranchStats = (): BranchStats => ({ cookMult: {}, burnMult: 1, plates: 2, tipMult: 1, patienceMult: 1, spawnMult: 1, vipBonus: 0, comboKeep: 0 });
+export const defaultBranchStats = (): BranchStats => ({ cookMult: {}, burnMult: 1, plates: 2, tipMult: 1, patienceMult: 1, spawnMult: 1, vipBonus: 0, comboKeep: 0, extraSlots: {} });
 
 /** `filling`: a blender jug with ice or a flavour in, waiting for the other. */
 export type SlotPhase = 'empty' | 'filling' | 'cooking' | 'ready' | 'burnt';
@@ -139,7 +141,7 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
   const rng = createRng(seed);
   const stations: Record<string, Slot[]> = {};
   for (const s of def.stations) {
-    stations[s.id] = Array.from({ length: s.slots }, emptySlot);
+    stations[s.id] = Array.from({ length: s.slots + (stats.extraSlots?.[s.id] ?? 0) }, emptySlot);
     if (s.kind === 'shelf') stations[s.id].forEach((x, i) => Object.assign(x, { part: s.makes[i % s.makes.length], phase: 'ready' }));
   }
   const gimmick = createGimmick(def, spec, seed);

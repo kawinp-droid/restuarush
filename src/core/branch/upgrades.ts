@@ -17,6 +17,8 @@ const SPEED = { max: 4, cost: 50 };
 const PLATES = { max: 2, cost: 250 };
 const BURN = { max: 3, cost: 60 };
 const TIPS = { max: 3, cost: 300 };
+/** A second fryer / boiler, like the main shop's fryer2. */
+const MORE = { max: 1, cost: 250 };
 
 export function branchUpgrades(b: BranchId): BranchUpgradeDef[] {
   const k = BRANCH_COST_SCALE[b];
@@ -24,7 +26,12 @@ export function branchUpgrades(b: BranchId): BranchUpgradeDef[] {
     id: `speed_${s.id}`, maxLevel: SPEED.max, baseCost: SPEED.cost * k,
     apply: (st, l) => { st.cookMult = { ...st.cookMult, [s.id]: 0.85 ** l }; },
   }));
+  const more = BRANCHES[b].stations.filter((s) => s.kind === 'batch').map((s): BranchUpgradeDef => ({
+    id: `more_${s.id}`, maxLevel: MORE.max, baseCost: MORE.cost * k,
+    apply: (st, l) => { st.extraSlots = { ...st.extraSlots, [s.id]: l }; },
+  }));
   return [
+    ...more,
     ...speeds,
     { id: 'plates', maxLevel: PLATES.max, baseCost: PLATES.cost * k, apply: (st, l) => { st.plates += l; } },
     { id: 'burn', maxLevel: BURN.max, baseCost: BURN.cost * k, apply: (st, l) => { st.burnMult += 0.3 * l; } },
@@ -79,5 +86,5 @@ export function branchStats(save: SaveData, b: BranchId): BranchStats {
   }
   // decor touches the fields both kinds of stats share (spawn, patience, tips, VIP, combo kept)
   const d = applyDecor(s as unknown as KitchenStats, br.decor.equipped) as unknown as BranchStats;
-  return { ...s, spawnMult: d.spawnMult, patienceMult: d.patienceMult, tipMult: d.tipMult, vipBonus: d.vipBonus, comboKeep: d.comboKeep };
+  return { ...s, extraSlots: s.extraSlots, spawnMult: d.spawnMult, patienceMult: d.patienceMult, tipMult: d.tipMult, vipBonus: d.vipBonus, comboKeep: d.comboKeep };
 }

@@ -21,7 +21,7 @@ export const ICE = 'ice';
 export interface StationDef {
   id: string;
   kind: StationKind;
-  /** Cook spots (grill/oven), pots (batch), jugs (blend) or taps (fill/shelf: one per thing it makes). */
+  /** Cook spots (grill/oven), machines (batch: one, a second is bought), jugs (blend) or taps (fill/shelf: one per thing it makes). */
   slots: number;
   /** Seconds to cook (grill/oven/batch), fill a cup or blend. */
   cookSec: number;
@@ -84,7 +84,8 @@ export const BATCH_PORTIONS = 3;
 
 const st = (id: string, kind: StationKind, pic: number, makes: string[], slots?: number): StationDef => {
   const t = { grill: GRILL, oven: OVEN, batch: BATCH, fill: FILL, shelf: SHELF, blend: BLEND }[kind];
-  const n = slots ?? (kind === 'grill' || kind === 'oven' ? 2 : kind === 'batch' ? 1 : makes.length);
+  // a fryer or boiler starts with one machine per thing it makes (one would jam: its leftovers block the other)
+  const n = slots ?? (kind === 'grill' || kind === 'oven' ? 2 : makes.length);
   return { id, kind, pic, makes, slots: n, cookSec: t.cookSec, burnSec: t.burnSec };
 };
 const p = (id: string, from: string, input?: string): PartDef => (input ? { id, from, input } : { id, from });
@@ -101,7 +102,7 @@ const beach: BranchDef = {
   // picture 0 of the sheet is the wooden counter: the plates sit on it, it is not a station
   stations: [
     st('grill', 'grill', 1, ['grilled_shrimp', 'grilled_squid']),
-    st('fryer', 'batch', 2, ['fried_fish', 'fries'], 2),
+    st('fryer', 'batch', 2, ['fried_fish', 'fries']),
     st('blender', 'blend', 3, ['mango_smoothie', 'strawberry_smoothie', 'coconut_shake'], 2),
     st('softserve', 'fill', 4, ['softserve_vanilla', 'softserve_thaitea']),
   ],
@@ -208,7 +209,7 @@ const amphawa: BranchDef = {
   // the sheet has two rows of three: boiler, gas grill (unused), charcoal / griddle, fryer, dessert
   // cabinet; the cabinet plays two ways (two stations, one picture)
   stations: [
-    st('boiler', 'batch', 0, ['noodles', 'pork_meatball'], 2),
+    st('boiler', 'batch', 0, ['noodles', 'pork_meatball']),
     st('griddle', 'grill', 3, ['oysters_mussels'], 1),
     st('fryer', 'batch', 4, ['pork_cracklings']),
     st('charcoal', 'grill', 2, ['blood_cockles', 'pork_skewers']),
@@ -291,6 +292,13 @@ export function itemArt(b: BranchId, item: string): string {
   if (tray >= 0) return `br_${b}_tray_${tray}`;
   const like = BRANCHES[b].potRaws?.[item];
   return like ? `br_${b}_part_${like}` : `br_${b}_part_${item}`;
+}
+
+/** The picture of an item's bin in the kitchen: its tray from the `*_trays` sheet when it has one. */
+export function binArt(b: BranchId, item: string): string {
+  if (item === ICE) return ICE_ART.bucket;
+  const tray = BRANCHES[b].trays.indexOf(item);
+  return tray >= 0 ? `br_${b}_tray_${tray}` : itemArt(b, item);
 }
 
 /** The stations the dishes in `menu` need. */

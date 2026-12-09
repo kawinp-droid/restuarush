@@ -51,6 +51,19 @@ describe('branch upgrades', () => {
     expect(buyBranchUpgrade(rich(), 'beach', 'nope')).toBeNull();
   });
 
+  it('a fryer or boiler can buy one more machine, which the kitchen then has', async () => {
+    const { createKitchen } = await import('../../../src/core/branch/kitchen');
+    const { branchLevelSpec } = await import('../../../src/core/branch/levels');
+    expect(branchUpgrades('beach').map((u) => u.id)).toContain('more_fryer');
+    expect(branchUpgrades('kyoto').map((u) => u.id)).toContain('more_boiler');
+    expect(branchUpgrades('beach').map((u) => u.id)).not.toContain('more_grill');
+    let s: SaveData = { ...defaultSave(), coins: 1e9 };
+    s = { ...s, branches: { ...s.branches, beach: { ...s.branches.beach, upgrades: { more_fryer: 1 } } } };
+    const k = createKitchen(branchLevelSpec('beach', 20), branchStats(s, 'beach'), 1);
+    expect(k.stations.fryer).toHaveLength(BRANCHES.beach.stations.find((x) => x.id === 'fryer')!.slots + 1);
+    expect(branchUpgradeCost('beach', 'more_fryer', 1)).toBeNull();
+  });
+
   it('branchStats applies speed, plates, burn, tips and decor', () => {
     let s = rich();
     s = buyBranchUpgrade(s, 'beach', 'speed_grill')!;

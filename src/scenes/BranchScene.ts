@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
-import { BRANCHES, branchPart, ICE, ICE_ART, isPart, itemArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
+import { BRANCHES, branchPart, ICE, ICE_ART, isPart, itemArt, binArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
 import { DRIFT_START_X } from '../core/branch/gimmicks';
 import {
   abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, take, tickKitchen, trash,
@@ -16,7 +16,7 @@ import { playSong, stopMusic, musicJingle } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { fit } from '../view/art';
-import { BIN_H, branchLayout, COUNTER_Y, KITCHEN_Y, TABLE_BOTTOM, TABLE_TOP, type Bin, type BranchLayout } from '../view/branchLayout';
+import { BIN_H, branchLayout, COUNTER_Y, MACHINE_BOTTOM, SLOT_Y, KITCHEN_Y, TABLE_BOTTOM, TABLE_TOP, type Bin, type BranchLayout } from '../view/branchLayout';
 import { makeSource, type DropTarget } from '../view/drag';
 import { block, stretchPanel, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
@@ -85,7 +85,7 @@ export class BranchScene extends Phaser.Scene {
     playSong(branchSongFile(this.b));
 
     const { left, right } = edges(this);
-    this.lay = branchLayout(this.b, Math.min(this.k.plates.length, 4), left, right);
+    this.lay = branchLayout(this.b, Math.min(this.k.plates.length, 4), left, right, Object.fromEntries(Object.entries(this.k.stations).map(([id, a]) => [id, a.length])));
     this.buildRoom();
     this.buildHud();
     this.buildStations();
@@ -132,28 +132,50 @@ export class BranchScene extends Phaser.Scene {
 
   private buildStations(): void {
     const used = stationsFor(this.b, this.k.spec.menu);
+    // a station that shares its partner's picture cooks on the same top
+    let lastSurface = SLOT_Y;
     for (const stand of this.lay.stations) {
       const st = stand.st;
       const on = used.has(st.id);
-      const m = stand.machine;
-      this.shadow(m.x, m.y + m.h / 2 + 6, stand.w - 20);
-      // the machine stands on the floor, as tall as it fits
-      const pic = branchImage(this, m.x, m.y, `br_${this.b}_station_${st.pic}`, m.w, m.h).setDepth(21);
-      if (pic instanceof Phaser.GameObjects.Image) pic.setY(m.y + m.h / 2 - pic.displayHeight / 2);
-      // the ledge in front of the machine the food cooks on
-      const sy = stand.slots[0].y;
-      const ledge = this.add.graphics().setDepth(22);
-      ledge.fillStyle(COLORS.ink, 0.85).fillRoundedRect(stand.x + 6, sy - 42, stand.w - 12, 84, 16);
-      ledge.fillStyle(0xb9b4cc, 1).fillRoundedRect(stand.x + 8, sy - 40, stand.w - 16, 80, 14);
-      ledge.fillStyle(0x8d87a6, 1).fillRoundedRect(stand.x + 14, sy - 32, stand.w - 28, 64, 10);
-      text(this, m.x, sy + 40, tx(`branch.station.${st.id}`), 15, '#ffffff', true).setStroke('#2a1430', 5).setDepth(26);
+      if (!stand.machine && !stand.machines.length) for (const sp of stand.slots) sp.y = lastSurface;
+      const boxes = stand.machine ? [stand.machine] : stand.machines;
+      const pics: Phaser.GameObjects.GameObject[] = [];
+      for (const m of boxes) {
+        this.shadow(m.x, m.y + m.h / 2 + 4, m.w - 12);
+        // the machine stands on the floor, as big as it fits, its foot on the floor line
+        const pic = branchImage(this, m.x, m.y, `br_${this.b}_station_${st.pic}`, m.w, m.h).setDepth(21);
+        let top = m.y - m.h / 2;
+        if (pic instanceof Phaser.GameObjects.Image) {
+          // a little stretch lets a narrow or squat picture fill more of its stand
+          pic.setDisplaySize(Math.min(m.w, pic.displayWidth * 1.25), Math.min(m.h, pic.displayHeight * 1.2));
+          top = m.y + m.h / 2 - pic.displayHeight;
+          pic.setY(top + pic.displayHeight / 2);
+          // the food cooks on the machine's top, whatever height the picture came out
+          const surface = top + pic.displayHeight * 0.32;
+          const mine = stand.machine ? stand.slots : stand.slots.filter((sp) => Math.abs(sp.x - m.x) < m.w / 2);
+          lastSurface = Math.max(surface, KITCHEN_Y + 60);
+          for (const sp of mine) sp.y = lastSurface;
+        }
+        pics.push(pic);
+      }
+      const sy = stand.slots[0]?.y ?? SLOT_Y;
+      const cx = stand.x + stand.w / 2;
+      text(this, cx, MACHINE_BOTTOM - 12, tx(`branch.station.${st.id}`), 15, '#ffffff', true).setStroke('#2a1430', 5).setDepth(26);
       for (const bin of stand.bins) this.buildBin(bin, on);
       if (!on) {
-        (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);
-        const g = this.add.graphics().setDepth(23);
-        g.fillStyle(0x1a1430, 0.4).fillRoundedRect(stand.x + 6, sy - 42, stand.w - 12, 84, 16);
-        if (this.textures.exists('lock')) fit(this.add.image(m.x, sy, 'lock'), 50, 50).setDepth(24);
+        for (const pic of pics) (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);
+        if (this.textures.exists('lock')) fit(this.add.image(cx, sy, 'lock'), 56, 56).setDepth(24);
         continue;
+      }
+      // made before the spots so a spot on the machine still takes its own tap
+      // tapping a drink machine itself fills its first free cup, like the main shop's soda machine
+      const m = boxes[0];
+      if (st.kind === 'fill' && m) {
+        const zone = this.add.zone(cx, m.y, stand.w, m.h).setInteractive({ useHandCursor: true });
+        zone.on('pointerup', () => {
+          const v = this.slots.find((x) => x.st === st && this.slotPhase(x) === 'empty');
+          if (v) this.tapSlot(v);
+        });
       }
       const r = Math.min(38, (stand.slots.length > 1 ? stand.slots[1].x - stand.slots[0].x : 96) / 2 - 4);
       stand.slots.forEach((spot, i) => {
@@ -169,14 +191,6 @@ export class BranchScene extends Phaser.Scene {
           onTap: () => this.tapSlot(view),
         });
       });
-      // tapping a drink machine itself fills its first free cup, like the main shop's soda machine
-      if (st.kind === 'fill') {
-        const zone = this.add.zone(m.x, m.y, m.w, m.h).setInteractive({ useHandCursor: true });
-        zone.on('pointerup', () => {
-          const v = this.slots.find((x) => x.st === st && this.slotPhase(x) === 'empty');
-          if (v) this.tapSlot(v);
-        });
-      }
     }
   }
 
@@ -219,7 +233,7 @@ export class BranchScene extends Phaser.Scene {
     }
     for (const bin of tb.bins) this.buildBin(bin, true);
     const t = tb.trash;
-    if (this.textures.exists('trash_can')) fit(this.add.image(t.x, t.y, 'trash_can'), this.lay.binW, BIN_H).setDepth(4);
+    if (this.textures.exists('trash_can')) fit(this.add.image(t.x, t.y, 'trash_can'), this.lay.binW, t.h).setDepth(4);
     else text(this, t.x, t.y, '🗑', 40, '#ffffff').setDepth(4);
   }
 
@@ -227,14 +241,16 @@ export class BranchScene extends Phaser.Scene {
   private buildBin(bin: Bin, on: boolean): void {
     const it = bin.item;
     const w = this.lay.binW;
-    const key = it === ICE ? ICE_ART.bucket : itemArt(this.b, it);
+    const key = binArt(this.b, it);
     const small = bin.h < BIN_H;
     const standing = key.includes('_tray_') || it === ICE;
     if (!standing) {
       const g = this.add.graphics().setDepth(25);
-      g.fillStyle(COLORS.ink, 0.85).fillRoundedRect(bin.x - w / 2 - 2, bin.y - bin.h / 2 - 2, w + 4, bin.h + 4, 12);
-      g.fillStyle(0xfff4dd, 1).fillRoundedRect(bin.x - w / 2, bin.y - bin.h / 2, w, bin.h, 10);
-      g.fillStyle(0xe8d6b4, 1).fillRoundedRect(bin.x - w / 2, bin.y + bin.h / 2 - 8, w, 8, { tl: 0, tr: 0, bl: 10, br: 10 });
+      // no tray picture yet (docs/art-request-15): a steel tray like the `*_trays` sheet, the item inside
+      g.fillStyle(COLORS.ink, 0.85).fillRoundedRect(bin.x - w / 2 - 2, bin.y - bin.h / 2 - 2, w + 4, bin.h + 4, 10);
+      g.fillStyle(0xd9d5ea, 1).fillRoundedRect(bin.x - w / 2, bin.y - bin.h / 2, w, bin.h, 8);
+      g.fillStyle(0xf3f1fa, 1).fillRoundedRect(bin.x - w / 2 + 5, bin.y - bin.h / 2 + 5, w - 10, bin.h - 14, 6);
+      g.fillStyle(0xa8a2c2, 1).fillRoundedRect(bin.x - w / 2, bin.y + bin.h / 2 - 9, w, 9, { tl: 0, tr: 0, bl: 8, br: 8 });
     }
     const pic = standing
       ? branchImage(this, bin.x, bin.y, key, w + 4, bin.h).setDepth(26)
@@ -323,7 +339,7 @@ export class BranchScene extends Phaser.Scene {
 
   private binTarget(): DropTarget {
     const t = this.lay.table.trash;
-    return { id: 'bin', bounds: () => new Phaser.Geom.Rectangle(t.x - this.lay.binW / 2 - 6, t.y - BIN_H / 2, this.lay.binW + 12, BIN_H) };
+    return { id: 'bin', bounds: () => new Phaser.Geom.Rectangle(t.x - this.lay.binW / 2 - 6, t.y - t.h / 2, this.lay.binW + 12, t.h) };
   }
 
   /** The plate a part should go to: one it completes or fits, else any plate with room. */

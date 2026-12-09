@@ -75,6 +75,7 @@ export class BranchShopScene extends Phaser.Scene {
 
   private upgradeName(id: string): string {
     if (id.startsWith('speed_')) return tx('branch.upg.speed', { station: tx(`branch.station.${branchStation(this.b, id.slice(6)).id}`) });
+    if (id.startsWith('more_')) return tx('branch.upg.more', { station: tx(`branch.station.${branchStation(this.b, id.slice(5)).id}`) });
     return tx(`branch.upg.${id}`);
   }
 
