@@ -6,6 +6,9 @@ import { contestImage, queueContestArt } from '../view/contestArt';
 import { fit } from '../view/art';
 import { createPizzaPrep, createPlate, plateAdd, plateToItem, prepAddBase, prepAddCheese, prepAddSauce, prepAddTopping, type PizzaPrep } from '../core/assembly';
 import { MENU_UNLOCK } from '../core/config';
+import { shopRecipes } from '../core/recipes';
+import { recipeCard } from '../view/recipeCard';
+import { itemIcon } from '../view/items';
 import { answerCall, rushOn, createRound, plateForPatty, selectPlate, serve, tick, type RoundEvent, type RoundState } from '../core/round';
 import { CALL_RING_SEC } from '../core/regulars';
 import { PhoneView } from '../view/PhoneView';
@@ -780,12 +783,30 @@ export class GameScene extends Phaser.Scene {
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
     bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
-    const head = text(this, W / 2, 190, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
-    const resume = button(this, W / 2, 330, t('game.resume'), () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
+    // buttons on the left, this level's menu on the right (v0.7.0)
+    const X = 300;
+    const head = text(this, X, 190, title, 56, '#ffffff', true).setStroke('#2a1430', 10);
+    const resume = button(this, X, 320, t('game.resume'), () => this.resume(), { w: 380, h: 100, fill: COLORS.lettuce });
     const endless = this.mode === 'endless';
-    const quit = button(this, W / 2, 470, t(endless ? 'game.quitShop' : 'game.quitLevel'), () => this.scene.start(endless ? 'Menu' : 'LevelMap'), { w: 380, fill: 0xffffff });
-    const note = text(this, W / 2, 560, t(endless ? 'game.quitShopNote' : 'game.quitLevelNote'), 26, '#ffffff');
-    this.pauseLayer = this.add.container(0, 0, [bg, head, resume, quit, note]).setDepth(200);
+    const quit = button(this, X, 450, t(endless ? 'game.quitShop' : 'game.quitLevel'), () => this.scene.start(endless ? 'Menu' : 'LevelMap'), { w: 380, fill: 0xffffff });
+    const note = text(this, X, 540, t(endless ? 'game.quitShopNote' : 'game.quitLevelNote'), 22, '#ffffff').setWordWrapWidth(500).setAlign('center');
+    const PIC: Record<string, string> = {
+      bun: 'bun_bottom', patty: 'patty_cooked', lettuce: 'lettuce_layer', tomato: 'tomato_layer', onion: 'onion_layer',
+      sauce: 'pizza_raw_sauce', cheese: 'pizza_raw_cheese',
+    };
+    const SHOWN: Record<MenuId, OrderItem> = {
+      burger: { kind: 'burger', toppings: ['lettuce', 'tomato'] }, fries: { kind: 'fries' }, soda: { kind: 'soda' },
+      pizza: { kind: 'pizza', toppings: ['pepperoni'] }, icecream: { kind: 'icecream', scoops: 2 }, chicken: { kind: 'chicken' },
+    };
+    const rows = shopRecipes(this.s.spec).map((r) => ({
+      items: r.items.map((it) => ({ pic: PIC[it] ?? it, name: t(`pause.part.${it}` as TextKey) })),
+      dish: { pic: `item:${r.dish}`, name: t(`pause.dish.${r.dish}` as TextKey) },
+    }));
+    const recipes = recipeCard(this, 900, H / 2, 700, H - 40, t('pause.menu'), rows, (x, y, key, w, h) => {
+      if (key.startsWith('item:')) return itemIcon(this, SHOWN[key.slice(5) as MenuId], Math.min(w, h)).setPosition(x, y);
+      return this.textures.exists(key) ? fit(this.add.image(x, y, key), w, h) : this.add.rectangle(x, y, w, h, 0xffffff, 0.2);
+    });
+    this.pauseLayer = this.add.container(0, 0, [bg, head, resume, quit, note, ...recipes]).setDepth(200);
   }
 
   private resume(): void {
