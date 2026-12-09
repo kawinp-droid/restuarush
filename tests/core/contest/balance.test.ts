@@ -15,14 +15,18 @@ function rate(round: number, speed: number): { cleared: number; avgStage: number
 }
 
 describe('contest balance (human-speed bot)', () => {
-  it('a good player (1.5) clears rounds 1-4 almost always and round 5 often', () => {
-    for (const round of [1, 2, 3, 4]) expect(rate(round, 1.5).cleared).toBeGreaterThanOrEqual(0.9);
-    expect(rate(5, 1.5).cleared).toBeGreaterThanOrEqual(0.7);
+  it('a good player (1.5) clears every round almost always', () => {
+    for (const round of [1, 2, 3, 4, 5]) expect(rate(round, 1.5).cleared).toBeGreaterThanOrEqual(0.9);
   });
 
-  it('an average player (1.2) clears rounds 1-3 but rarely round 5', () => {
-    for (const round of [1, 2, 3]) expect(rate(round, 1.2).cleared).toBeGreaterThanOrEqual(0.8);
-    expect(rate(5, 1.2).cleared).toBeLessThanOrEqual(0.4);
+  it('an average player (1.2) clears rounds 1-4 and usually round 5', () => {
+    for (const round of [1, 2, 3, 4]) expect(rate(round, 1.2).cleared).toBeGreaterThanOrEqual(0.9);
+    expect(rate(5, 1.2).cleared).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('a relaxed player (1.0) gets through round 4 most of the time, round 5 asks for more', () => {
+    expect(rate(4, 1.0).cleared).toBeGreaterThanOrEqual(0.6);
+    expect(rate(5, 1.0).cleared).toBeLessThanOrEqual(0.2);
   });
 
   it('a course takes about a minute for an average player (a set number of plates, no clock)', () => {
