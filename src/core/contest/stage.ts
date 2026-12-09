@@ -59,7 +59,7 @@ export function createStage(round: number, course: Course, chefs: [ChefId, ChefI
   const r = Math.min(5, Math.max(1, Math.round(round))) as ContestRound;
   const stations = Object.fromEntries(COOK_STATIONS.map((st) => [st, Array.from({ length: SLOTS_PER_STATION }, emptySlot)])) as Record<CookStation, CookSlot[]>;
   return {
-    round: r, mode, course, chefs, dishes: [dishFor(chefs[0], course), dishFor(chefs[1], course)], mine: [...mine], stations,
+    round: r, mode, course, chefs, dishes: [dishFor(chefs[0], course, mode), dishFor(chefs[1], course, mode)], mine: [...mine], stations,
     shelf: {}, plate: [], tickets: [], served: 0, quota: quotaFor(mode, r, course), hats: HATS, elapsed: 0,
     nextTicketIn: 0.5, ended: null, rng: createRng(seed), nextId: 1, teamWait: {},
   };

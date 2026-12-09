@@ -47,3 +47,36 @@ describe('contest menu', () => {
     }
   });
 });
+
+describe('All Star menu (all new dishes)', () => {
+  it('9 new dishes, 3/5/4 parts, none shared with the normal menu', async () => {
+    const { AS_DISHES, AS_COMPONENTS } = await import('../../../src/core/contest/menu');
+    expect(AS_DISHES).toHaveLength(9);
+    for (const d of AS_DISHES) expect(d.recipe).toHaveLength(SIZE[d.course]);
+    const normalDish = new Set(DISHES.map((d) => d.id));
+    const normalPart = new Set(COMPONENTS.map((c) => c.id));
+    for (const d of AS_DISHES) expect(normalDish.has(d.id), d.id).toBe(false);
+    expect(AS_COMPONENTS).toHaveLength(36);
+    for (const c of AS_COMPONENTS) expect(normalPart.has(c.id), c.id).toBe(false);
+    for (const d of AS_DISHES) for (const c of d.recipe) expect(AS_COMPONENTS.some((x) => x.id === c), c).toBe(true);
+  });
+
+  it('dishFor(..., allStar) serves the new menu, normal stays', () => {
+    for (const chef of CHEFS) for (const course of COURSES) {
+      const d = dishFor(chef, course, 'allStar');
+      expect(d.chef).toBe(chef);
+      expect(DISHES.some((x) => x.id === d.id)).toBe(false);
+    }
+    expect(dishFor('fr', 'main').id).toBe('wine_steak');
+    expect(dishFor('fr', 'main', 'allStar').id).toBe('beef_wellington');
+  });
+
+  it('each new dish uses the same stations, in the same order, as the normal dish it replaces (same balance)', () => {
+    for (const chef of CHEFS) for (const course of COURSES) {
+      const st = (m: 'normal' | 'allStar') => dishFor(chef, course, m).recipe.map((c) => component(c).station);
+      const burns = (m: 'normal' | 'allStar') => dishFor(chef, course, m).recipe.map((c) => component(c).burnSec !== null);
+      expect(st('allStar'), `${chef} ${course}`).toEqual(st('normal'));
+      expect(burns('allStar'), `${chef} ${course}`).toEqual(burns('normal'));
+    }
+  });
+});

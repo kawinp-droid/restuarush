@@ -1,4 +1,4 @@
-import { COMPONENTS, DISHES, type ChefId } from '../core/contest/menu';
+import { AS_COMPONENTS, AS_DISHES, COMPONENTS, DISHES, type ChefId } from '../core/contest/menu';
 import { TEAMMATES } from '../core/contest/teammates';
 import { ALLSTAR_ART_KEYS } from '../core/contest/cast';
 import { t, type TextKey } from '../i18n';
@@ -24,6 +24,9 @@ export const CONTEST_ART_KEYS: readonly string[] = [
   ...CHEFS.flatMap((c) => [`cut_chef_${c}_clap`, `cut_chef_${c}_point`]),
   // All Star (docs/art-request-16-allstar.md): each falls back to the picture above until it is in
   ...ALLSTAR_ART_KEYS,
+  // All Star's own menu (sets I and J)
+  ...AS_COMPONENTS.map((c) => `comp_${c.id}`),
+  ...AS_DISHES.map((d) => `dish_${d.id}`),
 ];
 
 /** Pictures the shop and the profile use too: they stay loaded after the contest. */

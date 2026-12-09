@@ -1,4 +1,5 @@
 import { pick, type Rng } from '../rng';
+import type { ContestMode } from './progress';
 
 /**
  * The chef contest's kitchen: three head chefs, each with a fine-dining appetizer (3 parts),
@@ -19,7 +20,9 @@ export interface DishDef { id: string; chef: ChefId; course: Course; recipe: rea
 const COOK: Record<CookStation, number> = { protein: 6, sauce: 5, veg: 3, pastry: 5 };
 const BURN_SEC = 5;
 
-const BURNS = new Set(['crouton', 'steak', 'caramel_top', 'salmon', 'toasted_coconut', 'lamb']);
+const BURNS = new Set(['crouton', 'steak', 'caramel_top', 'salmon', 'toasted_coconut', 'lamb',
+  // All Star
+  'puff_lid', 'beef_fillet', 'tuile', 'wagyu_a5', 'khao_tang', 'river_prawn']);
 
 const PARTS: [string, Station][] = [
   ['pumpkin_puree', 'veg'], ['cream', 'sauce'], ['crouton', 'pastry'],
@@ -33,12 +36,32 @@ const PARTS: [string, Station][] = [
   ['sticky_rice', 'pastry'], ['mango', 'veg'], ['coconut_cream', 'sauce'], ['mung_bean', 'plate'],
 ];
 
-export const COMPONENTS: readonly ComponentDef[] = PARTS.map(([id, station]) => ({
+/**
+ * All Star's own menu (all new dishes, docs/art-request-16-allstar.md sets I and J). Each dish uses
+ * the same stations in the same order as the normal dish of its chef and course, so the two menus
+ * play the same and only All Star's numbers make it harder.
+ */
+const AS_PARTS: [string, Station][] = [
+  ['bisque', 'veg'], ['cognac_cream', 'sauce'], ['puff_lid', 'pastry'],
+  ['duxelles', 'veg'], ['beef_fillet', 'protein'], ['truffle_jus', 'sauce'], ['glazed_carrot', 'veg'], ['chervil', 'plate'],
+  ['fondant_cake', 'pastry'], ['tuile', 'pastry'], ['raspberries', 'veg'], ['edible_flower', 'plate'],
+  ['otoro', 'protein'], ['yuzu_daikon', 'veg'], ['yuzu_soy', 'sauce'],
+  ['garlic_rice', 'veg'], ['wagyu_a5', 'protein'], ['wasabi_butter', 'sauce'], ['shishito', 'veg'], ['kinome', 'plate'],
+  ['mochi', 'pastry'], ['kuromitsu', 'sauce'], ['kinako_crumble', 'pastry'], ['sakura_petal', 'plate'],
+  ['cucumber_flower', 'veg'], ['khao_tang', 'pastry'], ['na_tang', 'sauce'],
+  ['riceberry', 'veg'], ['river_prawn', 'protein'], ['tamarind_glaze', 'sauce'], ['grilled_lime', 'veg'], ['thai_basil', 'plate'],
+  ['bua_loy', 'pastry'], ['young_coconut', 'veg'], ['pandan_coconut_milk', 'sauce'], ['jasmine_flower', 'plate'],
+];
+
+const toComponent = ([id, station]: [string, Station]): ComponentDef => ({
   id,
   station,
   cookSec: station === 'plate' ? 0 : COOK[station],
   burnSec: BURNS.has(id) ? BURN_SEC : null,
-}));
+});
+
+export const COMPONENTS: readonly ComponentDef[] = PARTS.map(toComponent);
+export const AS_COMPONENTS: readonly ComponentDef[] = AS_PARTS.map(toComponent);
 
 export const DISHES: readonly DishDef[] = [
   { id: 'pumpkin_soup', chef: 'fr', course: 'appetizer', recipe: ['pumpkin_puree', 'cream', 'crouton'] },
@@ -52,7 +75,19 @@ export const DISHES: readonly DishDef[] = [
   { id: 'mango_sticky_rice', chef: 'th', course: 'dessert', recipe: ['sticky_rice', 'mango', 'coconut_cream', 'mung_bean'] },
 ];
 
-const byId = new Map(COMPONENTS.map((c) => [c.id, c]));
+export const AS_DISHES: readonly DishDef[] = [
+  { id: 'lobster_bisque', chef: 'fr', course: 'appetizer', recipe: ['bisque', 'cognac_cream', 'puff_lid'] },
+  { id: 'beef_wellington', chef: 'fr', course: 'main', recipe: ['duxelles', 'beef_fillet', 'truffle_jus', 'glazed_carrot', 'chervil'] },
+  { id: 'chocolate_fondant', chef: 'fr', course: 'dessert', recipe: ['fondant_cake', 'tuile', 'raspberries', 'edible_flower'] },
+  { id: 'otoro_carpaccio', chef: 'jp', course: 'appetizer', recipe: ['otoro', 'yuzu_daikon', 'yuzu_soy'] },
+  { id: 'wagyu_garlic_rice', chef: 'jp', course: 'main', recipe: ['garlic_rice', 'wagyu_a5', 'wasabi_butter', 'shishito', 'kinome'] },
+  { id: 'kinako_mochi', chef: 'jp', course: 'dessert', recipe: ['mochi', 'kuromitsu', 'kinako_crumble', 'sakura_petal'] },
+  { id: 'khao_tang_na_tang', chef: 'th', course: 'appetizer', recipe: ['cucumber_flower', 'khao_tang', 'na_tang'] },
+  { id: 'river_prawn_tamarind', chef: 'th', course: 'main', recipe: ['riceberry', 'river_prawn', 'tamarind_glaze', 'grilled_lime', 'thai_basil'] },
+  { id: 'bua_loy_coconut', chef: 'th', course: 'dessert', recipe: ['bua_loy', 'young_coconut', 'pandan_coconut_milk', 'jasmine_flower'] },
+];
+
+const byId = new Map([...COMPONENTS, ...AS_COMPONENTS].map((c) => [c.id, c]));
 
 export function component(id: string): ComponentDef {
   const c = byId.get(id);
@@ -60,8 +95,8 @@ export function component(id: string): ComponentDef {
   return c;
 }
 
-export function dishFor(chef: ChefId, course: Course): DishDef {
-  return DISHES.find((d) => d.chef === chef && d.course === course)!;
+export function dishFor(chef: ChefId, course: Course, mode: ContestMode = 'normal'): DishDef {
+  return (mode === 'allStar' ? AS_DISHES : DISHES).find((d) => d.chef === chef && d.course === course)!;
 }
 
 const PAIRS: readonly [ChefId, ChefId][] = [['fr', 'jp'], ['jp', 'th'], ['fr', 'th']];
