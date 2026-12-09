@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { BRANCH_IDS, BRANCHES } from '../../../src/core/branch/data';
+import { defaultBranchStats } from '../../../src/core/branch/kitchen';
+import {
+  BRANCH_COST_SCALE, branchDecorCost, branchStats, branchUpgradeCost, branchUpgrades, buyBranchDecor, buyBranchUpgrade, equipBranchDecor,
+} from '../../../src/core/branch/upgrades';
+import { decorDef } from '../../../src/core/decor';
+import { defaultSave, type SaveData } from '../../../src/core/save';
+
+const rich = (): SaveData => ({ ...defaultSave(), coins: 1e7 });
+
+describe('branch upgrades', () => {
+  it.each(BRANCH_IDS)('%s: a speed upgrade per cooking station, plus plates, burn and tip jar', (b) => {
+    const ids = branchUpgrades(b).map((u) => u.id);
+    for (const s of BRANCHES[b].stations) if (s.kind !== 'shelf') expect(ids).toContain(`speed_${s.id}`);
+    expect(ids).toEqual(expect.arrayContaining(['plates', 'burn', 'tipJar']));
+  });
+
+  it('costs scale with the branch', () => {
+    expect(BRANCH_COST_SCALE).toEqual({ beach: 20, kyoto: 25, rooftop: 30, amphawa: 35 });
+    expect(branchUpgradeCost('kyoto', 'plates', 0)! / branchUpgradeCost('beach', 'plates', 0)!).toBeCloseTo(25 / 20, 1);
+    expect(branchDecorCost('amphawa', 'lamp_1')).toBe(decorDef('lamp_1').cost * 35);
+  });
+
+  it('a buy takes coins only from the wallet and leaves other branches and the main shop alone', () => {
+    const s = rich();
+    s.upgrades = { grillSpeed: 2 };
+    const after = buyBranchUpgrade(s, 'beach', 'speed_grill')!;
+    expect(after.coins).toBe(s.coins - branchUpgradeCost('beach', 'speed_grill', 0)!);
+    expect(after.branches.beach.upgrades.speed_grill).toBe(1);
+    expect(after.branches.kyoto).toEqual(s.branches.kyoto);
+    expect(after.upgrades).toEqual(s.upgrades);
+    expect(after.decor).toEqual(s.decor);
+    const d = buyBranchDecor(after, 'kyoto', 'plant_1')!;
+    expect(d.branches.kyoto.decor.owned).toEqual(['plant_1']);
+    expect(d.branches.kyoto.decor.equipped.plant).toBe('plant_1');
+    expect(d.decor).toEqual(s.decor);
+    expect(d.branches.beach.decor).toEqual(s.branches.beach.decor);
+    expect(buyBranchDecor(d, 'kyoto', 'plant_1')).toBeNull();
+    expect(equipBranchDecor(d, 'beach', 'plant_1')).toBeNull();
+    expect(equipBranchDecor(d, 'kyoto', 'plant_1')).not.toBeNull();
+  });
+
+  it('refused at max level or when coins are short', () => {
+    let s = rich();
+    const def = branchUpgrades('beach').find((u) => u.id === 'plates')!;
+    for (let i = 0; i < def.maxLevel; i++) s = buyBranchUpgrade(s, 'beach', 'plates')!;
+    expect(buyBranchUpgrade(s, 'beach', 'plates')).toBeNull();
+    expect(buyBranchUpgrade({ ...defaultSave(), coins: 10 }, 'beach', 'burn')).toBeNull();
+    expect(buyBranchDecor({ ...defaultSave(), coins: 10 }, 'beach', 'lamp_1')).toBeNull();
+    expect(buyBranchUpgrade(rich(), 'beach', 'nope')).toBeNull();
+  });
+
+  it('branchStats applies speed, plates, burn, tips and decor', () => {
+    let s = rich();
+    s = buyBranchUpgrade(s, 'beach', 'speed_grill')!;
+    s = buyBranchUpgrade(s, 'beach', 'plates')!;
+    s = buyBranchUpgrade(s, 'beach', 'burn')!;
+    s = buyBranchUpgrade(s, 'beach', 'tipJar')!;
+    s = buyBranchDecor(s, 'beach', 'plant_2')!;
+    const st = branchStats(s, 'beach');
+    const base = defaultBranchStats();
+    expect(st.cookMult.grill).toBeLessThan(1);
+    expect(st.plates).toBe(base.plates + 1);
+    expect(st.burnMult).toBeGreaterThan(1);
+    expect(st.tipMult).toBeGreaterThan(1);
+    expect(st.patienceMult).toBeCloseTo(1 + decorDef('plant_2').power);
+    expect(branchStats(s, 'kyoto')).toEqual(base);
+  });
+});
