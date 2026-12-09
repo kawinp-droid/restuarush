@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
 import { CHEF_WALK_SEC, YES_CHEF_SEC } from '../core/contest/config';
-import { COOK_STATIONS, COURSES, component, roundChefs, type CookStation, type Course } from '../core/contest/menu';
+import { COOK_STATIONS, COURSES, component, dishFor, roundChefs, type CookStation, type Course } from '../core/contest/menu';
 import { activeMode, clearRound, eliminate, loseHat, playerStations, roundSeed, runOf, seeTip, startRound, withRun, type ContestMode, type ContestRun } from '../core/contest/progress';
 import { castKey, castName } from '../core/contest/cast';
 import { createRng } from '../core/rng';
@@ -16,8 +16,9 @@ import { playSong, setMusicTempo, stopMusic } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import { CHEF_W, ChefView } from '../view/ChefView';
 import { contestImage, queueContestArt } from '../view/contestArt';
+import { recipeCard } from '../view/recipeCard';
 import { partCells } from '../view/contestLayout';
-import { W } from '../view/layout';
+import { H, W } from '../view/layout';
 import { centerView, FULL } from '../view/screen';
 import { bar, burst, button, COLORS, panel, text, TXT } from '../view/ui';
 
@@ -717,14 +718,21 @@ export class ContestScene extends Phaser.Scene {
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
     bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
-    const head = text(this, W / 2, 190, title, 64, '#ffffff', true).setStroke('#2a1430', 10);
-    const resume = button(this, W / 2, 330, t('game.resume'), () => this.resume(), { w: 380, h: 110, fill: COLORS.lettuce });
-    const quit = button(this, W / 2, 470, tx('contest.pause.leave'), () => {
+    // buttons on the left, this round's recipes on the right (v0.7.0): both chefs, every course, in plating order
+    const X = 300;
+    const head = text(this, X, 190, title, 56, '#ffffff', true).setStroke('#2a1430', 10);
+    const resume = button(this, X, 320, t('game.resume'), () => this.resume(), { w: 380, h: 100, fill: COLORS.lettuce });
+    const quit = button(this, X, 450, tx('contest.pause.leave'), () => {
       this.knockOut();
       this.scene.start('ContestHub', { result: 'out' });
     }, { w: 420, fill: 0xffffff });
-    const note = text(this, W / 2, 560, tx('contest.pause.leaveNote'), 26, '#ffffff');
-    this.pauseLayer = this.add.container(0, 0, [bg, head, resume, quit, note]).setDepth(200);
+    const note = text(this, X, 540, tx('contest.pause.leaveNote'), 22, '#ffffff').setWordWrapWidth(500).setAlign('center');
+    const rows = COURSES.flatMap((course) => this.s.chefs.map((chef) => dishFor(chef, course, this.mode))).map((d) => ({
+      items: d.recipe.map((p) => ({ pic: `comp_${p}`, name: tx(`contest.part.${p}`) })),
+      dish: { pic: `dish_${d.id}`, name: tx(`contest.dish.${d.id}`) },
+    }));
+    const recipes = recipeCard(this, 900, H / 2, 700, H - 40, tx('contest.pause.recipes'), rows, (x, y, k, w, h) => contestImage(this, x, y, k, w, h));
+    this.pauseLayer = this.add.container(0, 0, [bg, head, resume, quit, note, ...recipes]).setDepth(200);
   }
 
   private resume(): void {

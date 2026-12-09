@@ -282,6 +282,19 @@ export const potItems = (b: BranchId): string[] => [...BRANCHES[b].parts.filter(
 /** The bins along a station's front, or the sauce box's ('plates'). */
 export const binsOf = (b: BranchId, at: string): readonly string[] => BRANCHES[b].bins[at] ?? [];
 
+/**
+ * What goes into a dish, for the recipe list on the pause screen (v0.7.0): its parts, except that a
+ * drink blended whole shows the ice and its flavour (what the player actually puts in).
+ */
+export function branchRecipe(b: BranchId, dish: string): string[] {
+  const parts = branchDish(b, dish).parts;
+  if (parts.length === 1) {
+    const p = branchPart(b, parts[0]);
+    if (p.dishPic && p.input) return [ICE, p.input];
+  }
+  return [...parts];
+}
+
 /** The ice bucket and a scoop of ice (every branch with a blender shares them). */
 export const ICE_ART = { bucket: 'br_ice_bucket', scoop: 'br_ice' } as const;
 

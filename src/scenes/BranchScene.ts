@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
-import { BRANCHES, branchPart, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
+import { BRANCHES, branchPart, branchRecipe, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
 import { DRIFT_START_X } from '../core/branch/gimmicks';
 import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
 import {
@@ -19,6 +19,7 @@ import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { fit } from '../view/art';
 import { BIN_H, BLOCK_BOTTOM, BLOCK_TOP, branchLayout, COUNTER_Y, MACHINE_BOTTOM, MACHINE_TOP, SLOT_Y, KITCHEN_Y, type Bin, type BranchLayout } from '../view/branchLayout';
 import { makeSource, type DropTarget } from '../view/drag';
+import { recipeCard } from '../view/recipeCard';
 import { TutorialView } from '../view/TutorialView';
 import { block, stretchPanel, tray, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
@@ -989,18 +990,26 @@ export class BranchScene extends Phaser.Scene {
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.6).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
     bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
-    const card = panel(this, W / 2, H / 2, 620, 400);
-    const head = text(this, W / 2, H / 2 - 140, title, 48, '#ffffff', true);
-    const resume = button(this, W / 2, H / 2 - 40, t('game.resume'), () => {
+    // buttons on the left, the level's recipes on the right (v0.7.0)
+    const X = 300;
+    const card = panel(this, X, H / 2, 500, 400);
+    const head = text(this, X, H / 2 - 140, title, 48, '#ffffff', true);
+    const resume = button(this, X, H / 2 - 40, t('game.resume'), () => {
       this.pauseLayer?.destroy();
       this.pauseLayer = null;
     }, { w: 380, h: 84, size: 36, fill: COLORS.lettuce });
-    const quit = button(this, W / 2, H / 2 + 70, tx('branch.pause.leave'), () => {
+    const quit = button(this, X, H / 2 + 70, tx('branch.pause.leave'), () => {
       abandonRound(this.k);
       this.go('BranchMap', { branch: this.b });
     }, { w: 380, h: 76, size: 30, fill: COLORS.tomato });
-    const note = text(this, W / 2, H / 2 + 140, tx('branch.pause.leaveNote'), 20, TXT.soft);
-    this.pauseLayer = this.add.container(0, 0, [bg, card, head, resume, quit, note]).setDepth(200);
+    const note = text(this, X, H / 2 + 140, tx('branch.pause.leaveNote'), 18, TXT.soft).setWordWrapWidth(460).setAlign('center');
+    const name = (it: string): string => (it === ICE ? tx('branch.part.ice') : isPart(this.b, it) && branchPart(this.b, it).dishPic ? tx(`branch.dish.${BRANCHES[this.b].dishes.find((d) => d.parts.includes(it))!.id}`) : tx(`branch.part.${it}`));
+    const rows = this.k.spec.menu.map((d) => ({
+      items: branchRecipe(this.b, d).map((it) => ({ pic: itemArt(this.b, it), name: name(it) })),
+      dish: { pic: `br_${this.b}_dish_${d}`, name: tx(`branch.dish.${d}`) },
+    }));
+    const recipes = recipeCard(this, 900, H / 2, 680, H - 40, tx('branch.pause.recipes'), rows, (x, y, k, w, h) => branchImage(this, x, y, k, w, h));
+    this.pauseLayer = this.add.container(0, 0, [bg, card, head, resume, quit, note, ...recipes]).setDepth(200);
   }
 
   private go(scene: string, data: object): void {
