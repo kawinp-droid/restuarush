@@ -2,7 +2,7 @@
 
   python scripts/cut-allstar.py
 
-Sheets: allstar-A..G (.png, .jpg or .jpeg). Cuts only the sheets that are there, so the sets can
+Sheets: allstar-A..J (.png, .jpg or .jpeg). Cuts only the sheets that are there, so the sets can
 arrive one at a time; a missing picture keeps falling back to the normal contest art in the game
 (src/core/contest/cast.ts). Writes public/assets/<key>.webp and adds the keys to src/rasterArt.json.
 Reuses cut-contest.py's sizing and cell cutting.
@@ -30,18 +30,33 @@ contest = load('cut_contest', 'cut-contest.py')
 SRC = os.path.join(cut.SRC, 'allstar')
 CHEFS = ['fr', 'jp', 'th']
 CAST = ['as_player', 'as_tm1', 'as_tm2', 'as_tm3', 'as_tm4']
+# All Star's own menu, in sheet order (src/core/contest/menu.ts AS_PARTS / AS_DISHES)
+PARTS = [
+    'bisque', 'cognac_cream', 'puff_lid', 'duxelles', 'beef_fillet', 'truffle_jus',
+    'glazed_carrot', 'chervil', 'fondant_cake', 'tuile', 'raspberries', 'edible_flower',
+    'otoro', 'yuzu_daikon', 'yuzu_soy', 'garlic_rice', 'wagyu_a5', 'wasabi_butter',
+    'shishito', 'kinome', 'mochi', 'kuromitsu', 'kinako_crumble', 'sakura_petal',
+    'cucumber_flower', 'khao_tang', 'na_tang', 'riceberry', 'river_prawn', 'tamarind_glaze',
+    'grilled_lime', 'thai_basil', 'bua_loy', 'young_coconut', 'pandan_coconut_milk', 'jasmine_flower',
+]
+DISHES = ['lobster_bisque', 'beef_wellington', 'chocolate_fondant',
+          'otoro_carpaccio', 'wagyu_garlic_rice', 'kinako_mochi',
+          'khao_tang_na_tang', 'river_prawn_tamarind', 'bua_loy_coconut']
 
 # sheet letter -> (columns, rows, keys row by row)
 GRIDS = {
     'B': (3, 3, [f'as_chef_{c}_{m}' for c in CHEFS for m in ('walk', 'idle', 'angry')]),
     'F': (4, 2, ['as_player_trophy', 'as_player_shock', 'as_chef_fr_clap', 'as_chef_jp_clap',
                  'as_chef_th_clap', 'as_chef_fr_point', 'as_chef_jp_point', 'as_chef_th_point']),
+    'I': (6, 6, [f'comp_{p}' for p in PARTS]),
+    'J': (3, 3, [f'dish_{d}' for d in DISHES]),
 }
 # one row of items split at the green gaps
 ROWS = {
     'C': CAST,
     'D': [f'{k}_intro' for k in CAST],
     'G': ['as_trophy', 'as_champion_frame', 'avatar_allstar_champion', 'as_badge'],
+    'H': [f'{k}_cook' for k in CAST],
 }
 # set E: 5 backgrounds, 3 on the top row and 2 below, divided by thick green lines
 PANELS = [['as_bg_gate', 'as_bg_runway', 'as_bg_spot'], ['as_bg_judges', 'as_bg_ceremony']]
@@ -58,6 +73,8 @@ def sheet(letter):
 def max_side(key):
     if key.startswith(BIG):
         return 520
+    if key.startswith('comp_'):
+        return 240
     if key in ('as_trophy', 'as_champion_frame', 'avatar_allstar_champion'):
         return 400
     return 360

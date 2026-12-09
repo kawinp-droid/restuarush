@@ -121,6 +121,8 @@ export class ContestHubScene extends Phaser.Scene {
       }, { w: 150, h: 60, size: 24, fill: locked ? COLORS.grey : on ? (m === 'allStar' ? 0xffd23f : 0xd6336c) : 0xffffff });
       if (!on) b.setAlpha(locked ? 0.7 : 0.85);
       if (locked) b.add(padlock(this, -56, -2).setScale(0.6));
+      // the All Star badge (art request 16, set G) on its tab once open
+      else if (m === 'allStar') b.add(contestImage(this, -58, 0, 'as_badge', 30, 30) as unknown as Phaser.GameObjects.GameObject);
     });
   }
 

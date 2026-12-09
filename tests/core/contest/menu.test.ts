@@ -80,3 +80,12 @@ describe('All Star menu (all new dishes)', () => {
     }
   });
 });
+
+it('the All Star cutter lists the new parts and dishes in menu order', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { AS_COMPONENTS, AS_DISHES } = await import('../../../src/core/contest/menu');
+  const py = readFileSync('scripts/cut-allstar.py', 'utf-8');
+  const list = (name: string) => [...py.slice(py.indexOf(`${name} = [`), py.indexOf(']', py.indexOf(`${name} = [`))).matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  expect(list('PARTS')).toEqual(AS_COMPONENTS.map((c) => c.id));
+  expect(list('DISHES')).toEqual(AS_DISHES.map((d) => d.id));
+});
