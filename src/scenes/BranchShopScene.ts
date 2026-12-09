@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
 import { branchStation, type BranchId } from '../core/branch/data';
-import { branchDecorCost, branchUpgradeCost, branchUpgrades, buyBranchDecor, buyBranchUpgrade, equipBranchDecor } from '../core/branch/upgrades';
+import { branchLevelSpec } from '../core/branch/levels';
+import { branchOpenLevel } from '../core/branch/progress';
+import { branchDecorCost, branchUpgradeCost, shownBranchUpgrades, buyBranchDecor, buyBranchUpgrade, equipBranchDecor } from '../core/branch/upgrades';
 import { DECOR, DECOR_SPOTS, type DecorDef } from '../core/decor';
 import { t, type TextKey } from '../i18n';
 import { getSave, updateSave } from '../saveStore';
@@ -60,7 +62,7 @@ export class BranchShopScene extends Phaser.Scene {
       }, { w: 210, h: 54, size: 26, fill: on ? COLORS.mustard : 0x5a4a9a });
     });
     const at = (i: number) => [W / 2 + ((i % 3) - 1) * (CARD_W + GAP), TOP + CARD_H / 2 + Math.floor(i / 3) * (CARD_H + GAP)] as const;
-    if (this.tab === 'upgrades') branchUpgrades(this.b).forEach((u, i) => this.upgradeCard(u.id, u.maxLevel, ...at(i)));
+    if (this.tab === 'upgrades') shownBranchUpgrades(this.b, branchLevelSpec(this.b, branchOpenLevel(save.branches[this.b])).menu).forEach((u, i) => this.upgradeCard(u.id, u.maxLevel, ...at(i)));
     else {
       // the first piece of each spot, then the next ones once the one before is owned
       const br = save.branches[this.b];

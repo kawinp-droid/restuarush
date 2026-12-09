@@ -84,8 +84,9 @@ export const BATCH_PORTIONS = 3;
 
 const st = (id: string, kind: StationKind, pic: number, makes: string[], slots?: number): StationDef => {
   const t = { grill: GRILL, oven: OVEN, batch: BATCH, fill: FILL, shelf: SHELF, blend: BLEND }[kind];
-  // a fryer or boiler starts with one machine per thing it makes (one would jam: its leftovers block the other)
-  const n = slots ?? (kind === 'grill' || kind === 'oven' ? 2 : makes.length);
+  // like the main shop: a grill or oven has two spots, a blender two jugs on one machine, a fryer / boiler starts as one machine
+  // (more are bought, or come with a dish that needs two of its things); a drink tap or case has one per drink
+  const n = slots ?? (kind === 'grill' || kind === 'oven' || kind === 'blend' ? 2 : kind === 'batch' ? 1 : makes.length);
   return { id, kind, pic, makes, slots: n, cookSec: t.cookSec, burnSec: t.burnSec };
 };
 const p = (id: string, from: string, input?: string): PartDef => (input ? { id, from, input } : { id, from });
@@ -103,7 +104,7 @@ const beach: BranchDef = {
   stations: [
     st('grill', 'grill', 1, ['grilled_shrimp', 'grilled_squid']),
     st('fryer', 'batch', 2, ['fried_fish', 'fries']),
-    st('blender', 'blend', 3, ['mango_smoothie', 'strawberry_smoothie', 'coconut_shake'], 2),
+    st('blender', 'blend', 3, ['mango_smoothie', 'strawberry_smoothie', 'coconut_shake']),
     st('softserve', 'fill', 4, ['softserve_vanilla', 'softserve_thaitea']),
   ],
   parts: [
@@ -175,7 +176,7 @@ const rooftop: BranchDef = {
     st('steak_grill', 'grill', 0, ['wagyu_seared']),
     st('oven', 'oven', 1, ['lobster_baked', 'lava_cake']),
     st('pasta', 'batch', 2, ['pasta']),
-    st('bar', 'blend', 3, ['rose_mocktail', 'blue_mocktail'], 2),
+    st('bar', 'blend', 3, ['rose_mocktail', 'blue_mocktail']),
   ],
   parts: [
     p('wagyu_raw', 'tray'), p('wagyu_seared', 'steak_grill', 'wagyu_raw'), p('rosemary_garlic', 'pot'), p('asparagus', 'tray'),
@@ -313,4 +314,14 @@ export function stationsFor(b: BranchId, menu: readonly string[]): Set<string> {
     if (s) out.add(s);
   }
   return out;
+}
+
+/**
+ * A fryer or boiler that one dish on `menu` needs two different things from gets its second machine
+ * free (with one, the first thing's leftover portions block the second).
+ */
+export function needsTwoMachines(b: BranchId, station: string, menu: readonly string[]): boolean {
+  const s = BRANCHES[b].stations.find((x) => x.id === station);
+  if (!s || s.kind !== 'batch') return false;
+  return menu.some((id) => new Set(branchDish(b, id).parts.filter((q) => BRANCHES[b].parts.find((x) => x.id === q)?.from === station)).size > 1);
 }

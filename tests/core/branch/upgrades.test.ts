@@ -56,12 +56,41 @@ describe('branch upgrades', () => {
     const { branchLevelSpec } = await import('../../../src/core/branch/levels');
     expect(branchUpgrades('beach').map((u) => u.id)).toContain('more_fryer');
     expect(branchUpgrades('kyoto').map((u) => u.id)).toContain('more_boiler');
-    expect(branchUpgrades('beach').map((u) => u.id)).not.toContain('more_grill');
+    expect(branchUpgrades('beach').map((u) => u.id)).toContain('more_grill');
+    expect(branchUpgrades('beach').map((u) => u.id)).not.toContain('more_blender');
     let s: SaveData = { ...defaultSave(), coins: 1e9 };
     s = { ...s, branches: { ...s.branches, beach: { ...s.branches.beach, upgrades: { more_fryer: 1 } } } };
     const k = createKitchen(branchLevelSpec('beach', 20), branchStats(s, 'beach'), 1);
     expect(k.stations.fryer).toHaveLength(BRANCHES.beach.stations.find((x) => x.id === 'fryer')!.slots + 1);
     expect(branchUpgradeCost('beach', 'more_fryer', 1)).toBeNull();
+  });
+
+  it('a kitchen starts with one fryer, and gets a second free once fish & chips is on the menu', async () => {
+    const { createKitchen, defaultBranchStats } = await import('../../../src/core/branch/kitchen');
+    const { branchLevelSpec } = await import('../../../src/core/branch/levels');
+    const at = (b: 'beach' | 'amphawa', level: number) => createKitchen(branchLevelSpec(b, level), defaultBranchStats(), 1);
+    expect(at('beach', 1).stations.fryer).toHaveLength(1);
+    expect(branchLevelSpec('beach', 6).menu).not.toContain('fish_chips');
+    expect(at('beach', 6).stations.fryer).toHaveLength(1);
+    expect(branchLevelSpec('beach', 7).menu).toContain('fish_chips');
+    expect(at('beach', 7).stations.fryer).toHaveLength(2);
+    expect(at('amphawa', 1).stations.boiler).toHaveLength(1);
+    expect(at('amphawa', 10).stations.boiler).toHaveLength(2);
+    expect(at('beach', 1).stations.blender).toHaveLength(2);
+  });
+
+  it('the shop shows a station upgrades once its dishes are open', async () => {
+    const { shownBranchUpgrades } = await import('../../../src/core/branch/upgrades');
+    const { branchLevelSpec } = await import('../../../src/core/branch/levels');
+    const ids = (level: number) => shownBranchUpgrades('beach', branchLevelSpec('beach', level).menu).map((u) => u.id);
+    // level 1: smoothies and grilled seafood only
+    expect(ids(1)).toEqual(expect.arrayContaining(['speed_blender', 'speed_grill', 'more_grill', 'plates', 'burn', 'tipJar']));
+    expect(ids(1)).not.toContain('speed_fryer');
+    expect(ids(1)).not.toContain('speed_softserve');
+    expect(ids(4)).toContain('speed_softserve');
+    // the fryer opens with fish & chips, which brings its second machine: not sold
+    expect(ids(7)).toContain('speed_fryer');
+    expect(ids(7)).not.toContain('more_fryer');
   });
 
   it('branchStats applies speed, plates, burn, tips and decor', () => {

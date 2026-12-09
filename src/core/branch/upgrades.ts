@@ -2,7 +2,7 @@ import { UPGRADE_COST_GROWTH } from '../config';
 import { applyDecor, DECOR, decorDef, type DecorId } from '../decor';
 import type { SaveData } from '../save';
 import type { KitchenStats } from '../types';
-import { BRANCHES, type BranchId } from './data';
+import { BRANCHES, needsTwoMachines, stationsFor, type BranchId } from './data';
 import { defaultBranchStats, type BranchStats } from './kitchen';
 import type { BranchSave } from './progress';
 
@@ -17,7 +17,7 @@ const SPEED = { max: 4, cost: 50 };
 const PLATES = { max: 2, cost: 250 };
 const BURN = { max: 3, cost: 60 };
 const TIPS = { max: 3, cost: 300 };
-/** A second fryer / boiler, like the main shop's fryer2. */
+/** A second fryer / boiler, or a third grill / oven spot, like the main shop's fryer2 and grillSlots. */
 const MORE = { max: 1, cost: 250 };
 
 export function branchUpgrades(b: BranchId): BranchUpgradeDef[] {
@@ -26,7 +26,7 @@ export function branchUpgrades(b: BranchId): BranchUpgradeDef[] {
     id: `speed_${s.id}`, maxLevel: SPEED.max, baseCost: SPEED.cost * k,
     apply: (st, l) => { st.cookMult = { ...st.cookMult, [s.id]: 0.85 ** l }; },
   }));
-  const more = BRANCHES[b].stations.filter((s) => s.kind === 'batch').map((s): BranchUpgradeDef => ({
+  const more = BRANCHES[b].stations.filter((s) => s.kind === 'batch' || s.kind === 'grill' || s.kind === 'oven').map((s): BranchUpgradeDef => ({
     id: `more_${s.id}`, maxLevel: MORE.max, baseCost: MORE.cost * k,
     apply: (st, l) => { st.extraSlots = { ...st.extraSlots, [s.id]: l }; },
   }));
@@ -37,6 +37,23 @@ export function branchUpgrades(b: BranchId): BranchUpgradeDef[] {
     { id: 'burn', maxLevel: BURN.max, baseCost: BURN.cost * k, apply: (st, l) => { st.burnMult += 0.3 * l; } },
     { id: 'tipJar', maxLevel: TIPS.max, baseCost: TIPS.cost * k, apply: (st, l) => { st.tipMult += 0.1 * l; } },
   ];
+}
+
+/**
+ * The upgrades the shop shows, opening as the branch does (like the main shop's `requires`): a
+ * station's upgrades once a dish on the open menu uses it, burn time once something can burn. A
+ * second machine a dish already gives free is not sold.
+ */
+export function shownBranchUpgrades(b: BranchId, menu: readonly string[]): BranchUpgradeDef[] {
+  const used = stationsFor(b, menu);
+  const burns = BRANCHES[b].stations.some((s) => used.has(s.id) && s.burnSec !== null);
+  return branchUpgrades(b).filter((u) => {
+    const [kind, station] = u.id.split(/_(.+)/);
+    if (kind === 'speed') return used.has(station);
+    if (kind === 'more') return used.has(station) && !needsTwoMachines(b, station, menu);
+    if (u.id === 'burn') return burns;
+    return true;
+  });
 }
 
 const round5 = (n: number) => Math.round(n / 5) * 5;

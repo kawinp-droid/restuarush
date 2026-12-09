@@ -3,7 +3,7 @@ import { EPS, MAX_DT, TIP_RATE } from '../config';
 import { comboMultiplier, starsFor } from '../economy';
 import { createRng, pick, type Rng } from '../rng';
 import type { Stars } from '../types';
-import { BATCH_PORTIONS, BRANCHES, branchDish, ICE, type BranchDef, type StationDef } from './data';
+import { BATCH_PORTIONS, BRANCHES, branchDish, ICE, needsTwoMachines, type BranchDef, type StationDef } from './data';
 import {
   createGimmick, driftRoom, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
   gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
@@ -141,7 +141,8 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
   const rng = createRng(seed);
   const stations: Record<string, Slot[]> = {};
   for (const s of def.stations) {
-    stations[s.id] = Array.from({ length: s.slots + (stats.extraSlots?.[s.id] ?? 0) }, emptySlot);
+    const extra = Math.max(stats.extraSlots?.[s.id] ?? 0, needsTwoMachines(spec.branch, s.id, spec.menu) ? 1 : 0);
+    stations[s.id] = Array.from({ length: s.slots + extra }, emptySlot);
     if (s.kind === 'shelf') stations[s.id].forEach((x, i) => Object.assign(x, { part: s.makes[i % s.makes.length], phase: 'ready' }));
   }
   const gimmick = createGimmick(def, spec, seed);
