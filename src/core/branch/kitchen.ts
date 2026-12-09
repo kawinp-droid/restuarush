@@ -4,6 +4,10 @@ import { comboMultiplier, starsFor } from '../economy';
 import { createRng, pick, type Rng } from '../rng';
 import type { Stars } from '../types';
 import { BATCH_PORTIONS, BRANCHES, branchDish, type BranchDef, type StationDef } from './data';
+import {
+  createGimmick, driftRoom, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
+  gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
+} from './gimmicks';
 import type { BranchLevelSpec } from './levels';
 
 /**
@@ -104,6 +108,8 @@ export interface Kitchen {
   /** The critic walks in once this many seconds have been played (then null). */
   criticAt: number | null;
   boss: { total: number; phase: 'coming' | 'here' | 'full' } | null;
+  /** The branch's own twist (core/branch/gimmicks). */
+  gimmick: GimmickState;
   ended: boolean;
   abandoned: boolean;
 }
@@ -132,8 +138,9 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
     stations[s.id] = Array.from({ length: s.slots }, emptySlot);
     if (s.kind === 'shelf') stations[s.id].forEach((x, i) => Object.assign(x, { part: s.makes[i % s.makes.length], phase: 'ready' }));
   }
+  const gimmick = createGimmick(def, spec, seed);
   const critRng = createRng((seed ^ 0xc41c) >>> 0);
-  const criticAt = !spec.boss && spec.level >= CRITIC_FROM_LEVEL && critRng() < CRITIC_CHANCE ? spec.seconds * (0.25 + 0.4 * critRng()) : null;
+  const criticAt = !spec.boss && spec.level >= CRITIC_FROM_LEVEL && critRng() < gimmickCriticChance(gimmick, CRITIC_CHANCE) ? spec.seconds * (0.25 + 0.4 * critRng()) : null;
   return {
     def, spec, stats, rng, time: 0, seconds: spec.seconds,
     target: spec.boss ? Math.round((spec.targetCoins * BOSS_TARGET) / 5) * 5 : spec.targetCoins,
@@ -141,6 +148,7 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
     plates: Array.from({ length: Math.max(1, stats.plates) }, () => ({ parts: [], hotLeft: null })),
     nextSpawnIn: FIRST_SPAWN_SEC, nextOrderId: 1, criticAt,
     boss: spec.boss ? { total: bossCourses(spec.boss, spec.level), phase: 'coming' } : null,
+    gimmick,
     ended: false, abandoned: false,
   };
 }
@@ -210,6 +218,7 @@ export function trash(k: Kitchen, station: string, slot: number): boolean {
   const x = slotOf(k, station, slot);
   if (k.ended || !x || x.phase !== 'burnt') return false;
   Object.assign(x, emptySlot());
+  k.coins = Math.max(0, k.coins - gimmickFine(k));
   return true;
 }
 
@@ -255,7 +264,7 @@ export function addToPlate(k: Kitchen, plate: number, part: string): boolean {
 
 /** Hook for gimmicks when a plate's parts change (Kyoto's steam starts on a finished hot dish). */
 function plateChanged(k: Kitchen, plate: number): void {
-  void k; void plate;
+  gimmickOnPlateReady(k, plate);
 }
 
 export function binPlate(k: Kitchen, plate: number): void {
@@ -263,7 +272,7 @@ export function binPlate(k: Kitchen, plate: number): void {
   if (p) Object.assign(p, { parts: [], hotLeft: null });
 }
 
-const orderPrice = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + branchDish(k.spec.branch, id).price, 0);
+const orderPrice = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + gimmickPrice(k, id), 0);
 
 function payout(k: Kitchen, base: number, frac: number): number {
   const tip = base * TIP_RATE * frac * k.stats.tipMult;
@@ -280,14 +289,19 @@ export function serve(k: Kitchen, plate: number, orderId: number): KitchenEvent[
   if (k.ended || !o || !dish) return [];
   const i = o.dishes.indexOf(dish);
   if (i < 0) {
-    if (o.kind !== 'critic') return [];
-    const fine = Math.round(branchDish(k.spec.branch, dish).price * CRITIC_FINE);
+    const fine = (o.kind === 'critic' ? Math.round(gimmickPrice(k, dish) * CRITIC_FINE) : 0) + gimmickFine(k);
+    if (fine === 0) return [];
     k.coins = Math.max(0, k.coins - fine);
     return [{ type: 'fine', orderId, coins: fine }];
   }
+  const bonus = gimmickServeBonus(k, plate, dish);
   o.dishes.splice(i, 1);
   binPlate(k, plate);
   const out: KitchenEvent[] = [{ type: 'served', orderId, plate }];
+  if (bonus > 0) {
+    k.coins += bonus;
+    out.push({ type: 'hotTip', orderId, coins: bonus });
+  }
   if (o.kind === 'boss') return [...out, ...bossAte(k, o, dish)];
   if (o.dishes.length > 0) return out;
   k.combo += 1;
@@ -316,7 +330,7 @@ function bossAte(k: Kitchen, o: Order, dish: string): KitchenEvent[] {
 }
 
 const partCount = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + branchDish(k.spec.branch, id).parts.length, 0);
-const patienceFor = (k: Kitchen, dishes: readonly string[]): number => k.spec.patienceSec * k.stats.patienceMult * (1 + PATIENCE_PER_PART * (partCount(k, dishes) - 1));
+const patienceFor = (k: Kitchen, dishes: readonly string[]): number => k.spec.patienceSec * k.stats.patienceMult * gimmickPatience(k) * (1 + PATIENCE_PER_PART * (partCount(k, dishes) - 1));
 
 function nextCourse(k: Kitchen, o: Order): void {
   const d = pick(k.rng, k.spec.menu);
@@ -338,6 +352,7 @@ export function newOrder(k: Kitchen, spot: number, kind: Order['kind'], dishes?:
   const who = kind === 'critic' ? 'critic' : pick(k.rng, k.def.customers);
   const patienceMax = patienceFor(k, ds) * (kind === 'critic' ? CRITIC_PATIENCE : 1);
   const o: Order = { id: k.nextOrderId++, who, dishes: [...ds], all: [...ds], patience: patienceMax, patienceMax, kind, coursesLeft: 0, x: 0, spot };
+  gimmickOnArrive(k, o);
   k.orders.push(o);
   return o;
 }
@@ -345,13 +360,14 @@ export function newOrder(k: Kitchen, spot: number, kind: Order['kind'], dishes?:
 function trySpawn(k: Kitchen, events: KitchenEvent[]): void {
   if (k.nextSpawnIn > EPS) return;
   const spot = freeSpot(k);
-  if (spot < 0) return;
+  if (spot < 0 || !driftRoom(k)) return;
   const pace = k.spec.spawnSec * k.stats.spawnMult;
   if (k.boss?.phase === 'coming') {
     const o = newOrder(k, spot, 'boss', []);
     o.who = `boss_${k.spec.boss}`;
     o.coursesLeft = k.boss.total;
     nextCourse(k, o);
+    gimmickOnArrive(k, o);
     k.boss.phase = 'here';
     k.nextSpawnIn = pace;
     events.push({ type: 'arrive', orderId: o.id });
@@ -396,9 +412,10 @@ export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
   const events: KitchenEvent[] = [];
   k.time = Math.min(k.seconds, k.time + dt);
   for (const s of k.def.stations) k.stations[s.id].forEach((slot, i) => tickStation(k, s, slot, i, dt, events));
+  events.push(...gimmickTick(k, dt));
   for (const o of [...k.orders]) {
     o.patience = Math.max(0, o.patience - dt);
-    if (o.patience > EPS) continue;
+    if (o.patience > EPS || !leavesByPatience(k, o)) continue;
     k.combo = Math.floor(k.combo * k.stats.comboKeep);
     if (o.kind === 'boss') {
       // too slow: hungrier again, and a new course

@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { branchDish } from '../../../src/core/branch/data';
+import {
+  boatAt, DRIFT_START_X, HOT_SEC, HOT_TIP, VIP_CRITIC, VIP_FINE, VIP_PATIENCE, VIP_PRICE, WAVE_FROM, WAVE_TO, WAVE_WARN_SEC,
+} from '../../../src/core/branch/gimmicks';
+import {
+  addToPlate, createKitchen, CRITIC_CHANCE, defaultBranchStats, load, newOrder, serve, tickKitchen, trash, type Kitchen, type KitchenEvent,
+} from '../../../src/core/branch/kitchen';
+import { branchLevelSpec } from '../../../src/core/branch/levels';
+import type { BranchId } from '../../../src/core/branch/data';
+
+const run = (k: Kitchen, sec: number): KitchenEvent[] => { const ev: KitchenEvent[] = []; for (let t = 0; t < sec - 1e-9; t += 0.05) ev.push(...tickKitchen(k, 0.05)); return ev; };
+const quiet = (b: BranchId, level = 1, seed = 1) => { const k = createKitchen(branchLevelSpec(b, level), defaultBranchStats(), seed); k.nextSpawnIn = 1e9; return k; };
+const plate = (k: Kitchen, i: number, dish: string) => { for (const p of branchDish(k.spec.branch, dish).parts) expect(addToPlate(k, i, p)).toBe(true); };
+
+describe('beach wave', () => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('seed %i: warning 2 s before, 3-4 quick orders between 40%% and 60%%', (seed) => {
+    const k = quiet('beach', 5, seed);
+    const g = k.gimmick;
+    if (g.kind !== 'wave') throw new Error('no wave');
+    expect(g.at).toBeGreaterThanOrEqual(k.seconds * WAVE_FROM);
+    expect(g.at).toBeLessThanOrEqual(k.seconds * WAVE_TO);
+    let soonAt = -1, waveAt = -1;
+    for (let t = 0; t < k.seconds; t += 0.05) {
+      for (const e of tickKitchen(k, 0.05)) {
+        if (e.type === 'waveSoon') soonAt = k.time;
+        if (e.type === 'wave') waveAt = k.time;
+      }
+      if (waveAt >= 0) break;
+    }
+    expect(waveAt - soonAt).toBeCloseTo(WAVE_WARN_SEC, 1);
+    const wave = k.orders.filter((o) => o.wave);
+    expect(wave.length).toBeGreaterThanOrEqual(3);
+    expect(wave.length).toBeLessThanOrEqual(4);
+    for (const o of wave) for (const d of o.dishes) {
+      expect(branchDish('beach', d).quick).toBe(true);
+      expect(k.spec.menu).toContain(d);
+    }
+  });
+});
+
+describe('kyoto hot', () => {
+  it('served within 6 s: +50% tip and a hotTip event; at 6.1 s nothing', () => {
+    const k = quiet('kyoto', 3);
+    const o = newOrder(k, 0, 'normal', ['shoyu_ramen']);
+    plate(k, 0, 'shoyu_ramen');
+    expect(k.plates[0].hotLeft).toBeCloseTo(HOT_SEC);
+    run(k, 5.9);
+    const ev = serve(k, 0, o.id);
+    const tip = ev.find((e) => e.type === 'hotTip');
+    expect(tip).toMatchObject({ coins: Math.round(branchDish('kyoto', 'shoyu_ramen').price * HOT_TIP) });
+
+    const k2 = quiet('kyoto', 3);
+    const o2 = newOrder(k2, 0, 'normal', ['shoyu_ramen']);
+    plate(k2, 0, 'shoyu_ramen');
+    run(k2, 6.1);
+    expect(k2.plates[0].hotLeft).toBeNull();
+    expect(serve(k2, 0, o2.id).some((e) => e.type === 'hotTip')).toBe(false);
+  });
+
+  it('a cold dish has no steam', () => {
+    const k = quiet('kyoto', 3);
+    plate(k, 0, 'matcha');
+    expect(k.plates[0].hotLeft).toBeNull();
+  });
+});
+
+describe('rooftop VIP', () => {
+  it('prices ×1.5, patience ×0.9, critic chance doubled', () => {
+    const roof = quiet('rooftop', 3);
+    const beach = quiet('beach', 3);
+    const o = newOrder(roof, 0, 'normal', ['wagyu_steak']);
+    const ob = newOrder(beach, 0, 'normal', ['mango_smoothie']); // same 2 parts
+    expect(o.patienceMax).toBeCloseTo(ob.patienceMax * VIP_PATIENCE * (roof.spec.patienceSec / beach.spec.patienceSec));
+    plate(roof, 0, 'wagyu_steak');
+    const paid = serve(roof, 0, o.id).find((e) => e.type === 'paid') as { coins: number };
+    expect(paid.coins).toBeGreaterThanOrEqual(Math.round(branchDish('rooftop', 'wagyu_steak').price * VIP_PRICE));
+    expect(VIP_CRITIC).toBe(2);
+    // over many seeds about twice the main chance (capped at 1)
+    let n = 0;
+    for (let s = 0; s < 400; s++) if (createKitchen(branchLevelSpec('rooftop', 21), defaultBranchStats(), s).criticAt !== null) n++;
+    expect(n / 400).toBeGreaterThan(Math.min(1, CRITIC_CHANCE * VIP_CRITIC) - 0.08);
+  });
+
+  it('trashing a burnt part costs VIP_FINE; a wrong serve too', () => {
+    const k = quiet('rooftop', 3);
+    k.coins = 100;
+    load(k, 'steak_grill', 0, 'wagyu_raw');
+    run(k, 4 + 5.1);
+    expect(k.stations.steak_grill[0].phase).toBe('burnt');
+    expect(trash(k, 'steak_grill', 0)).toBe(true);
+    expect(k.coins).toBe(100 - VIP_FINE);
+    const o = newOrder(k, 0, 'normal', ['blue_mocktail']);
+    plate(k, 0, 'wagyu_steak');
+    expect(serve(k, 0, o.id).map((e) => e.type)).toEqual(['fine']);
+    expect(k.coins).toBe(100 - 2 * VIP_FINE);
+  });
+});
+
+describe('amphawa boats', () => {
+  it('x starts off the right edge, only goes down, faster as patience falls; at x < 0 the order leaves', () => {
+    const k = quiet('amphawa', 3);
+    const o = newOrder(k, 0, 'normal', ['moo_satay']);
+    expect(o.x).toBe(DRIFT_START_X);
+    expect(o.x).toBeGreaterThan(1280);
+    let prev = o.x, firstStep = 0, lastStep = 0;
+    let left = false;
+    for (let t = 0; t < o.patienceMax + 2 && !left; t += 0.1) {
+      const ev = tickKitchen(k, 0.1);
+      if (ev.some((e) => e.type === 'left' && e.orderId === o.id)) { left = true; break; }
+      const step = prev - o.x;
+      expect(step).toBeGreaterThan(0);
+      if (!firstStep) firstStep = step;
+      lastStep = step;
+      prev = o.x;
+    }
+    expect(left).toBe(true);
+    expect(lastStep).toBeGreaterThan(firstStep * 1.5);
+    expect(prev).toBeLessThan(200);
+    expect(boatAt(k, o.id)).toBeNull();
+  });
+
+  it('a serve to a boat that has left is refused and the plate stays', () => {
+    const k = quiet('amphawa', 3);
+    const o = newOrder(k, 0, 'normal', ['moo_satay']);
+    expect(boatAt(k, o.id)).toBe(o.x);
+    run(k, o.patienceMax + 1);
+    plate(k, 0, 'moo_satay');
+    expect(serve(k, 0, o.id)).toEqual([]);
+    expect(k.plates[0].parts).toHaveLength(2);
+  });
+});

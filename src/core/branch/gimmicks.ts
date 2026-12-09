@@ -1,0 +1,154 @@
+import { EPS } from '../config';
+import { createRng, pick, randInt } from '../rng';
+import { branchDish, type BranchDef } from './data';
+import { dishOfParts, newOrder, SPOTS, type Kitchen, type KitchenEvent, type Order } from './kitchen';
+import type { BranchLevelSpec } from './levels';
+
+/**
+ * Each branch's own twist (spec "กิมมิก"):
+ * - beach: a wave of 3–4 tourists mid-round, all after cooling drinks and soft serve,
+ * - kyoto: a hot dish served while it still steams earns a tip,
+ * - rooftop: VIP prices, shorter patience, the critic twice as often, mistakes cost coins,
+ * - amphawa: customers drift by on boats, faster as they get hungry, and leave off the left edge.
+ */
+export type GimmickState =
+  | { kind: 'wave'; at: number; warned: boolean; done: boolean }
+  | { kind: 'hot' }
+  | { kind: 'vip' }
+  | { kind: 'drift' };
+
+export const WAVE_FROM = 0.4;
+export const WAVE_TO = 0.6;
+export const WAVE_SIZE: readonly [number, number] = [3, 4];
+export const WAVE_WARN_SEC = 2;
+/** The wave can stand at two extra spots beside the usual four. */
+export const WAVE_SPOTS = SPOTS + 2;
+
+export const HOT_SEC = 6;
+export const HOT_TIP = 0.5;
+
+export const VIP_PRICE = 1.5;
+export const VIP_PATIENCE = 0.9;
+export const VIP_CRITIC = 2;
+/** Coins lost on a wrong serve or a burnt part thrown away. */
+export const VIP_FINE = 10;
+
+/** Where a boat comes in (off the right edge) and the edge it leaves by. */
+export const DRIFT_START_X = 1360;
+export const DRIFT_END_X = 0;
+/** A boat starts at this speed share and ends at 1 + DRIFT_ACCEL times it as patience runs out. */
+export const DRIFT_ACCEL = 1.5;
+/** Room kept between boats coming in. */
+export const DRIFT_GAP = 280;
+/** Px added round a boat's drop zone (it moves under the finger). */
+export const DRIFT_DROP_PAD = 60;
+/** The boss's boat stays moored here. */
+export const DRIFT_BOSS_X = 640;
+
+export function createGimmick(b: BranchDef, spec: BranchLevelSpec, seed: number): GimmickState {
+  switch (b.gimmick) {
+    case 'wave': {
+      const rng = createRng((seed ^ 0x3a7e) >>> 0);
+      return { kind: 'wave', at: spec.seconds * (WAVE_FROM + (WAVE_TO - WAVE_FROM) * rng()), warned: false, done: !!spec.boss };
+    }
+    case 'hot': return { kind: 'hot' };
+    case 'vip': return { kind: 'vip' };
+    case 'drift': return { kind: 'drift' };
+  }
+}
+
+export const gimmickPrice = (k: Kitchen, dish: string): number => branchDish(k.spec.branch, dish).price * (k.gimmick.kind === 'vip' ? VIP_PRICE : 1);
+export const gimmickPatience = (k: Kitchen): number => (k.gimmick.kind === 'vip' ? VIP_PATIENCE : 1);
+export const gimmickCriticChance = (g: GimmickState, base: number): number => (g.kind === 'vip' ? Math.min(1, base * VIP_CRITIC) : base);
+/** Coins a mistake costs here (rooftop only). */
+export const gimmickFine = (k: Kitchen): number => (k.gimmick.kind === 'vip' ? VIP_FINE : 0);
+
+/** A plate's parts changed: a finished hot dish starts to steam. */
+export function gimmickOnPlateReady(k: Kitchen, plate: number): void {
+  const p = k.plates[plate];
+  if (!p) return;
+  const dish = dishOfParts(k, p.parts);
+  p.hotLeft = k.gimmick.kind === 'hot' && dish && branchDish(k.spec.branch, dish).hot ? HOT_SEC : null;
+}
+
+/** The extra a plate earns as it is served (before it is cleared). */
+export function gimmickServeBonus(k: Kitchen, plate: number, dish: string): number {
+  const p = k.plates[plate];
+  if (k.gimmick.kind !== 'hot' || !p || p.hotLeft === null || p.hotLeft <= EPS) return 0;
+  return Math.round(gimmickPrice(k, dish) * HOT_TIP);
+}
+
+/** Speed of a boat now, in px/s: it reaches the left edge just as its patience runs out. */
+function boatSpeed(o: Order): number {
+  const v0 = (DRIFT_START_X - DRIFT_END_X) / (o.patienceMax * (1 + DRIFT_ACCEL / 2));
+  return v0 * (1 + DRIFT_ACCEL * (1 - o.patience / o.patienceMax));
+}
+
+/** A new order's starting place. */
+export function gimmickOnArrive(k: Kitchen, o: Order): void {
+  if (k.gimmick.kind !== 'drift') return;
+  o.x = o.kind === 'boss' ? DRIFT_BOSS_X : DRIFT_START_X;
+}
+
+/** Room for another boat to come in. */
+export function driftRoom(k: Kitchen): boolean {
+  if (k.gimmick.kind !== 'drift') return true;
+  return k.orders.every((o) => o.kind === 'boss' || o.x < DRIFT_START_X - DRIFT_GAP);
+}
+
+/** Customers in this branch leave by the clock (false: the boats leave by drifting off). */
+export const leavesByPatience = (k: Kitchen, o: Order): boolean => k.gimmick.kind !== 'drift' || o.kind === 'boss';
+
+export function gimmickTick(k: Kitchen, dt: number): KitchenEvent[] {
+  const g = k.gimmick;
+  const out: KitchenEvent[] = [];
+  if (g.kind === 'hot') {
+    for (const p of k.plates) if (p.hotLeft !== null) {
+      p.hotLeft -= dt;
+      if (p.hotLeft <= EPS) p.hotLeft = null;
+    }
+  } else if (g.kind === 'wave' && !g.done) {
+    if (!g.warned && k.time >= g.at - WAVE_WARN_SEC - EPS) {
+      g.warned = true;
+      out.push({ type: 'waveSoon' });
+    }
+    if (k.time >= g.at - EPS) {
+      g.done = true;
+      out.push({ type: 'wave' }, ...wave(k));
+    }
+  } else if (g.kind === 'drift') {
+    for (const o of [...k.orders]) {
+      if (o.kind === 'boss') continue;
+      o.x -= boatSpeed(o) * dt;
+      if (o.x < DRIFT_END_X) {
+        k.orders = k.orders.filter((x) => x !== o);
+        k.lost += 1;
+        k.combo = Math.floor(k.combo * k.stats.comboKeep);
+        out.push({ type: 'left', orderId: o.id });
+      }
+    }
+  }
+  return out;
+}
+
+/** The tourists rush in: 3–4 at once, each after one quick dish. */
+function wave(k: Kitchen): KitchenEvent[] {
+  const quick = k.spec.menu.filter((id) => branchDish(k.spec.branch, id).quick);
+  if (quick.length === 0) return [];
+  const n = randInt(k.rng, WAVE_SIZE[0], WAVE_SIZE[1]);
+  const out: KitchenEvent[] = [];
+  for (let i = 0; i < n; i++) {
+    let spot = -1;
+    for (let s = 0; s < WAVE_SPOTS && spot < 0; s++) if (!k.orders.some((o) => o.spot === s)) spot = s;
+    if (spot < 0) break;
+    const o = newOrder(k, spot, 'normal', [pick(k.rng, quick)]);
+    o.wave = true;
+    out.push({ type: 'arrive', orderId: o.id });
+  }
+  return out;
+}
+
+/** Where boat `orderId` is now, or null once it has left. */
+export function boatAt(k: Kitchen, orderId: number): number | null {
+  return k.orders.find((o) => o.id === orderId)?.x ?? null;
+}
