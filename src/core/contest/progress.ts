@@ -22,10 +22,14 @@ export interface ContestSave {
   wins: number;
   /** Fastest winning run; null before the first win. */
   bestMs: number | null;
+  /** Opened by the `?contest=1` test link (before level 250). */
+  open: boolean;
+  /** This run skipped rounds by the test link: winning it records no win and no time. */
+  jumped: boolean;
 }
 
 export const defaultContest = (): ContestSave => ({
-  seen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null,
+  seen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, open: false, jumped: false,
 });
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -45,11 +49,27 @@ export function parseContest(raw: unknown): ContestSave {
   if (typeof r.playing === 'boolean') out.playing = r.playing;
   if (isCount(r.wins)) out.wins = r.wins;
   if (isCount(r.bestMs) && r.bestMs > 0) out.bestMs = r.bestMs;
+  if (typeof r.open === 'boolean') out.open = r.open;
+  if (typeof r.jumped === 'boolean') out.jumped = r.jumped;
   return out;
 }
 
-export function contestUnlocked(save: { stars: Record<number, number | undefined> }): boolean {
-  return (save.stars[CONTEST_UNLOCK_LEVEL] ?? 0) > 0;
+export function contestUnlocked(save: { stars: Record<number, number | undefined>; contest?: ContestSave }): boolean {
+  return (save.stars[CONTEST_UNLOCK_LEVEL] ?? 0) > 0 || save.contest?.open === true;
+}
+
+/**
+ * The test link: `?contest=1` opens the contest on this device's save, `&round=N` jumps a run that
+ * has not started to round N. It never touches wins or the best time, and a jumped run's win
+ * records neither (see clearRound), so it cannot fake a ranking time.
+ */
+export function applyTestLink(c: ContestSave, params: URLSearchParams): ContestSave {
+  if (params.get('contest') !== '1') return c;
+  const out = { ...c, open: true };
+  const n = Number(params.get('round'));
+  const fresh = c.round === 1 && c.runMs === 0 && !c.playing;
+  if (fresh && Number.isInteger(n) && n > 1 && n <= CONTEST_ROUNDS) return { ...out, round: n as ContestRound, jumped: true };
+  return out;
 }
 
 /** The stations the player runs this round: plating always, plus one cook station per round after the first. */
@@ -69,12 +89,13 @@ function shuffled(seed: number): CookStation[] {
   return a;
 }
 
-const freshRun = (c: ContestSave, seed: number): ContestSave => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false });
+const freshRun = (c: ContestSave, seed: number): ContestSave => ({ ...c, round: 1, runMs: 0, order: shuffled(seed), playing: false, jumped: false });
 
 /** A round's three courses all served: on to the next round, or a win after round 5. */
 export function clearRound(c: ContestSave, roundMs: number, seed: number): { contest: ContestSave; won: boolean } {
   const runMs = c.runMs + Math.max(0, Math.round(roundMs));
   if (c.round < CONTEST_ROUNDS) return { contest: { ...c, round: (c.round + 1) as ContestRound, runMs, playing: false }, won: false };
+  if (c.jumped) return { contest: freshRun(c, seed), won: true };
   const bestMs = c.bestMs === null ? runMs : Math.min(c.bestMs, runMs);
   return { contest: freshRun({ ...c, wins: c.wins + 1, bestMs }, seed), won: true };
 }
@@ -91,6 +112,7 @@ export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave
   return {
     ...kept,
     seen: kept.seen || other.seen,
+    open: kept.open || other.open,
     wins: Math.max(kept.wins, other.wins),
     bestMs: times.length ? Math.min(...times) : null,
   };

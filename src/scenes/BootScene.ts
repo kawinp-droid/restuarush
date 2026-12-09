@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { centerView } from '../view/screen';
 import { setMusicMuted } from '../music';
 import { getSave, updateSave } from '../saveStore';
-import { resumeAfterClose } from '../core/contest/progress';
+import { applyTestLink, resumeAfterClose } from '../core/contest/progress';
 import { ASSET_KEYS } from '../assets';
 import { RASTER, rasterKeys } from '../view/art';
 import { isThemeKey, queueTheme } from '../view/themes';
@@ -80,6 +80,9 @@ export class BootScene extends Phaser.Scene {
       sfx('tap');
       // a contest round the app was closed in the middle of replays (no loss, its time not counted)
       if (getSave().contest.playing) updateSave((s) => ({ ...s, contest: resumeAfterClose(s.contest) }));
+      // ?contest=1(&round=N): open the contest on this device for testing (never a win or a time)
+      const link = new URLSearchParams(location.search);
+      if (link.get('contest') === '1') updateSave((s) => ({ ...s, contest: applyTestLink(s.contest, link) }));
       void syncShop(); // anything that failed to upload last time
       const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get('level') : null;
       if (dev) this.scene.start('Game', dev === 'endless' ? { mode: 'endless' } : { mode: 'challenge', level: Number(dev) });

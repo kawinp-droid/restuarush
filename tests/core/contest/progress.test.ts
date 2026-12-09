@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import {
-  clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, resumeAfterClose, roundSeed, startRound,
+  applyTestLink, clearRound, contestUnlocked, defaultContest, eliminate, leaveIsLoss, mergeContest, parseContest, playerStations, resumeAfterClose, roundSeed, startRound,
   type ContestSave,
 } from '../../../src/core/contest/progress';
 import { COOK_STATIONS } from '../../../src/core/contest/menu';
@@ -119,4 +119,37 @@ describe('leaving a round', () => {
     expect(roundSeed(c)).not.toBe(roundSeed(at(4, { order: c.order })));
     expect(roundSeed(c)).not.toBe(roundSeed(at(3, { order: ['pastry', 'sauce', 'protein', 'veg'] })));
   });
+});
+
+test('the test link opens the contest and sets the round but never a win', () => {
+  const locked = { stars: {} as Record<number, number>, contest: defaultContest() };
+  expect(contestUnlocked(locked)).toBe(false);
+  const c = applyTestLink(defaultContest(), new URLSearchParams('?contest=1&round=4'));
+  expect(contestUnlocked({ stars: {}, contest: c })).toBe(true);
+  expect(c.round).toBe(4);
+  expect(c.wins).toBe(0);
+  expect(c.bestMs).toBeNull();
+  // no link: nothing changes
+  expect(applyTestLink(defaultContest(), new URLSearchParams(''))).toEqual(defaultContest());
+});
+
+test('the test link does not move a run that has started', () => {
+  const started = { ...defaultContest(), round: 2 as const, runMs: 500000 };
+  expect(applyTestLink(started, new URLSearchParams('?contest=1&round=5')).round).toBe(2);
+  expect(applyTestLink({ ...defaultContest(), playing: true }, new URLSearchParams('?contest=1&round=5')).round).toBe(1);
+  expect(applyTestLink(defaultContest(), new URLSearchParams('?contest=1&round=9')).round).toBe(1);
+});
+
+test('winning a run that jumped rounds by the test link records no win and no time', () => {
+  const jumped = applyTestLink(defaultContest(), new URLSearchParams('?contest=1&round=5'));
+  const r = clearRound(jumped, 150000, 7);
+  expect(r.won).toBe(true);
+  expect(r.contest.wins).toBe(0);
+  expect(r.contest.bestMs).toBeNull();
+  expect(r.contest.round).toBe(1);
+  // the next, full run counts again
+  let c = r.contest;
+  for (let i = 0; i < 5; i++) c = clearRound(c, 100000, 7).contest;
+  expect(c.wins).toBe(1);
+  expect(c.bestMs).toBe(500000);
 });
