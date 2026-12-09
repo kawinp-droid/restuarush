@@ -43,6 +43,8 @@ export class ChefView {
     this.mood = m;
     this.body?.destroy();
     const img = contestImage(this.scene, 0, 0, `chef_${this.ticket.chef}_${m}`, CHEF_W, CHEF_H);
+    // the walking pictures face right: flip them while walking in (leftwards), not when leaving
+    if (m === 'walk' && !this.leaving && 'setFlipX' in img) (img as unknown as Phaser.GameObjects.Image).setFlipX(true);
     this.body = img as unknown as Phaser.GameObjects.GameObject & { destroy(): void };
     this.root.addAt(this.body, 0);
   }
