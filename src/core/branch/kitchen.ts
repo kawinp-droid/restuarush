@@ -1,0 +1,440 @@
+import { BOSS_BONUS, BOSS_PAY, BOSS_SPAWN, BOSS_TARGET, bossCourses } from '../boss';
+import { EPS, MAX_DT, TIP_RATE } from '../config';
+import { comboMultiplier, starsFor } from '../economy';
+import { createRng, pick, type Rng } from '../rng';
+import type { Stars } from '../types';
+import { BATCH_PORTIONS, BRANCHES, branchDish, type BranchDef, type StationDef } from './data';
+import type { BranchLevelSpec } from './levels';
+
+/**
+ * One round in a branch kitchen: stations cook parts, parts go on plates in any order, a finished
+ * plate is a dish, and dishes go to customers' orders. Pure logic; BranchScene draws it.
+ */
+export interface BranchStats {
+  /** Per station id: cook time is multiplied by this (upgrades make it smaller). */
+  cookMult: Record<string, number>;
+  /** Time before a done part burns is multiplied by this. */
+  burnMult: number;
+  plates: number;
+  tipMult: number;
+  patienceMult: number;
+  spawnMult: number;
+  /** Unused in branches for now (neon decor): kept so decor applies the same way. */
+  vipBonus: number;
+  /** Share of the combo kept when a customer walks out. */
+  comboKeep: number;
+}
+
+export const defaultBranchStats = (): BranchStats => ({ cookMult: {}, burnMult: 1, plates: 2, tipMult: 1, patienceMult: 1, spawnMult: 1, vipBonus: 0, comboKeep: 0 });
+
+export type SlotPhase = 'empty' | 'cooking' | 'needFlip' | 'ready' | 'burnt';
+export interface Slot {
+  part: string | null;
+  phase: SlotPhase;
+  /** Seconds in the current phase. */
+  t: number;
+  portions: number;
+  /** Grill: the side cooking now. */
+  side: 1 | 2;
+  /** Hold station: the lever is held down. */
+  held: boolean;
+}
+
+export interface Order {
+  id: number;
+  /** Picture key of who ordered. */
+  who: string;
+  /** Dishes still to bring. */
+  dishes: string[];
+  /** Every dish of the order (what it pays for). */
+  all: string[];
+  patience: number;
+  patienceMax: number;
+  kind: 'normal' | 'critic' | 'boss';
+  /** Boss: courses still to eat after this one's dish. */
+  coursesLeft: number;
+  /** Amphawa: the boat's x (design px). */
+  x: number;
+  /** Where the customer stands (0-3). */
+  spot: number;
+  /** Came in the beach wave. */
+  wave?: boolean;
+}
+
+export interface Plate {
+  parts: string[];
+  /** Kyoto: seconds left to serve the finished hot dish with a tip; null when not hot. */
+  hotLeft: number | null;
+}
+
+export type KitchenEvent =
+  | { type: 'arrive'; orderId: number }
+  | { type: 'served'; orderId: number; plate: number }
+  | { type: 'paid'; orderId: number; coins: number; combo: number }
+  | { type: 'left'; orderId: number; fine?: number }
+  | { type: 'fine'; orderId: number; coins: number }
+  | { type: 'ready' | 'burnt'; station: string; slot: number }
+  | { type: 'ruined'; plate: number }
+  | { type: 'course'; orderId: number; coins: number; left: number }
+  | { type: 'bossHungry'; orderId: number }
+  | { type: 'bossFull'; orderId: number; coins: number }
+  | { type: 'waveSoon' | 'wave' }
+  | { type: 'hotTip'; orderId: number; coins: number }
+  | { type: 'end'; coins: number; stars: Stars };
+
+export interface Kitchen {
+  def: BranchDef;
+  spec: BranchLevelSpec;
+  stats: BranchStats;
+  rng: Rng;
+  /** Seconds played. */
+  time: number;
+  seconds: number;
+  /** Coins for one star (bigger on a boss level). */
+  target: number;
+  coins: number;
+  combo: number;
+  /** Customers who walked out. */
+  lost: number;
+  orders: Order[];
+  stations: Record<string, Slot[]>;
+  plates: Plate[];
+  nextSpawnIn: number;
+  nextOrderId: number;
+  /** The critic walks in once this many seconds have been played (then null). */
+  criticAt: number | null;
+  boss: { total: number; phase: 'coming' | 'here' | 'full' } | null;
+  ended: boolean;
+  abandoned: boolean;
+}
+
+export const SPOTS = 4;
+export const FIRST_SPAWN_SEC = 1;
+/** Each part of an order beyond the first adds this share of the level's patience. */
+export const PATIENCE_PER_PART = 0.45;
+export const CRITIC_FROM_LEVEL = 15;
+export const CRITIC_CHANCE = 0.35;
+export const CRITIC_PAY = 3;
+/** Share of the dish's price lost to the critic: a wrong dish, or walking out. */
+export const CRITIC_FINE = 1;
+export const CRITIC_PATIENCE = 0.85;
+/** A boss course's patience, as a share of a one-dish order's. */
+export const BOSS_COURSE_PATIENCE = 1.3;
+export const PLATE_MAX = 4;
+
+const emptySlot = (): Slot => ({ part: null, phase: 'empty', t: 0, portions: 0, side: 1, held: false });
+
+export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: number): Kitchen {
+  const def = BRANCHES[spec.branch];
+  const rng = createRng(seed);
+  const stations: Record<string, Slot[]> = {};
+  for (const s of def.stations) {
+    stations[s.id] = Array.from({ length: s.slots }, emptySlot);
+    if (s.kind === 'shelf') stations[s.id].forEach((x, i) => Object.assign(x, { part: s.makes[i % s.makes.length], phase: 'ready' }));
+  }
+  const critRng = createRng((seed ^ 0xc41c) >>> 0);
+  const criticAt = !spec.boss && spec.level >= CRITIC_FROM_LEVEL && critRng() < CRITIC_CHANCE ? spec.seconds * (0.25 + 0.4 * critRng()) : null;
+  return {
+    def, spec, stats, rng, time: 0, seconds: spec.seconds,
+    target: spec.boss ? Math.round((spec.targetCoins * BOSS_TARGET) / 5) * 5 : spec.targetCoins,
+    coins: 0, combo: 0, lost: 0, orders: [], stations,
+    plates: Array.from({ length: Math.max(1, stats.plates) }, () => ({ parts: [], hotLeft: null })),
+    nextSpawnIn: FIRST_SPAWN_SEC, nextOrderId: 1, criticAt,
+    boss: spec.boss ? { total: bossCourses(spec.boss, spec.level), phase: 'coming' } : null,
+    ended: false, abandoned: false,
+  };
+}
+
+const stationDef = (k: Kitchen, id: string): StationDef | undefined => k.def.stations.find((s) => s.id === id);
+const cookSec = (k: Kitchen, s: StationDef): number => s.cookSec * (k.stats.cookMult[s.id] ?? 1);
+const burnSec = (k: Kitchen, s: StationDef): number | null => (s.burnSec === null ? null : s.burnSec * k.stats.burnMult);
+const slotOf = (k: Kitchen, station: string, slot: number): Slot | undefined => k.stations[station]?.[slot];
+
+/** What `input` turns into at `station`, or null when the station does not take it. */
+export function outputOf(k: Kitchen, station: string, input: string): string | null {
+  const s = stationDef(k, station);
+  if (!s) return null;
+  if (s.kind === 'fill' || s.kind === 'hold') return s.makes.includes(input) ? input : null;
+  if (s.kind === 'shelf') return null;
+  return k.def.parts.find((p) => p.from === station && p.input === input)?.id ?? null;
+}
+
+/**
+ * Put `input` in a station spot: a raw item on a grill/oven/batch, or (fill/hold) the part chosen to
+ * make. A hold lever starts held down.
+ */
+export function load(k: Kitchen, station: string, slot: number, input: string): boolean {
+  const s = stationDef(k, station);
+  const x = slotOf(k, station, slot);
+  if (k.ended || !s || !x || x.phase !== 'empty') return false;
+  const out = outputOf(k, station, input);
+  if (!out) return false;
+  Object.assign(x, { part: out, phase: 'cooking', t: 0, portions: 0, side: 1, held: s.kind === 'hold' });
+  return true;
+}
+
+/** Turn a grill part over once its first side is done. */
+export function flip(k: Kitchen, station: string, slot: number): boolean {
+  const x = slotOf(k, station, slot);
+  if (k.ended || !x || x.phase !== 'needFlip') return false;
+  Object.assign(x, { phase: 'cooking', t: 0, side: 2 });
+  return true;
+}
+
+/** Hold or let go of a hold lever; letting go before it is done spills it. */
+export function hold(k: Kitchen, station: string, slot: number, on: boolean): void {
+  const x = slotOf(k, station, slot);
+  if (!x || x.phase !== 'cooking' || stationDef(k, station)?.kind !== 'hold') return;
+  if (on) x.held = true;
+  else Object.assign(x, emptySlot());
+}
+
+/** Take a done part off a station (a portion from a batch); null when nothing is ready. */
+export function take(k: Kitchen, station: string, slot: number): string | null {
+  const s = stationDef(k, station);
+  const x = slotOf(k, station, slot);
+  if (k.ended || !s || !x || x.phase !== 'ready' || !x.part) return null;
+  const part = x.part;
+  if (s.kind === 'shelf') return part;
+  if (s.kind === 'batch') {
+    x.portions -= 1;
+    if (x.portions <= 0) Object.assign(x, emptySlot());
+    return part;
+  }
+  Object.assign(x, emptySlot());
+  return part;
+}
+
+/** Throw a burnt part away. */
+export function trash(k: Kitchen, station: string, slot: number): boolean {
+  const x = slotOf(k, station, slot);
+  if (k.ended || !x || x.phase !== 'burnt') return false;
+  Object.assign(x, emptySlot());
+  return true;
+}
+
+function counts(parts: readonly string[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const p of parts) m.set(p, (m.get(p) ?? 0) + 1);
+  return m;
+}
+
+/** `a` fits inside `b` as a multiset. */
+function within(a: readonly string[], b: readonly string[]): boolean {
+  const mb = counts(b);
+  for (const [p, n] of counts(a)) if ((mb.get(p) ?? 0) < n) return false;
+  return true;
+}
+
+const sameParts = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && within(a, b);
+
+/** The dish on the menu a set of parts makes exactly, or null. */
+export function dishOfParts(k: Kitchen, parts: readonly string[]): string | null {
+  if (parts.length === 0) return null;
+  return k.spec.menu.find((id) => sameParts(parts, branchDish(k.spec.branch, id).parts)) ?? null;
+}
+
+/** The parts fit no dish on the menu: the plate can only go in the bin. */
+export function partsRuined(k: Kitchen, parts: readonly string[]): boolean {
+  if (parts.length === 0) return false;
+  return !k.spec.menu.some((id) => within(parts, branchDish(k.spec.branch, id).parts));
+}
+
+export const plateDish = (k: Kitchen, plate: number): string | null => (k.plates[plate] ? dishOfParts(k, k.plates[plate].parts) : null);
+export const plateRuined = (k: Kitchen, plate: number): boolean => (k.plates[plate] ? partsRuined(k, k.plates[plate].parts) : false);
+
+/** Put a part on a plate. A wrong part is still put down (the plate is ruined); a ruined or full plate takes nothing. */
+export function addToPlate(k: Kitchen, plate: number, part: string): boolean {
+  const p = k.plates[plate];
+  if (k.ended || !p || p.parts.length >= PLATE_MAX || partsRuined(k, p.parts)) return false;
+  p.parts.push(part);
+  p.hotLeft = null;
+  plateChanged(k, plate);
+  return true;
+}
+
+/** Hook for gimmicks when a plate's parts change (Kyoto's steam starts on a finished hot dish). */
+function plateChanged(k: Kitchen, plate: number): void {
+  void k; void plate;
+}
+
+export function binPlate(k: Kitchen, plate: number): void {
+  const p = k.plates[plate];
+  if (p) Object.assign(p, { parts: [], hotLeft: null });
+}
+
+const orderPrice = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + branchDish(k.spec.branch, id).price, 0);
+
+function payout(k: Kitchen, base: number, frac: number): number {
+  const tip = base * TIP_RATE * frac * k.stats.tipMult;
+  return Math.round((base + tip) * comboMultiplier(k.combo));
+}
+
+/**
+ * Hand the dish on `plate` to an order. Refused (no events) when the plate is not a finished dish
+ * or the order does not want it; the critic also fines a wrong dish.
+ */
+export function serve(k: Kitchen, plate: number, orderId: number): KitchenEvent[] {
+  const o = k.orders.find((x) => x.id === orderId);
+  const dish = plateDish(k, plate);
+  if (k.ended || !o || !dish) return [];
+  const i = o.dishes.indexOf(dish);
+  if (i < 0) {
+    if (o.kind !== 'critic') return [];
+    const fine = Math.round(branchDish(k.spec.branch, dish).price * CRITIC_FINE);
+    k.coins = Math.max(0, k.coins - fine);
+    return [{ type: 'fine', orderId, coins: fine }];
+  }
+  o.dishes.splice(i, 1);
+  binPlate(k, plate);
+  const out: KitchenEvent[] = [{ type: 'served', orderId, plate }];
+  if (o.kind === 'boss') return [...out, ...bossAte(k, o, dish)];
+  if (o.dishes.length > 0) return out;
+  k.combo += 1;
+  const coins = Math.round(payout(k, orderPrice(k, o.all), o.patience / o.patienceMax) * (o.kind === 'critic' ? CRITIC_PAY : 1));
+  k.coins += coins;
+  k.orders = k.orders.filter((x) => x !== o);
+  out.push({ type: 'paid', orderId, coins, combo: k.combo });
+  return out;
+}
+
+function bossAte(k: Kitchen, o: Order, dish: string): KitchenEvent[] {
+  k.combo += 1;
+  const coins = Math.round(payout(k, orderPrice(k, [dish]), o.patience / o.patienceMax) * BOSS_PAY);
+  k.coins += coins;
+  if (o.coursesLeft > 1) {
+    o.coursesLeft -= 1;
+    nextCourse(k, o);
+    return [{ type: 'course', orderId: o.id, coins, left: o.coursesLeft }];
+  }
+  o.coursesLeft = 0;
+  k.boss!.phase = 'full';
+  const bonus = Math.round(k.target * BOSS_BONUS);
+  k.coins += bonus;
+  k.orders = k.orders.filter((x) => x !== o);
+  return [{ type: 'course', orderId: o.id, coins, left: 0 }, { type: 'bossFull', orderId: o.id, coins: bonus }];
+}
+
+const partCount = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + branchDish(k.spec.branch, id).parts.length, 0);
+const patienceFor = (k: Kitchen, dishes: readonly string[]): number => k.spec.patienceSec * k.stats.patienceMult * (1 + PATIENCE_PER_PART * (partCount(k, dishes) - 1));
+
+function nextCourse(k: Kitchen, o: Order): void {
+  const d = pick(k.rng, k.spec.menu);
+  o.dishes = [d];
+  o.all = [d];
+  o.patienceMax = patienceFor(k, [d]) * BOSS_COURSE_PATIENCE;
+  o.patience = o.patienceMax;
+}
+
+const freeSpot = (k: Kitchen): number => {
+  for (let i = 0; i < SPOTS; i++) if (!k.orders.some((o) => o.spot === i)) return i;
+  return -1;
+};
+
+/** A new customer in `spot` with an order drawn from the menu. */
+export function newOrder(k: Kitchen, spot: number, kind: Order['kind'], dishes?: string[]): Order {
+  const n = k.spec.maxDishes === 2 && k.rng() < 0.5 ? 2 : 1;
+  const ds = dishes ?? Array.from({ length: n }, () => pick(k.rng, k.spec.menu));
+  const who = kind === 'critic' ? 'critic' : pick(k.rng, k.def.customers);
+  const patienceMax = patienceFor(k, ds) * (kind === 'critic' ? CRITIC_PATIENCE : 1);
+  const o: Order = { id: k.nextOrderId++, who, dishes: [...ds], all: [...ds], patience: patienceMax, patienceMax, kind, coursesLeft: 0, x: 0, spot };
+  k.orders.push(o);
+  return o;
+}
+
+function trySpawn(k: Kitchen, events: KitchenEvent[]): void {
+  if (k.nextSpawnIn > EPS) return;
+  const spot = freeSpot(k);
+  if (spot < 0) return;
+  const pace = k.spec.spawnSec * k.stats.spawnMult;
+  if (k.boss?.phase === 'coming') {
+    const o = newOrder(k, spot, 'boss', []);
+    o.who = `boss_${k.spec.boss}`;
+    o.coursesLeft = k.boss.total;
+    nextCourse(k, o);
+    k.boss.phase = 'here';
+    k.nextSpawnIn = pace;
+    events.push({ type: 'arrive', orderId: o.id });
+    return;
+  }
+  const critic = k.criticAt !== null && k.time >= k.criticAt - EPS;
+  if (critic) k.criticAt = null;
+  const o = newOrder(k, spot, critic ? 'critic' : 'normal');
+  k.nextSpawnIn = pace * (k.boss?.phase === 'here' ? BOSS_SPAWN : 1) * (0.75 + 0.5 * k.rng());
+  events.push({ type: 'arrive', orderId: o.id });
+}
+
+function tickStation(k: Kitchen, s: StationDef, slot: Slot, i: number, dt: number, events: KitchenEvent[]): void {
+  if (slot.phase === 'empty' || s.kind === 'shelf') return;
+  if (slot.phase === 'cooking' && s.kind === 'hold' && !slot.held) return;
+  slot.t += dt;
+  const cook = cookSec(k, s);
+  const burn = burnSec(k, s);
+  if (slot.phase === 'cooking' && slot.t >= cook - EPS) {
+    slot.t -= cook;
+    if (s.kind === 'grill' && slot.side === 1) {
+      slot.phase = 'needFlip';
+      return;
+    }
+    slot.phase = 'ready';
+    if (s.kind === 'batch') slot.portions = BATCH_PORTIONS;
+    if (s.kind === 'hold') slot.held = false;
+    slot.t = 0;
+    events.push({ type: 'ready', station: s.id, slot: i });
+    return;
+  }
+  if ((slot.phase === 'needFlip' || slot.phase === 'ready') && burn !== null && (s.kind === 'grill' || s.kind === 'oven') && slot.t >= burn - EPS) {
+    slot.phase = 'burnt';
+    slot.t = 0;
+    events.push({ type: 'burnt', station: s.id, slot: i });
+  }
+}
+
+export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
+  if (k.ended) return [];
+  const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
+  const events: KitchenEvent[] = [];
+  k.time = Math.min(k.seconds, k.time + dt);
+  for (const s of k.def.stations) k.stations[s.id].forEach((slot, i) => tickStation(k, s, slot, i, dt, events));
+  for (const o of [...k.orders]) {
+    o.patience = Math.max(0, o.patience - dt);
+    if (o.patience > EPS) continue;
+    k.combo = Math.floor(k.combo * k.stats.comboKeep);
+    if (o.kind === 'boss') {
+      // too slow: hungrier again, and a new course
+      o.coursesLeft = Math.min(k.boss!.total, o.coursesLeft + 1);
+      nextCourse(k, o);
+      events.push({ type: 'bossHungry', orderId: o.id });
+      continue;
+    }
+    k.orders = k.orders.filter((x) => x !== o);
+    k.lost += 1;
+    if (o.kind === 'critic') {
+      const fine = Math.round(orderPrice(k, o.dishes) * CRITIC_FINE);
+      k.coins = Math.max(0, k.coins - fine);
+      events.push({ type: 'left', orderId: o.id, fine });
+    } else events.push({ type: 'left', orderId: o.id });
+  }
+  k.nextSpawnIn -= dt;
+  trySpawn(k, events);
+  if (k.time >= k.seconds - EPS) {
+    k.ended = true;
+    events.push({ type: 'end', coins: k.coins, stars: roundStars(k) });
+  }
+  return events;
+}
+
+/** Stars at the end: none on a boss level until the boss is full, then at least one. */
+export function roundStars(k: Kitchen): Stars {
+  if (k.abandoned) return 0;
+  const stars = starsFor(k.coins, k.target, k.lost);
+  if (!k.boss) return stars;
+  return k.boss.phase === 'full' ? (Math.max(1, stars) as Stars) : 0;
+}
+
+/** Walked out mid-round: the round ends with nothing earned and nothing to record. */
+export function abandonRound(k: Kitchen): void {
+  k.ended = true;
+  k.abandoned = true;
+  k.coins = 0;
+}
