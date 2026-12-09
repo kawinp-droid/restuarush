@@ -1,3 +1,4 @@
+import { allBranchStars, type BranchesSave } from '../branch/progress';
 import { createRng } from '../rng';
 import { COOK_STATIONS, type CookStation, type Station } from './menu';
 
@@ -67,8 +68,9 @@ export function parseContest(raw: unknown): ContestSave {
   return out;
 }
 
-export function contestUnlocked(save: { stars: Record<number, number | undefined>; contest?: ContestSave }): boolean {
-  const stars = Object.values(save.stars).reduce<number>((a, b) => a + (b ?? 0), 0);
+/** Stars in all: the main shop's and every branch's. */
+export function contestUnlocked(save: { stars: Record<number, number | undefined>; contest?: ContestSave; branches?: BranchesSave }): boolean {
+  const stars = Object.values(save.stars).reduce<number>((a, b) => a + (b ?? 0), 0) + allBranchStars(save);
   // `seen`: the invitation was already shown, so a shop let in by an older rule keeps its place
   return stars >= CONTEST_UNLOCK_STARS || save.contest?.open === true || save.contest?.seen === true;
 }

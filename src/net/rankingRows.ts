@@ -1,3 +1,4 @@
+import { allBranchStars } from '../core/branch/progress';
 import type { SaveData } from '../core/save';
 
 export type Board = 'challenge' | 'endless' | 'contest';
@@ -5,8 +6,9 @@ export type Board = 'challenge' | 'endless' | 'contest';
 /** One shop as stored in the `shops` table (without id / updated_at). */
 export interface ShopRow { name: string; stars: number; best_level: number; endless_total: number; avatar: string | null; contest_ms: number | null }
 
+/** Main-shop stars plus every branch's. */
 export function totalStars(save: SaveData): number {
-  return Object.values(save.stars).reduce<number>((a, b) => a + (b ?? 0), 0);
+  return Object.values(save.stars).reduce<number>((a, b) => a + (b ?? 0), 0) + allBranchStars(save);
 }
 
 /** Highest Challenge level cleared with at least one star (0 when none). */
