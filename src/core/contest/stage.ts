@@ -4,6 +4,7 @@ import {
 } from './config';
 import { COOK_STATIONS, component, dishFor, type ChefId, type CookStation, type Course, type DishDef, type Station } from './menu';
 import type { ContestRound } from './progress';
+import { teammatesTick } from './teammates';
 
 /**
  * One stage of the chef contest: one course, two head chefs calling tickets for their dish. Parts are
@@ -84,8 +85,8 @@ function loseHat(s: StageState, ev: StageEvent[]): void {
   }
 }
 
-/** Advance the stage by `dt` seconds (teammates included, see teammatesTick). */
-export function tickStage(s: StageState, dt: number, team?: (s: StageState, dt: number) => void): StageEvent[] {
+/** Advance the stage by `dt` seconds, teammates included (core/contest/teammates). */
+export function tickStage(s: StageState, dt: number): StageEvent[] {
   if (s.ended) return [];
   const ev: StageEvent[] = [];
   s.elapsed += dt;
@@ -129,7 +130,7 @@ export function tickStage(s: StageState, dt: number, team?: (s: StageState, dt: 
     s.nextTicketIn = TICKET_GAP_SEC;
   }
 
-  team?.(s, dt);
+  teammatesTick(s, dt);
 
   if (s.timeLeft <= 0 && !s.ended) {
     s.timeLeft = 0;

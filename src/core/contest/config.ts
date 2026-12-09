@@ -21,3 +21,5 @@ export const PATIENCE_SEC: Record<Course, number> = { appetizer: 40, main: 60, d
 export const SLOTS_PER_STATION = 2;
 /** Ready pieces of one part that may wait on the pass. */
 export const SHELF_CAP = 3;
+/** A teammate waits this long before starting each part (the player is quicker). */
+export const TEAM_DELAY_SEC = 1.0;
