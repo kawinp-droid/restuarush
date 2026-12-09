@@ -140,7 +140,7 @@ export class ContestScene extends Phaser.Scene {
       this.add2(tm);
       this.tweens.add({ targets: tm, y: TEAM_Y - 5, duration: 600 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       this.add2(text(this, x, TEAM_Y + 64, tx(`contest.station.${st}`), 18, TXT.soft, true).setStroke('#2a1430', 4));
-      this.bubbles.push(this.add2(this.bubble(x, TEAM_Y - 68)));
+      this.bubbles.push(this.add2(this.bubble(x, TEAM_Y - 30)));
     });
 
     // the pass: every cooked part today's two dishes use, with how many are ready
