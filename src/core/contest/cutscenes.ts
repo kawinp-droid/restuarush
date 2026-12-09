@@ -148,7 +148,7 @@ const AS_OPENING: Shot[] = [
   // 8. the judges' table lights up: the three legends, one after another
   {
     bg: 'as_bg_judges',
-    layers: CHEFS.map((c, i) => ({ key: `as_chef_${c}_idle`, from: { x: 380 + i * 260, y: 760 }, to: { x: 380 + i * 260, y: 430 }, w: 200, h: 300, delay: i * 0.7 })),
+    layers: CHEFS.map((c, i) => ({ key: `as_chef_${c}_idle`, from: { x: 370 + i * 270, y: 820 }, to: { x: 370 + i * 270, y: 380 }, w: 250, h: 360, delay: i * 0.7 })),
     say: { who: '', textKey: 'contest.as.cut.judges' },
     sec: 3.4,
   },

@@ -182,7 +182,7 @@ export class ContestScene extends Phaser.Scene {
     // HUD
     const hudBg = this.add2(this.add.graphics());
     hudBg.fillStyle(0x1b1028, 0.88).fillRect(FULL.x, 0, FULL.w, 64);
-    this.add2(text(this, 20, 32, `${tx('contest.hud.round', { n: s.round })} · ${tx(`contest.course.${s.course}`)}`, 28, TXT.gold, true).setOrigin(0, 0.5));
+    this.add2(text(this, 20, 32, `${this.mode === 'allStar' ? 'All Star · ' : ''}${tx('contest.hud.round', { n: s.round })} · ${tx(`contest.course.${s.course}`)}`, 28, TXT.gold, true).setOrigin(0, 0.5));
     const time = this.add2(text(this, W / 2, 32, '', 36, '#ffffff', true));
     const served = this.add2(text(this, 900, 32, '', 28, TXT.good, true));
     const hats = this.add2(this.add.container(1050, 32));
