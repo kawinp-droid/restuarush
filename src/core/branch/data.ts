@@ -243,7 +243,14 @@ const amphawa: BranchDef = {
   customers: custs('amphawa'),
 };
 
-export const BRANCHES: Record<BranchId, BranchDef> = { beach, kyoto, rooftop, amphawa };
+/**
+ * Dish prices per branch (the star targets follow, so stars stay as hard; only the coins grow).
+ * Amphawa, the hardest to serve (boats drift past), pays the most: half again.
+ */
+export const BRANCH_PRICE_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.5 };
+const priced = (b: BranchDef): BranchDef => ({ ...b, dishes: b.dishes.map((d) => ({ ...d, price: d.price * BRANCH_PRICE_MULT[b.id] })) });
+
+export const BRANCHES: Record<BranchId, BranchDef> = { beach: priced(beach), kyoto: priced(kyoto), rooftop: priced(rooftop), amphawa: priced(amphawa) };
 
 export const isBranchId = (v: unknown): v is BranchId => (BRANCH_IDS as readonly unknown[]).includes(v);
 

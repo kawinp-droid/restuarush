@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { BRANCHES, BRANCH_IDS, branchDish, branchPart, ICE, isPart, itemArt, potItems, stationOf, trayItems } from '../../../src/core/branch/data';
+import { BRANCHES, BRANCH_IDS, BRANCH_PRICE_MULT, PART_PRICE, branchDish, branchPart, ICE, isPart, itemArt, potItems, stationOf, trayItems } from '../../../src/core/branch/data';
 
 describe('branch data', () => {
   it('gates and prices come from the user docs', () => {
     expect(BRANCH_IDS.map((b) => [BRANCHES[b].unlockLevel, BRANCHES[b].cost]))
       .toEqual([[150, 120000], [200, 150000], [250, 200000], [300, 250000]]);
+  });
+
+  it('Amphawa, the hardest branch, pays the most per part, by half again', () => {
+    expect(BRANCH_PRICE_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.5 });
+    expect(branchDish('amphawa', 'moo_satay').price).toBe(PART_PRICE * 2 * 1.5);
+    expect(branchDish('beach', 'fish_chips').price).toBe(PART_PRICE * 3);
   });
 
   it.each(BRANCH_IDS)('%s has 9 dishes of 1-4 parts, all parts known', (b) => {

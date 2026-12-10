@@ -39,6 +39,41 @@ export const BIN_H = 160;
 export const TABLE_TOP = 462;
 export const TABLE_BOTTOM = 590;
 
+/** Where things go up and down the screen. Every branch uses the numbers above except Amphawa (below). */
+export interface BranchGeo {
+  counterY: number; kitchenY: number; machineTop: number; blockTop: number; blockBottom: number; machineBottom: number;
+  slotY: number; binY: number; binH: number; tableTop: number; tableBottom: number;
+  /** Height of a tray in the two-row sauce box. */
+  sauceH: number;
+  /** Largest radius of a cook spot. */
+  slotR: number;
+  /** Station name size. */
+  label: number;
+  /** Customers: where they stand, their order bubble, and the size of a boat and its passenger. */
+  custY: number; bubbleY: number; boatScale: number;
+}
+
+const BASE_GEO: BranchGeo = {
+  counterY: COUNTER_Y, kitchenY: KITCHEN_Y, machineTop: MACHINE_TOP, blockTop: BLOCK_TOP, blockBottom: BLOCK_BOTTOM, machineBottom: MACHINE_BOTTOM,
+  slotY: SLOT_Y, binY: BIN_Y, binH: BIN_H, tableTop: TABLE_TOP, tableBottom: TABLE_BOTTOM, sauceH: 92, slotR: 48, label: 15,
+  custY: 318, bubbleY: 166, boatScale: 1,
+};
+
+/**
+ * Amphawa has the most stations, so on a phone they came out small while the river took half the
+ * screen: its shop counter sits ~100 px higher (a narrower river, smaller boats) and everything below
+ * grows into the room: taller machines, bigger cook spots, trays that show more of themselves.
+ */
+const UP = 104;
+const AMPHAWA_GEO: BranchGeo = {
+  ...BASE_GEO,
+  counterY: COUNTER_Y - UP, kitchenY: KITCHEN_Y - UP, machineTop: MACHINE_TOP - UP, blockTop: BLOCK_TOP - UP,
+  machineBottom: 540, slotY: SLOT_Y - 90, binY: 650, binH: 200, tableTop: TABLE_TOP - UP, tableBottom: 540,
+  sauceH: 110, slotR: 58, label: 18, custY: 216, bubbleY: 104, boatScale: 0.85,
+};
+
+export const branchGeo = (b: BranchId): BranchGeo => (b === 'amphawa' ? AMPHAWA_GEO : BASE_GEO);
+
 const BIN_STEP = 104;
 /** A tray is never wider than this, however wide its counter. */
 const BIN_MAX = 132;
@@ -57,13 +92,14 @@ export interface Box { x: number; y: number; w: number; h: number }
  */
 export interface StationStand { st: StationDef; x: number; w: number; bins: Bin[]; slots: Spot[]; machine: Box | null; machines: Box[] }
 export interface PlateTable { x: number; w: number; bins: Bin[]; plates: Spot[]; trash: Spot & { h: number }; top: number; bottom: number; binW: number }
-export interface BranchLayout { stations: StationStand[]; table: PlateTable; binW: number; scale: number }
+export interface BranchLayout { stations: StationStand[]; table: PlateTable; binW: number; scale: number; geo: BranchGeo }
 
 const plateGrid = (n: number): { cols: number; rows: number } => (n > 2 ? { cols: 2, rows: 2 } : { cols: Math.max(1, n), rows: 1 });
 
 /** Lay out branch `b` with `plates` plates and `slots` spots per station across the visible width `left`..`right`. */
 export function branchLayout(b: BranchId, plates: number, left: number, right: number, slots: Record<string, number> = {}): BranchLayout {
   const def = BRANCHES[b];
+  const g = branchGeo(b);
   const sauces = binsOf(b, 'plates');
   const grid = plateGrid(plates);
   const spotsOf = (st: StationDef): number => slots[st.id] ?? st.slots;
@@ -108,22 +144,22 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
     const items = binsOf(b, id);
     // the trays spread over their whole counter, as wide as it allows
     const step = Math.min(BIN_MAX, (w - PAD * 2) / Math.max(1, items.length));
-    const bins = row(items.length, cx, step).map((bx, j) => ({ item: items[j], x: bx, y: BIN_Y, w: step - 8, h: BIN_H }));
+    const bins = row(items.length, cx, step).map((bx, j) => ({ item: items[j], x: bx, y: g.binY, w: step - 8, h: g.binH }));
     const n = spotsOf(st);
     if (st.kind === 'batch') {
       const mStep = (w - PAD * 2) / n;
       const xs = row(n, cx, mStep);
       return {
         st, x: sx, w, bins,
-        slots: xs.map((mx) => ({ x: mx, y: SLOT_Y })),
+        slots: xs.map((mx) => ({ x: mx, y: g.slotY })),
         machine: null,
-        machines: xs.map((mx) => ({ x: mx, y: (MACHINE_TOP + MACHINE_BOTTOM) / 2, w: mStep - 6, h: MACHINE_BOTTOM - MACHINE_TOP })),
+        machines: xs.map((mx) => ({ x: mx, y: (g.machineTop + g.machineBottom) / 2, w: mStep - 6, h: g.machineBottom - g.machineTop })),
       };
     }
-    const slotY = SLOT_Y;
+    const slotY = g.slotY;
     const slotStep = Math.min(SLOT_STEP * scale, (w - PAD * 2) / n);
-    const bottom = MACHINE_BOTTOM;
-    const machine: Box = { x: cx, y: (MACHINE_TOP + bottom) / 2, w: w - 8, h: bottom - MACHINE_TOP };
+    const bottom = g.machineBottom;
+    const machine: Box = { x: cx, y: (g.machineTop + bottom) / 2, w: w - 8, h: bottom - g.machineTop };
     return { st, x: sx, w, bins, slots: row(n, cx, slotStep).map((spx) => ({ x: spx, y: slotY })), machine, machines: [] };
   }));
   const { x: px, w: pw } = placed.get('plates')!;
@@ -132,11 +168,11 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   const binXs = row(binCols + extra, pcx, sStep);
   // two rows of trays: shorter ones, under a shorter plate tray
   // both rows wholly on screen, so the bottom one is as easy to tap as the top one
-  const smallH = 92;
-  const binYs = binRows > 1 ? [H - smallH * 1.5 - 12, H - smallH / 2 - 6] : [BIN_Y];
-  const bottom = binRows > 1 ? binYs[0] - smallH / 2 - 6 : TABLE_BOTTOM;
+  const smallH = g.sauceH;
+  const binYs = binRows > 1 ? [H - smallH * 1.5 - 12, H - smallH / 2 - 6] : [g.binY];
+  const bottom = binRows > 1 ? binYs[0] - smallH / 2 - 6 : g.tableBottom;
   // and the plate tray rises over its counter a little (as a tall machine does) to keep the plates big
-  const top = Math.min(TABLE_TOP, bottom - 110);
+  const top = Math.min(g.tableTop, bottom - 110);
   const stepX = Math.min(PLATE_STEP * scale, (pw - PAD * 2) / grid.cols);
   const ys = grid.rows > 1 ? [top + (bottom - top) * 0.28, top + (bottom - top) * 0.72] : [(top + bottom) / 2];
   const platesAt: Spot[] = [];
@@ -145,14 +181,15 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
     stations,
     table: {
       x: px, w: pw,
-      bins: sauces.map((item, j) => ({ item, x: binXs[j % binCols], y: binYs[Math.floor(j / binCols)], w: sStep - 8, h: binRows > 1 ? smallH : BIN_H })),
+      bins: sauces.map((item, j) => ({ item, x: binXs[j % binCols], y: binYs[Math.floor(j / binCols)], w: sStep - 8, h: binRows > 1 ? smallH : g.binH })),
       plates: platesAt.slice(0, Math.max(1, plates)),
       top,
       bottom,
-      trash: trashInBox ? { x: binXs[binCols - 1], y: binYs[1], h: smallH } : { x: binXs[binXs.length - 1], y: BIN_Y, h: BIN_H },
+      trash: trashInBox ? { x: binXs[binCols - 1], y: binYs[1], h: smallH } : { x: binXs[binXs.length - 1], y: g.binY, h: g.binH },
       binW: sStep - 8,
     },
     binW: binStep - 6,
     scale,
+    geo: g,
   };
 }

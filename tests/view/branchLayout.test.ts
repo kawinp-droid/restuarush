@@ -1,8 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCH_IDS, BRANCHES } from '../../src/core/branch/data';
-import { BIN_H, BIN_Y, branchLayout } from '../../src/view/branchLayout';
+import { BIN_H, BIN_Y, branchGeo, branchLayout } from '../../src/view/branchLayout';
+import { H } from '../../src/view/layout';
 
 describe('branch kitchen layout', () => {
+  it('Amphawa: less water, bigger machines, spots and trays (phones)', () => {
+    const am = branchGeo('amphawa');
+    const be = branchGeo('beach');
+    expect(be).toMatchObject({ counterY: 404, binY: BIN_Y, binH: BIN_H });
+    expect(be.counterY - am.counterY).toBeGreaterThanOrEqual(90);
+    const a = branchLayout('amphawa', 2, -139, 1419);
+    const b = branchLayout('beach', 2, -139, 1419);
+    const tallest = (l: typeof a) => Math.max(...l.stations.flatMap((s) => (s.machine ? [s.machine] : s.machines)).map((m) => m.h));
+    expect(tallest(a)).toBeGreaterThan(tallest(b) + 20);
+    expect(a.geo.slotR).toBeGreaterThan(b.geo.slotR);
+    // a tray shows more of itself above the screen's foot
+    const shown = (l: typeof a) => Math.min(...l.stations.flatMap((s) => s.bins).map((x) => H - (x.y - x.h / 2)));
+    expect(shown(a)).toBeGreaterThan(shown(b) + 40);
+    // the sauce box: both rows on screen, taller than before
+    for (const x of a.table.bins) expect(x.y + x.h / 2).toBeLessThanOrEqual(H);
+    expect(a.table.bins[0].h).toBeGreaterThanOrEqual(104);
+    expect(a.geo.custY).toBeLessThan(b.geo.custY);
+  });
+
+
   it('every bin of the branch is drawn once: under its own station, or in the sauce box', () => {
     for (const b of BRANCH_IDS) {
       const l = branchLayout(b, 2, 0, 1280);
@@ -32,7 +53,7 @@ describe('branch kitchen layout', () => {
             expect(s.machine !== null || s.machines.length > 0 || s.st.id === 'dessert_case').toBe(true);
           }
           expect(l.table.plates).toHaveLength(n);
-          expect(Math.abs(l.table.trash.y - BIN_Y)).toBeLessThan(BIN_H / 2);
+          expect(Math.abs(l.table.trash.y - l.geo.binY)).toBeLessThan(l.geo.binH / 2);
           expect(l.binW).toBeGreaterThan(50);
         }
       }
