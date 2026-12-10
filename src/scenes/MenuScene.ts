@@ -11,6 +11,7 @@ import { highestUnlockedLevel } from '../core/save';
 import { burgerStack } from '../view/items';
 import { showCheckin } from '../view/checkinPopup';
 import { showContestIntro } from '../view/contestPopup';
+import { showPastPrize } from '../view/prizePopup';
 import { activeMode, contestUnlocked } from '../core/contest/progress';
 import { branchesOpen } from '../core/branch/progress';
 import { avatarFace } from '../view/avatar';
@@ -97,7 +98,9 @@ export class MenuScene extends Phaser.Scene {
       return !v.musicMuted;
     }, !save.musicMuted);
     // once a day: the check-in reward (after the shop has a name)
-    const checkin = () => { if (save.shopName !== null) showCheckin(this, (coins) => coinLabel.setText(String(coins))); };
+    const showDaily = () => { if (save.shopName !== null) showCheckin(this, (coins) => coinLabel.setText(String(coins))); };
+    // a champion from before the prize money gets it first (v0.7.5), then the check-in
+    const checkin = () => { if (!showPastPrize(this, (coins) => { coinLabel.setText(String(coins)); showDaily(); })) showDaily(); };
     // the contest invitation comes once, before the check-in
     if (contestOpen && !save.contest.seen) showContestIntro(this, () => this.scene.start('ContestHub', {}), checkin);
     else checkin();

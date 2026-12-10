@@ -1,5 +1,6 @@
 import { allBranchStars, type BranchesSave } from '../branch/progress';
 import { createRng } from '../rng';
+import { CONTEST_PRIZE, type ContestPrize } from './config';
 import { COOK_STATIONS, type CookStation, type Station } from './menu';
 
 export type ContestRound = 1 | 2 | 3 | 4 | 5;
@@ -35,7 +36,7 @@ export interface ContestRun {
   attemptMs: number;
   /** The last run ended because the app was closed after a lost hat (the hub says so once). */
   lostOnClose: boolean;
-  /** v0.7.4: this mode's champion prize money has been paid (once per mode, on the first real win). */
+  /** v0.7.4: this mode's first champion prize has been paid (later wins pay the smaller prize). */
   prizePaid: boolean;
 }
 
@@ -180,14 +181,14 @@ export const restartRun = <T extends ContestRun>(c: T, seed: number): T => fresh
 
 /**
  * A round's three courses all served: on to the next round, or a win after round 5. A real win pays
- * `prize` coins the first time only (`prizePaid`); a jumped run's win pays nothing.
+ * `prize.first` the first time (`prizePaid`) and `prize.again` after that; a jumped run's win pays nothing.
  */
-export function clearRound<T extends ContestRun>(c: T, roundMs: number, seed: number, prize = 0): { contest: T; won: boolean; prize: number } {
+export function clearRound<T extends ContestRun>(c: T, roundMs: number, seed: number, prize: ContestPrize = { first: 0, again: 0 }): { contest: T; won: boolean; prize: number } {
   const runMs = c.runMs + Math.max(0, Math.round(roundMs));
   if (c.round < CONTEST_ROUNDS) return { contest: { ...c, round: (c.round + 1) as ContestRound, runMs, playing: false, hatLost: false }, won: false, prize: 0 };
   if (c.jumped) return { contest: freshRun(c, seed), won: true, prize: 0 };
   const bestMs = c.bestMs === null ? runMs : Math.min(c.bestMs, runMs);
-  const paid = c.prizePaid ? 0 : prize;
+  const paid = c.prizePaid ? prize.again : prize.first;
   return { contest: freshRun({ ...c, wins: c.wins + 1, bestMs, prizePaid: true }, seed), won: true, prize: paid };
 }
 
@@ -223,6 +224,28 @@ export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave
     allStarOpen: kept.allStarOpen || other.allStarOpen,
     allStar: { ...kept.allStar, wins: Math.max(kept.allStar.wins, other.allStar.wins), bestMs: bestOf(kept.allStar.bestMs, other.allStar.bestMs), prizePaid: kept.allStar.prizePaid || other.allStar.prizePaid },
   };
+}
+
+export interface PastPrize { mode: ContestMode; coins: number }
+
+/** Champions from before the prize money (v0.7.4) who never got their first prize, per mode. */
+export function pastPrizes(c: ContestSave): PastPrize[] {
+  const out: PastPrize[] = [];
+  if (c.wins > 0 && !c.prizePaid) out.push({ mode: 'normal', coins: CONTEST_PRIZE.normal.first });
+  if (c.allStar.wins > 0 && !c.allStar.prizePaid) out.push({ mode: 'allStar', coins: CONTEST_PRIZE.allStar.first });
+  return out;
+}
+
+/** Pays every past prize (the same save back when there is none). */
+export function claimPastPrizes<T extends { coins: number; syncPending: boolean; contest: ContestSave }>(save: T): T {
+  const due = pastPrizes(save.contest);
+  if (due.length === 0) return save;
+  const coins = due.reduce((n, p) => n + p.coins, 0);
+  return { ...save, coins: save.coins + coins, syncPending: true, contest: {
+    ...save.contest,
+    prizePaid: save.contest.prizePaid || due.some((p) => p.mode === 'normal'),
+    allStar: { ...save.contest.allStar, prizePaid: save.contest.allStar.prizePaid || due.some((p) => p.mode === 'allStar') },
+  } };
 }
 
 /** The how-to card of `station` has been shown. */
