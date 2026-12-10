@@ -20,7 +20,7 @@ import { padlock } from './MenuScene';
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
 
 /** `runMs`: the whole winning run's time (shown on the champion screen). */
-export interface ContestHubData { result?: 'cleared' | 'out' | 'won'; runMs?: number }
+export interface ContestHubData { result?: 'cleared' | 'out' | 'won'; runMs?: number; prize?: number }
 
 /** Between rounds: who runs the kitchen next, which stations are the player's, and the round's result. */
 export class ContestHubScene extends Phaser.Scene {
@@ -211,6 +211,12 @@ export class ContestHubScene extends Phaser.Scene {
     contestImage(this, 640, 330, castKey(this.mode, 'trophy'), 200, 240);
     contestImage(this, 980, 300, castKey(this.mode, 'avatar_contest_champion'), 160, 160);
     text(this, 980, 410, tx(all ? 'contest.as.champion' : 'contest.champion'), 24, TXT.gold, true).setStroke('#2a1430', 6);
+    if (this.data0.prize) {
+      text(this, 980, 452, tx('contest.win.prize'), 22, '#ffffff', true);
+      this.add.image(900, 496, 'coin').setDisplaySize(44, 44);
+      text(this, 1000, 496, `+${this.data0.prize.toLocaleString('en-US')}`, 40, TXT.gold, true).setStroke('#2a1430', 8);
+      this.time.delayedCall(600, () => sfx('coin'));
+    }
     if (this.data0.runMs) text(this, 640, 492, tx('contest.win.time', { time: clock(this.data0.runMs / 1000) }), 32, '#ffffff', true);
     if (c.bestMs) text(this, 640, 528, tx('contest.win.best', { time: clock(c.bestMs / 1000) }), 24, TXT.gold, true);
     text(this, 640, 560, tx(all ? 'contest.as.rewards' : 'contest.win.rewards'), 22, TXT.soft).setWordWrapWidth(900).setAlign('center');

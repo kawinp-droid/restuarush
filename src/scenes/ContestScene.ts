@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
-import { CHEF_WALK_SEC, YES_CHEF_SEC } from '../core/contest/config';
+import { CHEF_WALK_SEC, CONTEST_PRIZE, YES_CHEF_SEC } from '../core/contest/config';
 import { COOK_STATIONS, COURSES, component, dishFor, roundChefs, type CookStation, type Course } from '../core/contest/menu';
 import { activeMode, clearRound, eliminate, loseHat, playerStations, roundSeed, runOf, seeTip, startRound, withRun, type ContestMode, type ContestRun } from '../core/contest/progress';
 import { castKey, castName } from '../core/contest/cast';
@@ -682,10 +682,10 @@ export class ContestScene extends Phaser.Scene {
     }
     const c = this.run();
     const runMs = c.runMs + this.roundMs;
-    const r = clearRound(c, this.roundMs, Date.now() >>> 0);
-    updateSave((sv) => ({ ...sv, contest: withRun(sv.contest, this.mode, r.contest), syncPending: r.won ? true : sv.syncPending }));
+    const r = clearRound(c, this.roundMs, Date.now() >>> 0, CONTEST_PRIZE[this.mode]);
+    updateSave((sv) => ({ ...sv, coins: sv.coins + r.prize, contest: withRun(sv.contest, this.mode, r.contest), syncPending: r.won ? true : sv.syncPending }));
     this.time.delayedCall(900, () => {
-      if (r.won) this.scene.start('Cutscene', { id: this.mode === 'allStar' ? 'as_champion' : 'champion', vars: { time: clock(runMs / 1000) }, next: { scene: 'ContestHub', data: { result: 'won', runMs } } });
+      if (r.won) this.scene.start('Cutscene', { id: this.mode === 'allStar' ? 'as_champion' : 'champion', vars: { time: clock(runMs / 1000) }, next: { scene: 'ContestHub', data: { result: 'won', runMs, prize: r.prize } } });
       else this.scene.start('ContestHub', { result: 'cleared', runMs });
     });
   }

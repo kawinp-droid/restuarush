@@ -35,6 +35,8 @@ export interface ContestRun {
   attemptMs: number;
   /** The last run ended because the app was closed after a lost hat (the hub says so once). */
   lostOnClose: boolean;
+  /** v0.7.4: this mode's champion prize money has been paid (once per mode, on the first real win). */
+  prizePaid: boolean;
 }
 
 /** Where the player is in the chef contest: the normal run itself, plus the All Star run. */
@@ -58,7 +60,7 @@ export interface ContestSave extends ContestRun {
 }
 
 export const defaultRun = (): ContestRun => ({
-  introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, jumped: false, hatLost: false, attemptMs: 0, lostOnClose: false,
+  introSeen: false, round: 1, order: [...COOK_STATIONS], runMs: 0, playing: false, wins: 0, bestMs: null, jumped: false, hatLost: false, attemptMs: 0, lostOnClose: false, prizePaid: false,
 });
 
 export const defaultContest = (): ContestSave => ({
@@ -86,6 +88,7 @@ export function parseRun(raw: unknown): ContestRun {
   if (typeof r.hatLost === 'boolean') out.hatLost = r.hatLost;
   if (isCount(r.attemptMs)) out.attemptMs = r.attemptMs;
   if (typeof r.lostOnClose === 'boolean') out.lostOnClose = r.lostOnClose;
+  if (typeof r.prizePaid === 'boolean') out.prizePaid = r.prizePaid;
   return out;
 }
 
@@ -175,13 +178,17 @@ const freshRun = <T extends ContestRun>(c: T, seed: number): T => ({ ...c, round
 /** "เริ่มใหม่ตั้งแต่รอบ 1" on the hub: a fresh run (time back to zero, a new station order; the opening does not replay). */
 export const restartRun = <T extends ContestRun>(c: T, seed: number): T => freshRun(c, seed);
 
-/** A round's three courses all served: on to the next round, or a win after round 5. */
-export function clearRound<T extends ContestRun>(c: T, roundMs: number, seed: number): { contest: T; won: boolean } {
+/**
+ * A round's three courses all served: on to the next round, or a win after round 5. A real win pays
+ * `prize` coins the first time only (`prizePaid`); a jumped run's win pays nothing.
+ */
+export function clearRound<T extends ContestRun>(c: T, roundMs: number, seed: number, prize = 0): { contest: T; won: boolean; prize: number } {
   const runMs = c.runMs + Math.max(0, Math.round(roundMs));
-  if (c.round < CONTEST_ROUNDS) return { contest: { ...c, round: (c.round + 1) as ContestRound, runMs, playing: false, hatLost: false }, won: false };
-  if (c.jumped) return { contest: freshRun(c, seed), won: true };
+  if (c.round < CONTEST_ROUNDS) return { contest: { ...c, round: (c.round + 1) as ContestRound, runMs, playing: false, hatLost: false }, won: false, prize: 0 };
+  if (c.jumped) return { contest: freshRun(c, seed), won: true, prize: 0 };
   const bestMs = c.bestMs === null ? runMs : Math.min(c.bestMs, runMs);
-  return { contest: freshRun({ ...c, wins: c.wins + 1, bestMs }, seed), won: true };
+  const paid = c.prizePaid ? 0 : prize;
+  return { contest: freshRun({ ...c, wins: c.wins + 1, bestMs, prizePaid: true }, seed), won: true, prize: paid };
 }
 
 /**
@@ -211,9 +218,10 @@ export function mergeContest(kept: ContestSave, other: ContestSave): ContestSave
     open: kept.open || other.open,
     wins: Math.max(kept.wins, other.wins),
     bestMs: bestOf(kept.bestMs, other.bestMs),
+    prizePaid: kept.prizePaid || other.prizePaid,
     tips: [...new Set([...kept.tips, ...other.tips])],
     allStarOpen: kept.allStarOpen || other.allStarOpen,
-    allStar: { ...kept.allStar, wins: Math.max(kept.allStar.wins, other.allStar.wins), bestMs: bestOf(kept.allStar.bestMs, other.allStar.bestMs) },
+    allStar: { ...kept.allStar, wins: Math.max(kept.allStar.wins, other.allStar.wins), bestMs: bestOf(kept.allStar.bestMs, other.allStar.bestMs), prizePaid: kept.allStar.prizePaid || other.allStar.prizePaid },
   };
 }
 

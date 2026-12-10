@@ -1,6 +1,9 @@
 import type { Course } from './menu';
 import type { ContestMode, ContestRound } from './progress';
 
+/** Champion prize money, paid once per mode on the first real win (v0.7.4). */
+export const CONTEST_PRIZE: Record<ContestMode, number> = { normal: 20000, allStar: 50000 };
+
 /** Mistakes allowed per stage (shown as chef hats); they come back every stage. */
 export const HATS = 3;
 /** Most head-chef tickets open at once. */
