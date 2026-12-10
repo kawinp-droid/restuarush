@@ -78,6 +78,8 @@ const BIN_STEP = 104;
 /** A tray is never wider than this, however wide its counter. */
 const BIN_MAX = 132;
 const SLOT_STEP = 96;
+/** Room a fryer / boiler machine asks for: two of them (bought) must not squeeze their neighbours. */
+const BATCH_STEP = 118;
 const PLATE_STEP = 186;
 const PAD = 10;
 const GAP = 8;
@@ -114,7 +116,7 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   const natural = (id: string): number => {
     if (id === 'plates') return tableW;
     const st = station(id);
-    const per = st.kind === 'batch' ? 150 : SLOT_STEP;
+    const per = st.kind === 'batch' ? BATCH_STEP : SLOT_STEP;
     return Math.max(MIN_STATION, binsOf(b, id).length * BIN_STEP + PAD * 2, spotsOf(st) * per + PAD * 2);
   };
   const ids = STANDS[b].flat();
