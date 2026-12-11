@@ -29,3 +29,5 @@ export const SILENCE_SEC = 3;
 export const DROP_WAIT_SEC = 30;
 /** Host snapshots per second. */
 export const STATE_HZ = 10;
+/** The countdown before each round, in seconds. */
+export const COUNTDOWN_SEC = 3;

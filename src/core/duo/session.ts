@@ -1,0 +1,281 @@
+import { createRng, type Rng } from '../rng';
+import { applyAction } from './apply';
+import { botTick, newBotMemory, type BotMemory, type DuoAction } from './bot';
+import { COUNTDOWN_SEC, STATE_HZ } from './config';
+import { animOf, createHalf, halfPlateDish, tickHalf, type HalfState, type PartnerAnim } from './half';
+import { roleOf, type DuoRound, type Role, type Seat } from './menu';
+import type { DuoRun } from './progress';
+import { olderVersion, type DuoLink, type DuoMsg } from './protocol';
+import { createShared, serveOrder, tickShared, trayPop, trayPush, type SharedState } from './round';
+import { AI_TEAMS, aiRoundScore, aiSurvivors, qualifies, standings, type Standing } from './tournament';
+
+export type DuoPhase = 'lobby' | 'countdown' | 'playing' | 'paused' | 'roundEnd' | 'champion' | 'versionMismatch';
+
+export interface DuoSessionOpts {
+  seat: Seat;
+  /** null: no partner phone, the bot plays the other half from the start (solo), and this phone hosts. */
+  link: DuoLink | null;
+  profile: { name: string; avatar: string | null };
+  version: string;
+  botSpeed: number;
+  /** The tournament seed for a new run (random when left out). */
+  seed?: number;
+}
+
+type Pending = { n: number } & ({ kind: 'push'; part: string } | { kind: 'pop'; slot: number } | { kind: 'serve'; orderId: number });
+
+/**
+ * One phone's side of a duo game. Every phone runs its own half of the kitchen; the host also runs the
+ * shared round (orders, tray, score, clock) and the tournament, and sends STATE snapshots. A guest keeps a
+ * mirror of the shared round from those snapshots, with its own not-yet-acknowledged tray and serve
+ * actions laid over it (spec "Who owns what").
+ */
+export class DuoSession {
+  readonly seat: Seat;
+  phase: DuoPhase = 'lobby';
+  isHost: boolean;
+  withBot: boolean;
+  partner: { name: string; avatar: string | null; anim: PartnerAnim } = { name: '', avatar: null, anim: 'IDLE' };
+  half: HalfState;
+  /** The host's shared round, or the guest's mirror of it. */
+  shared: SharedState;
+  table: Standing[] = [];
+  run: DuoRun | null = null;
+  countdown = 0;
+  waitLeft = 0;
+
+  private readonly link: DuoLink | null;
+  private readonly opts: DuoSessionOpts;
+  private readyMe = false;
+  private readyPeer = false;
+  private gotHello = false;
+  private seq = 0;
+  private lastSeq = 0;
+  private ack = 0;
+  private n = 0;
+  private pending: Pending[] = [];
+  private stateAcc = 0;
+  private lastAnim: PartnerAnim = 'IDLE';
+  private roundSeed = 0;
+  private qualified = false;
+  private rng: Rng | null = null;
+  private bot: { half: HalfState; mem: BotMemory } | null = null;
+
+  constructor(opts: DuoSessionOpts) {
+    this.opts = opts;
+    this.seat = opts.seat;
+    this.link = opts.link;
+    this.isHost = opts.seat === 'p1' || opts.link === null;
+    this.withBot = opts.link === null;
+    this.half = createHalf(roleOf(1, opts.seat), 1);
+    this.shared = createShared(1, 0);
+    if (this.link) {
+      this.link.onMessage((m) => this.receive(m));
+      this.link.onPeer((present) => present && this.hello());
+      this.hello();
+    }
+  }
+
+  get round(): DuoRound {
+    return this.shared.round;
+  }
+
+  get role(): Role {
+    return roleOf(this.round, this.seat);
+  }
+
+  get view(): { orders: SharedState['orders']; tray: SharedState['tray']; score: number; timeLeft: number } {
+    const s = this.shared;
+    return { orders: s.orders, tray: s.tray, score: s.score, timeLeft: s.timeLeft };
+  }
+
+  /** The พร้อม button, in the lobby and on the round result. */
+  ready(): void {
+    if (this.phase !== 'lobby' && this.phase !== 'roundEnd') return;
+    this.readyMe = true;
+    this.link?.send({ type: 'READY' });
+    this.maybeStart();
+  }
+
+  act(a: DuoAction): boolean {
+    if (this.phase !== 'playing') return false;
+    if (this.isHost) return applyAction(this.half, this.shared, a);
+    const s = this.shared;
+    if (a.kind === 'push') {
+      const part = this.half.stations[a.station]?.[a.slot]?.comp ?? null;
+      if (!part || !applyAction(this.half, s, a)) return false;
+      this.intent({ n: ++this.n, kind: 'push', part }, { type: 'TRAY_PUSH', part, n: this.n });
+      return true;
+    }
+    if (a.kind === 'pop') {
+      if (!applyAction(this.half, s, a)) return false;
+      this.intent({ n: ++this.n, kind: 'pop', slot: a.slot }, { type: 'TRAY_POP', slot: a.slot, n: this.n });
+      return true;
+    }
+    if (a.kind === 'serve') {
+      const dish = halfPlateDish(this.half)?.id;
+      if (!dish || !applyAction(this.half, s, a)) return false;
+      this.intent({ n: ++this.n, kind: 'serve', orderId: a.orderId }, { type: 'ORDER_SERVED', orderId: a.orderId, dishId: dish, n: this.n });
+      return true;
+    }
+    return applyAction(this.half, s, a);
+  }
+
+  tick(dt: number): void {
+    if (this.phase === 'countdown') {
+      this.countdown -= dt;
+      if (this.countdown <= 0) this.phase = 'playing';
+      return;
+    }
+    if (this.phase !== 'playing') return;
+    tickHalf(this.half, dt);
+    const anim = animOf(this.half);
+    if (anim !== this.lastAnim) {
+      this.lastAnim = anim;
+      this.link?.send({ type: 'PARTNER_ANIM', anim });
+    }
+    if (this.bot) this.tickBot(dt);
+    if (!this.isHost) return;
+    tickShared(this.shared, dt);
+    this.stateAcc += dt;
+    if (this.stateAcc >= 1 / STATE_HZ - 1e-9) {
+      this.stateAcc = 0;
+      this.sendState();
+    }
+    if (this.shared.ended) this.finishRound();
+  }
+
+  private hello(): void {
+    this.link?.send({ type: 'HELLO', name: this.opts.profile.name, avatar: this.opts.profile.avatar, version: this.opts.version });
+  }
+
+  private intent(p: Pending, m: DuoMsg): void {
+    this.pending.push(p);
+    this.link?.send(m);
+  }
+
+  private receive(m: DuoMsg): void {
+    switch (m.type) {
+      case 'HELLO':
+        this.partner = { ...this.partner, name: m.name, avatar: m.avatar };
+        if (!this.gotHello) {
+          this.gotHello = true;
+          this.hello();
+        }
+        if (olderVersion(this.opts.version, m.version)) this.phase = 'versionMismatch';
+        return;
+      case 'READY':
+        this.readyPeer = true;
+        this.maybeStart();
+        return;
+      case 'TOURNAMENT_INIT':
+        if (!this.isHost) this.run = m.run;
+        return;
+      case 'ROUND_START':
+        if (!this.isHost) this.beginRound(m.round, m.seed);
+        return;
+      case 'STATE':
+        if (!this.isHost) this.applyState(m);
+        return;
+      case 'TRAY_PUSH':
+      case 'TRAY_POP':
+      case 'ORDER_SERVED':
+        if (!this.isHost || m.n <= this.ack) return;
+        this.ack = m.n;
+        if (m.type === 'TRAY_PUSH') trayPush(this.shared, m.part);
+        else if (m.type === 'TRAY_POP') trayPop(this.shared, m.slot);
+        else serveOrder(this.shared, m.orderId, m.dishId);
+        return;
+      case 'PARTNER_ANIM':
+        this.partner = { ...this.partner, anim: m.anim };
+        return;
+      case 'ROUND_END':
+        if (!this.isHost) this.endRound(m.table);
+        return;
+      default:
+        return;
+    }
+  }
+
+  private applyState(m: Extract<DuoMsg, { type: 'STATE' }>): void {
+    if (m.seq <= this.lastSeq) return;
+    this.lastSeq = m.seq;
+    const s = this.shared;
+    s.orders = m.orders;
+    s.tray = m.tray;
+    s.score = m.score;
+    s.timeLeft = m.timeLeft;
+    s.ended = m.ended;
+    this.pending = this.pending.filter((p) => p.n > m.ack);
+    for (const p of this.pending) {
+      if (p.kind === 'push') trayPush(s, p.part);
+      else if (p.kind === 'pop') s.tray[p.slot] = null;
+      else s.orders = s.orders.filter((o) => o.id !== p.orderId);
+    }
+  }
+
+  private sendState(): void {
+    const s = this.shared;
+    this.link?.send({ type: 'STATE', seq: ++this.seq, ack: this.ack, orders: s.orders, tray: s.tray, score: s.score, timeLeft: s.timeLeft, ended: s.ended });
+  }
+
+  private maybeStart(): void {
+    if (!this.isHost || !this.readyMe || (!this.readyPeer && this.link)) return;
+    if (this.phase === 'lobby' && !this.run) {
+      const seed = this.opts.seed ?? Math.floor(Math.random() * 1e9);
+      this.run = { round: 1, total: 0, seed, aiAlive: AI_TEAMS.map((t) => t.id), withBot: this.withBot, solo: this.link === null };
+    } else if (this.phase === 'roundEnd' && this.qualified) {
+      this.run!.aiAlive = aiSurvivors(this.round, this.table);
+      this.run!.total += this.shared.score;
+      this.run!.round = (this.round + 1) as DuoRound;
+    } else if (this.phase !== 'roundEnd' && this.phase !== 'lobby') return;
+    this.rng ??= createRng(this.run!.seed);
+    const seed = Math.floor(this.rng() * 1e9);
+    this.link?.send({ type: 'TOURNAMENT_INIT', run: this.run! });
+    this.link?.send({ type: 'ROUND_START', round: this.run!.round, seed });
+    this.beginRound(this.run!.round, seed);
+  }
+
+  private beginRound(round: DuoRound, seed: number): void {
+    this.roundSeed = seed;
+    this.half = createHalf(roleOf(round, this.seat), round);
+    this.shared = createShared(round, seed);
+    this.pending = [];
+    this.readyMe = false;
+    this.readyPeer = false;
+    this.table = [];
+    this.lastAnim = 'IDLE';
+    this.partner = { ...this.partner, anim: 'IDLE' };
+    if (this.withBot) this.bot = { half: createHalf(roleOf(round, this.seat === 'p1' ? 'p2' : 'p1'), round), mem: newBotMemory() };
+    this.countdown = COUNTDOWN_SEC;
+    this.phase = 'countdown';
+  }
+
+  private tickBot(dt: number): void {
+    const b = this.bot!;
+    tickHalf(b.half, dt);
+    const held: Record<string, number> = {};
+    if (b.half.role === 'A') {
+      Object.assign(held, this.half.shelf);
+      for (const p of this.half.plate) held[p] = (held[p] ?? 0) + 1;
+    }
+    const a = botTick(b.half, { orders: this.shared.orders, tray: this.shared.tray, held }, dt, this.opts.botSpeed, b.mem);
+    if (a) applyAction(b.half, this.shared, a);
+    this.partner = { ...this.partner, anim: animOf(b.half) };
+  }
+
+  private finishRound(): void {
+    const rng = createRng(this.roundSeed + 1);
+    const ai = this.run!.aiAlive.map((id) => ({ id, score: aiRoundScore(AI_TEAMS.find((t) => t.id === id)!, this.round, rng) }));
+    const table = standings(this.shared.score, ai);
+    this.sendState();
+    this.link?.send({ type: 'ROUND_END', table });
+    this.endRound(table);
+  }
+
+  private endRound(table: Standing[]): void {
+    this.table = table;
+    this.qualified = qualifies(this.round, table);
+    this.phase = this.qualified && this.round === 3 ? 'champion' : 'roundEnd';
+  }
+}
