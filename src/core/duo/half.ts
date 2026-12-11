@@ -130,3 +130,24 @@ export function animOf(h: HalfState): PartnerAnim {
   });
   return anim;
 }
+
+/**
+ * Role B takes a part off the shared tray: onto the plate when it is the next part of a round dish,
+ * else onto its own shelf, else nowhere (null; the caller then leaves the tray as it was).
+ */
+export function takeFromTray(h: HalfState, comp: string): 'plate' | 'shelf' | null {
+  const next = [...h.plate, comp];
+  if (duoDishes(h.round).some((d) => isPrefix(next, d.recipe))) {
+    h.plate = next;
+    return 'plate';
+  }
+  if ((h.shelf[comp] ?? 0) >= SHELF_CAP) return null;
+  h.shelf[comp] = (h.shelf[comp] ?? 0) + 1;
+  return 'shelf';
+}
+
+/** Whether takeFromTray would accept this part, without changing anything. */
+export function canTakeFromTray(h: HalfState, comp: string): boolean {
+  const next = [...h.plate, comp];
+  return duoDishes(h.round).some((d) => isPrefix(next, d.recipe)) || (h.shelf[comp] ?? 0) < SHELF_CAP;
+}
