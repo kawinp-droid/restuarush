@@ -35,3 +35,13 @@ export const qualifies = (round: DuoRound, table: Standing[]): boolean => table.
 /** The AI teams that take the round's other qualifying places. */
 export const aiSurvivors = (round: DuoRound, table: Standing[]): string[] =>
   table.filter((r) => !r.me).slice(0, qualifies(round, table) ? QUALIFY[round] - 1 : QUALIFY[round]).map((r) => r.id);
+
+/**
+ * The HUD's "เป้า": the average score of the AI team holding the last qualifying place, scaled by the
+ * share of the round played so far. 0 when there are fewer AI teams than places.
+ */
+export function targetScore(round: DuoRound, aiAlive: readonly string[], played: number): number {
+  const avg = AI_TEAMS.filter((t) => aiAlive.includes(t.id)).map((t) => BASE[round] * t.skill).sort((a, b) => b - a);
+  const at = avg[QUALIFY[round] - 1];
+  return at === undefined ? 0 : Math.round(at * Math.max(0, Math.min(1, played)));
+}

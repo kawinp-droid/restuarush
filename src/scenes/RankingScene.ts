@@ -10,6 +10,10 @@ import { button, COLORS, setButtonEnabled, text, TXT } from '../view/ui';
 import { t, type TextKey } from '../i18n';
 import { clock } from './ContestScene';
 import { avatarFace, defaultAvatar } from '../view/avatar';
+import { fetchDuoBoard, type DuoBoardRow } from '../net/duoBoard';
+
+/** The duo tournament's tab is not a shop board: its rows are teams (v0.8.0). */
+type Tab = Board | 'duo';
 
 const LIST_TOP = 196;
 const LIST_BOTTOM = 620;
@@ -17,14 +21,14 @@ const ROW_H = 60;
 const LIST_W = 900;
 const LIST_X = (W - LIST_W) / 2;
 const MEDAL = [0xffd23f, 0xd8ccff, 0xe3a06a];
-const TAB_FILL: Record<Board, number> = { challenge: COLORS.tomato, endless: COLORS.lettuce, contest: 0xd6336c, contestNormal: 0xf08c00 };
-const BOARDS = ['challenge', 'endless', 'contestNormal', 'contest'] as const;
+const TAB_FILL: Record<Tab, number> = { challenge: COLORS.tomato, endless: COLORS.lettuce, contest: 0xd6336c, contestNormal: 0xf08c00, duo: 0x2aa6c9 };
+const BOARDS = ['challenge', 'endless', 'contestNormal', 'contest', 'duo'] as const;
 
 export class RankingScene extends Phaser.Scene {
-  private board: Board = 'challenge';
+  private board: Tab = 'challenge';
   private list: Phaser.GameObjects.Container | null = null;
   private pinned: Phaser.GameObjects.Container | null = null;
-  private tabs: Partial<Record<Board, Phaser.GameObjects.Container>> = {};
+  private tabs: Partial<Record<Tab, Phaser.GameObjects.Container>> = {};
   private scrollY = 0;
   private maxScroll = 0;
   /** Bumped on every load so a slow answer for the other tab is dropped. */
@@ -55,11 +59,11 @@ export class RankingScene extends Phaser.Scene {
     button(this, R - 150, 50, t('rank.rename'), () => this.rename(), { w: 230, h: 70, size: 30, fill: COLORS.mustard }).setDepth(11);
 
     // four tabs (v0.7.2): the normal chef contest sits before All Star
-    const LABEL: Record<Board, string> = {
-      challenge: t('menu.challenge'), endless: t('rank.tabEndless'), contestNormal: t('contest.boardNormal' as TextKey), contest: t('contest.board' as TextKey),
+    const LABEL: Record<Tab, string> = {
+      challenge: t('menu.challenge'), endless: t('rank.tabEndless'), contestNormal: t('contest.boardNormal' as TextKey), contest: t('contest.board' as TextKey), duo: t('duo.board'),
     };
     BOARDS.forEach((b, i) => {
-      this.tabs[b] = button(this, W / 2 + (i - 1.5) * 262, 150, LABEL[b], () => this.show(b), { w: 250, h: 64, size: 26, fill: TAB_FILL[b] });
+      this.tabs[b] = button(this, W / 2 + (i - 2) * 212, 150, LABEL[b], () => this.show(b), { w: 200, h: 64, size: 24, fill: TAB_FILL[b] });
     });
 
     // list area: a panel, then rows clipped to it
@@ -75,7 +79,7 @@ export class RankingScene extends Phaser.Scene {
     this.show(this.board);
   }
 
-  private show(board: Board): void {
+  private show(board: Tab): void {
     this.board = board;
     this.scrollY = 0;
     this.maxScroll = 0;
@@ -91,7 +95,8 @@ export class RankingScene extends Phaser.Scene {
       return;
     }
     this.message(t('rank.loading'), '');
-    void this.fetchBoard(board, ++this.loadId);
+    if (board === 'duo') void this.fetchDuo(++this.loadId);
+    else void this.fetchBoard(board, ++this.loadId);
   }
 
   private async fetchBoard(board: Board, id: number): Promise<void> {
@@ -117,6 +122,37 @@ export class RankingScene extends Phaser.Scene {
     rows.forEach((r, i) => this.row(this.list!, i * ROW_H, i + 1, r, r.id === me));
     this.maxScroll = Math.max(0, rows.length * ROW_H - (LIST_BOTTOM - LIST_TOP));
     if (!rows.some((r) => r.id === me)) this.pinMine(rank);
+  }
+
+  /** The duo board: teams, two faces each, a robot mark for a bot partner. No own row pinned. */
+  private async fetchDuo(id: number): Promise<void> {
+    const rows = await fetchDuoBoard();
+    if (id !== this.loadId || !this.scene.isActive()) return;
+    this.list!.removeAll(true);
+    if (!rows) {
+      this.message(t('rank.offlineTitle'), t('rank.offlineSub'), lastRankingError());
+      return;
+    }
+    if (rows.length === 0) this.message(t('rank.emptyTitle'), t('duo.boardEmpty'));
+    rows.forEach((r, i) => this.duoRow(i * ROW_H, i + 1, r));
+    this.maxScroll = Math.max(0, rows.length * ROW_H - (LIST_BOTTOM - LIST_TOP));
+  }
+
+  private duoRow(y: number, rank: number, r: DuoBoardRow): void {
+    const g = this.add.graphics();
+    const x = LIST_X + 8;
+    const w = LIST_W - 16;
+    g.fillStyle(rank % 2 ? 0x463a80 : 0x3f3476, 1).fillRoundedRect(x, y + 4, w, ROW_H - 8, 16);
+    const cy = y + ROW_H / 2;
+    if (rank <= 3) g.fillStyle(MEDAL[rank - 1], 1).fillCircle(x + 44, cy, 22);
+    const items: Phaser.GameObjects.GameObject[] = [g, text(this, x + 44, cy, String(rank), rank > 99 ? 22 : 28, rank <= 3 ? '#2a1430' : TXT.main, true)];
+    items.push(avatarFace(this, r.p1_avatar ?? defaultAvatar(r.team_name), x + 104, cy, 21, COLORS.ink));
+    items.push(avatarFace(this, r.p2_avatar ?? defaultAvatar(r.team_name + '2'), x + 140, cy, 21, COLORS.ink));
+    const name = text(this, x + 176, cy, r.team_name, 26, TXT.main).setOrigin(0, 0.5);
+    items.push(name);
+    if (r.with_bot) items.push(text(this, x + 176 + name.width + 26, cy, '🤖', 24, TXT.main));
+    items.push(text(this, x + w - 24, cy, r.total_score.toLocaleString('en-US'), 30, TXT.gold, true).setOrigin(1, 0.5));
+    this.list!.add(items);
   }
 
   /** Own place under the list when it is not in the top rows. */

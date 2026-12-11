@@ -25,6 +25,10 @@ import { BranchHubScene } from './scenes/BranchHubScene';
 import { BranchMapScene } from './scenes/BranchMapScene';
 import { BranchScene } from './scenes/BranchScene';
 import { BranchShopScene } from './scenes/BranchShopScene';
+import { DuoHubScene } from './scenes/DuoHubScene';
+import { DuoLobbyScene } from './scenes/DuoLobbyScene';
+import { DuoScene } from './scenes/DuoScene';
+import { DuoResultScene } from './scenes/DuoResultScene';
 import { setLang, t } from './i18n';
 import { getSave } from './saveStore';
 import { startVersionGate } from './net/versionGate';
@@ -47,7 +51,7 @@ const game = new Phaser.Game({
   // sound goes through zzfx and music.ts; Phaser's own audio is unused, and its context.resume()
   // calls are never caught (an in-app browser that refuses audio showed it as an error)
   audio: { noAudio: true },
-  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene, DecorScene, FriendsScene, HelpersScene, ProfileScene, ContestScene, ContestHubScene, CutsceneScene, BranchListScene, BranchHubScene, BranchMapScene, BranchScene, BranchShopScene],
+  scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene, DecorScene, FriendsScene, HelpersScene, ProfileScene, ContestScene, ContestHubScene, CutsceneScene, BranchListScene, BranchHubScene, BranchMapScene, BranchScene, BranchShopScene, DuoHubScene, DuoLobbyScene, DuoScene, DuoResultScene],
 });
 
 // iOS (home-screen app especially) settles the safe-area insets and the viewport after rotating or

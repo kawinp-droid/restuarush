@@ -10,6 +10,9 @@ import { CONTEST_ART_KEYS, keepOnDrop } from '../view/contestArtKeys';
 import { ALL_BRANCH_KEYS } from '../view/branchArtKeys';
 import { isBranchId } from '../core/branch/data';
 import { applyBranchLink } from '../core/branch/progress';
+import { newDuoSession } from './duoSession';
+import { openFakeDuoLink } from '../net/fakeDuoLink';
+import type { DuoRound } from '../core/duo/menu';
 import { sfx, unlockAudio } from '../audio';
 import { syncShop } from '../net/ranking';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
@@ -95,6 +98,20 @@ export class BootScene extends Phaser.Scene {
         updateSave((s) => applyBranchLink(s, link, import.meta.env.DEV));
         void syncShop();
         this.scene.start('BranchHub', { branch });
+        return;
+      }
+      // DEV only: ?duo=bot&round=N plays round N with the bot (never saved); ?duo=fake&seat=p1|p2 pairs two tabs here
+      const duo = import.meta.env.DEV ? link.get('duo') : null;
+      if (duo === 'bot') {
+        const round = Math.min(3, Math.max(1, Number(link.get('round')) || 1)) as DuoRound;
+        const session = newDuoSession(null, 'p1', round);
+        session.ready();
+        this.scene.start('Duo', { session, link: null, test: true });
+        return;
+      }
+      if (duo === 'fake') {
+        const fake = openFakeDuoLink();
+        this.scene.start('DuoLobby', { session: newDuoSession(fake, link.get('seat') === 'p2' ? 'p2' : 'p1'), link: fake, code: 'TEST', test: true });
         return;
       }
       void syncShop(); // anything that failed to upload last time

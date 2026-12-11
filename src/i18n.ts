@@ -4,12 +4,14 @@
  */
 import { branchEn, branchTh } from './i18nBranch';
 import { contestEn, contestTh } from './i18nContest';
+import { duoEn, duoTh } from './i18nDuo';
 
 export type Lang = 'th' | 'en';
 
 const th = {
   ...contestTh,
   ...branchTh,
+  ...duoTh,
   'common.back': 'กลับ',
   'common.upgrades': 'อัพเกรด',
   'common.home': 'หน้าแรก',
@@ -402,6 +404,7 @@ export type TextKey = keyof typeof th;
 const en: Record<TextKey, string> = {
   ...contestEn,
   ...branchEn,
+  ...duoEn,
   'common.back': 'Back',
   'common.upgrades': 'Upgrades',
   'common.home': 'Home',
