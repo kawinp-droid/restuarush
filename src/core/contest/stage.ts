@@ -165,7 +165,7 @@ export function trashSlot(s: StageState, station: CookStation, i: number): boole
   return true;
 }
 
-const isPrefix = (a: readonly string[], b: readonly string[]) => a.length <= b.length && a.every((x, i) => x === b[i]);
+export const isPrefix = (a: readonly string[], b: readonly string[]) => a.length <= b.length && a.every((x, i) => x === b[i]);
 
 /**
  * Put a part on the plate. Any cooked part on the pass (or a garnish) goes, in any order:
