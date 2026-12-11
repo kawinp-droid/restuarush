@@ -68,6 +68,19 @@ These notes cover release history and the decisions the owner made. Rules for wo
   - The bot finds Amphawa easy, but people find it hard because the boats move.
 - v0.7.7: with every upgrade bought, the two fryers and boilers no longer squeeze their neighbours.
 
+## Duo co-op (ศึกคู่หูดูโอ้), v0.8.0
+- Spec: `docs/superpowers/specs/2026-12-11-duo-coop-design.md`. Plan: `docs/superpowers/plans/2026-12-11-duo-coop.md`. Art: request 17 (one badge, optional hub background).
+- Owner's decisions: pair by room code (or play with a bot partner), timed rounds scored in points, profile pictures stand in for characters until the modular chef is done, a lost round is replayed.
+- Two phones, two halves of one kitchen. Role A cooks protein + sauce onto a shared 3-slot tray; role B cooks veg + pastry, takes from the tray, plates and serves. Roles swap each round.
+- Split authority: the host runs the shared state and broadcasts STATE at 10 Hz; the guest sends numbered intents. Supabase Realtime Broadcast + Presence on channel `duo_<code>`.
+- A dropped partner pauses the round 30 s, then the bot takes over (bot speed 1.2). Host migration and a version check (reload overlay) are in `src/core/duo/session.ts`.
+- 3 rounds against 4 AI teams (`tournament.ts`); the HUD "เป้า" is the pace to the qualifying place (`targetScore`).
+- Prize: 30,000 for the first win, then 15,000; with the bot, half.
+- Ranking: a 5th tab, duo teams, from `duo_leaderboard` (`supabase/v080.sql`, insert-only; the host posts a champion run once).
+- Code: `src/core/duo/*` (rules, no Phaser), `src/net/duoLink.ts`, `src/net/duoBoard.ts`, scenes `Duo*Scene.ts`, `duoSession.ts`, text in `src/i18nDuo.ts`.
+- DEV test links: `?duo=bot&round=N` (round N with the bot, never saved) and `?duo=fake&seat=p1|p2` (two tabs paired over BroadcastChannel).
+- Menu: the duo button is the third in the contest row and opens with the contest (500 stars).
+
 ## Deferred minors (known, not fixed)
 - Chef contest:
   - A pause during the start countdown is ignored.
