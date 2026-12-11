@@ -11,6 +11,8 @@ import type { Standing } from './tournament';
 export type DuoMsg =
   | { type: 'HELLO'; name: string; avatar: string | null; version: string }
   | { type: 'READY' }
+  /** Heartbeat, so a quiet partner is not taken for a dropped one. */
+  | { type: 'PING' }
   | { type: 'TOURNAMENT_INIT'; run: DuoRun }
   | { type: 'ROUND_START'; round: DuoRound; seed: number }
   | { type: 'STATE'; seq: number; ack: number; orders: DuoOrder[]; tray: (string | null)[]; score: number; timeLeft: number; ended: boolean }

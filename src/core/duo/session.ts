@@ -1,7 +1,7 @@
 import { createRng, type Rng } from '../rng';
 import { applyAction } from './apply';
 import { botTick, newBotMemory, type BotMemory, type DuoAction } from './bot';
-import { COUNTDOWN_SEC, STATE_HZ } from './config';
+import { COUNTDOWN_SEC, DROP_WAIT_SEC, SILENCE_SEC, STATE_HZ } from './config';
 import { animOf, createHalf, halfPlateDish, tickHalf, type HalfState, type PartnerAnim } from './half';
 import { roleOf, type DuoRound, type Role, type Seat } from './menu';
 import type { DuoRun } from './progress';
@@ -60,6 +60,11 @@ export class DuoSession {
   private qualified = false;
   private rng: Rng | null = null;
   private bot: { half: HalfState; mem: BotMemory } | null = null;
+  /** Seconds since the partner was last heard. */
+  private heard = 0;
+  private pingAcc = 0;
+  /** The bot has taken over the partner's half: the partner phone is ignored from now on. */
+  private alone = false;
 
   constructor(opts: DuoSessionOpts) {
     this.opts = opts;
@@ -71,7 +76,11 @@ export class DuoSession {
     this.shared = createShared(1, 0);
     if (this.link) {
       this.link.onMessage((m) => this.receive(m));
-      this.link.onPeer((present) => present && this.hello());
+      this.link.onPeer((present) => {
+        if (this.alone) return;
+        if (present) this.hello();
+        else if (this.phase === 'playing') this.pause();
+      });
       this.hello();
     }
   }
@@ -122,6 +131,20 @@ export class DuoSession {
   }
 
   tick(dt: number): void {
+    if (this.link && !this.alone) {
+      this.pingAcc += dt;
+      if (this.pingAcc >= 0.25) {
+        this.pingAcc = 0;
+        this.link.send({ type: 'PING' });
+      }
+      this.heard += dt;
+      if (this.phase === 'playing' && this.heard >= SILENCE_SEC) this.pause();
+    }
+    if (this.phase === 'paused') {
+      this.waitLeft -= dt;
+      if (this.waitLeft <= 0) this.takeOver();
+      return;
+    }
     if (this.phase === 'countdown') {
       this.countdown -= dt;
       if (this.countdown <= 0) this.phase = 'playing';
@@ -154,7 +177,41 @@ export class DuoSession {
     this.link?.send(m);
   }
 
+  private pause(): void {
+    this.phase = 'paused';
+    this.waitLeft = DROP_WAIT_SEC;
+    this.link?.send({ type: 'PAUSE' });
+  }
+
+  /** The partner stayed away: the bot plays its half from empty stations, and a guest becomes the host. */
+  private takeOver(): void {
+    const other: Seat = this.seat === 'p1' ? 'p2' : 'p1';
+    this.alone = true;
+    this.withBot = true;
+    this.bot = { half: createHalf(roleOf(this.round, other), this.round), mem: newBotMemory() };
+    if (!this.isHost) {
+      this.isHost = true;
+      const s = this.shared;
+      s.rng = createRng(this.lastSeq);
+      s.nextId = Math.max(s.nextId, ...s.orders.map((o) => o.id + 1));
+      this.pending = [];
+    }
+    if (this.run) this.run.withBot = true;
+    this.link?.send({ type: 'BOT_TAKEOVER', seat: other });
+    this.phase = 'playing';
+  }
+
   private receive(m: DuoMsg): void {
+    if (this.alone) return;
+    this.heard = 0;
+    if (m.type === 'PAUSE') {
+      if (this.phase === 'playing') this.pause();
+      return;
+    }
+    if (this.phase === 'paused') {
+      this.phase = 'playing';
+      this.link?.send({ type: 'RESUME' });
+    }
     switch (m.type) {
       case 'HELLO':
         this.partner = { ...this.partner, name: m.name, avatar: m.avatar };
