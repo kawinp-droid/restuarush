@@ -1,13 +1,13 @@
-import { createRng, type Rng } from '../rng';
+import { createRng } from '../rng';
 import { applyAction } from './apply';
 import { botTick, newBotMemory, type BotMemory, type DuoAction } from './bot';
 import { COUNTDOWN_SEC, DROP_WAIT_SEC, SILENCE_SEC, STATE_HZ } from './config';
 import { animOf, createHalf, halfPlateDish, tickHalf, type HalfState, type PartnerAnim } from './half';
 import { roleOf, type DuoRound, type Role, type Seat } from './menu';
-import type { DuoRun } from './progress';
+import { defaultDuo, finishDuoRound, startDuoRun, type DuoRun, type DuoSave } from './progress';
 import { olderVersion, type DuoLink, type DuoMsg } from './protocol';
 import { createShared, serveOrder, tickShared, trayPop, trayPush, type SharedState } from './round';
-import { AI_TEAMS, aiRoundScore, aiSurvivors, qualifies, standings, type Standing } from './tournament';
+import { AI_TEAMS, aiRoundScore, qualifies, standings, type Standing } from './tournament';
 
 export type DuoPhase = 'lobby' | 'countdown' | 'playing' | 'paused' | 'roundEnd' | 'champion' | 'versionMismatch';
 
@@ -20,6 +20,12 @@ export interface DuoSessionOpts {
   botSpeed: number;
   /** The tournament seed for a new run (random when left out). */
   seed?: number;
+  /** A run in progress on this phone's save, resumed when this phone hosts. */
+  run?: DuoRun;
+  /** This phone's duo save, for the prize and the win count. */
+  save?: DuoSave;
+  /** Called whenever the host's run changes (null once the tournament is won): write it to the save. */
+  onRun?: (run: DuoRun | null) => void;
 }
 
 type Pending = { n: number } & ({ kind: 'push'; part: string } | { kind: 'pop'; slot: number } | { kind: 'serve'; orderId: number });
@@ -43,6 +49,9 @@ export class DuoSession {
   run: DuoRun | null = null;
   countdown = 0;
   waitLeft = 0;
+  /** The host's duo save after the last round, and the prize that round paid. */
+  duoSave: DuoSave;
+  prize = 0;
 
   private readonly link: DuoLink | null;
   private readonly opts: DuoSessionOpts;
@@ -58,7 +67,6 @@ export class DuoSession {
   private lastAnim: PartnerAnim = 'IDLE';
   private roundSeed = 0;
   private qualified = false;
-  private rng: Rng | null = null;
   private bot: { half: HalfState; mem: BotMemory } | null = null;
   /** Seconds since the partner was last heard. */
   private heard = 0;
@@ -72,6 +80,7 @@ export class DuoSession {
     this.link = opts.link;
     this.isHost = opts.seat === 'p1' || opts.link === null;
     this.withBot = opts.link === null;
+    this.duoSave = opts.save ?? defaultDuo();
     this.half = createHalf(roleOf(1, opts.seat), 1);
     this.shared = createShared(1, 0);
     if (this.link) {
@@ -196,7 +205,10 @@ export class DuoSession {
       s.nextId = Math.max(s.nextId, ...s.orders.map((o) => o.id + 1));
       this.pending = [];
     }
-    if (this.run) this.run.withBot = true;
+    if (this.run) {
+      this.run = { ...this.run, withBot: true };
+      this.opts.onRun?.(this.run);
+    }
     this.link?.send({ type: 'BOT_TAKEOVER', seat: other });
     this.phase = 'playing';
   }
@@ -277,17 +289,14 @@ export class DuoSession {
   }
 
   private maybeStart(): void {
-    if (!this.isHost || !this.readyMe || (!this.readyPeer && this.link)) return;
-    if (this.phase === 'lobby' && !this.run) {
-      const seed = this.opts.seed ?? Math.floor(Math.random() * 1e9);
-      this.run = { round: 1, total: 0, seed, aiAlive: AI_TEAMS.map((t) => t.id), withBot: this.withBot, solo: this.link === null };
-    } else if (this.phase === 'roundEnd' && this.qualified) {
-      this.run!.aiAlive = aiSurvivors(this.round, this.table);
-      this.run!.total += this.shared.score;
-      this.run!.round = (this.round + 1) as DuoRound;
-    } else if (this.phase !== 'roundEnd' && this.phase !== 'lobby') return;
-    this.rng ??= createRng(this.run!.seed);
-    const seed = Math.floor(this.rng() * 1e9);
+    if (!this.isHost || !this.readyMe || (!this.readyPeer && this.link && !this.alone)) return;
+    if (this.phase !== 'lobby' && this.phase !== 'roundEnd') return;
+    if (!this.run) {
+      this.run = this.opts.run ?? startDuoRun(this.opts.seed ?? Math.floor(Math.random() * 1e9), this.link === null);
+      this.opts.onRun?.(this.run);
+    }
+    // The run's seed changes on each failed attempt, so a replay gets new orders and AI scores.
+    const seed = Math.floor(createRng(this.run.seed * 7 + this.run.round)() * 1e9);
     this.link?.send({ type: 'TOURNAMENT_INIT', run: this.run! });
     this.link?.send({ type: 'ROUND_START', round: this.run!.round, seed });
     this.beginRound(this.run!.round, seed);
@@ -325,6 +334,11 @@ export class DuoSession {
     const rng = createRng(this.roundSeed + 1);
     const ai = this.run!.aiAlive.map((id) => ({ id, score: aiRoundScore(AI_TEAMS.find((t) => t.id === id)!, this.round, rng) }));
     const table = standings(this.shared.score, ai);
+    const r = finishDuoRound(this.duoSave, this.run!, this.shared.score, table);
+    this.duoSave = r.save;
+    this.prize = r.prize;
+    if (r.run) this.run = r.run;
+    this.opts.onRun?.(r.run);
     this.sendState();
     this.link?.send({ type: 'ROUND_END', table });
     this.endRound(table);

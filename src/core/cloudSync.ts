@@ -1,4 +1,5 @@
 import { mergeContest } from './contest/progress';
+import { mergeDuo } from './duo/progress';
 import type { SaveData } from './save';
 
 /** What to do with this device's save and the one in the cloud. */
@@ -40,5 +41,5 @@ export function stampSave(prev: SaveData, next: SaveData, now: number): SaveData
 
 /** `kept` (the save the player picked) with the other side's contest win, best time and intro kept. */
 export function withContestFrom(kept: SaveData, other: SaveData): SaveData {
-  return { ...kept, contest: mergeContest(kept.contest, other.contest) };
+  return { ...kept, contest: mergeContest(kept.contest, other.contest), duo: mergeDuo(kept.duo, other.duo) };
 }

@@ -1,6 +1,7 @@
 import { LEVEL_CAP } from './config';
 import { parseAvatar } from './avatars';
 import { defaultContest, parseContest, type ContestSave } from './contest/progress';
+import { defaultDuo, parseDuo, type DuoSave } from './duo/progress';
 import { defaultBranches, parseBranches, type BranchesSave } from './branch/progress';
 import { defaultCheckin, parseCheckin, type CheckinState } from './checkin';
 import { defaultDecor, parseDecor, type DecorState } from './decor';
@@ -51,6 +52,8 @@ export interface SaveData {
   avatar: string | null;
   /** Chef contest progress (core/contest/progress). */
   contest: ContestSave;
+  /** Duo co-op progress (core/duo/progress). */
+  duo: DuoSave;
   /** The branch shops (core/branch/progress); coins stay the one wallet above. */
   branches: BranchesSave;
   /** When play last changed this save (ms); see core/cloudSync. */
@@ -64,7 +67,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null, contest: defaultContest(), branches: defaultBranches(), savedAt: 0, syncedAt: null,
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null, contest: defaultContest(), duo: defaultDuo(), branches: defaultBranches(), savedAt: 0, syncedAt: null,
   };
 }
 
@@ -117,6 +120,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.checkin = parseCheckin(raw.checkin);
   out.avatar = parseAvatar(raw.avatar);
   out.contest = parseContest(raw.contest);
+  out.duo = parseDuo(raw.duo);
   // v0.7.1 cleared the All Star stats v0.7.0 copied: upload the row again so the copied time leaves the board
   const rc = raw.contest as { allStarFixed?: unknown; allStar?: unknown; normalRanked?: unknown } | undefined;
   if (rc && typeof rc === 'object' && rc.allStar && rc.allStarFixed !== true) out.syncPending = true;
