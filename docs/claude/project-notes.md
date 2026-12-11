@@ -1,0 +1,81 @@
+# Restuarush project notes
+
+These notes cover release history and the decisions the owner made. Rules for working on the project are in [CLAUDE.md](../../CLAUDE.md).
+
+**Live: v0.7.7** (2026-12-11). The next version has not been decided; ask the owner.
+
+## Release history
+- **0.1.x**: first versions. The version number shows on the start screen from 0.1.1.
+- **0.2.0** (2026-12-06): missions, decor, regulars/rider and BGM, shipped as one release.
+- **0.2.x**: phase 3 shipped part by part: helpers, recipe upgrades, tip jar, sofa, pizza sauce and cheese.
+- **0.3.0–0.3.5**: critic, rush hour and harder stars.
+  - Helper stamina: a tired helper is 2.5× slower but never stops.
+  - A boss every 10 levels: sumo, eater, influencer, rival.
+  - Audio-start fix.
+- **0.4.0**: daily check-in (50/80/120/160/220/300/500), 17 profile pictures unlocked by play, avatars in the Ranking.
+- **0.4.1–0.4.2**: Google login and cloud save (`src/net/account.ts`, `src/core/cloudSync.ts`). `GOOGLE_LOGIN = true` in `src/net/config.ts`.
+- **0.4.3**: keeping this device's save re-uploads the shop row.
+- **0.4.4**: only the theme in use stays loaded, to save graphics memory.
+- **0.4.5**: boot retries pictures that fail to download, and shows a "เน็ตหลุด" screen instead of missing boxes.
+- **0.4.6**: boss balance.
+  - Courses are capped: sumo 5, eater 13, influencer 9, rival 8.
+  - Patience shrinks for 2 loops only.
+  - Sumo burgers have at most 2 veg.
+- **0.5.0–0.5.1**: chef contest (ศึกเชฟเดือด). See below.
+- **0.6.0–0.6.4**: branch kitchens (สาขา). See below.
+- **0.7.0–0.7.7**: All Star contest, contest checkpoint, prize money and Amphawa rework. See below.
+
+## Chef contest (ศึกเชฟเดือด), v0.5.x and later
+- Spec: `docs/superpowers/specs/2026-12-09-v050-chef-contest-design.md`. Code: `src/core/contest/*`. Test link: `?contest=1&round=N`.
+- Format: 5 rounds × 3 courses.
+  - The player plates, and takes over one more cook station each round. Teammates run the other stations.
+  - There is no time limit: each course has a plate quota.
+  - 3 lost hats knock the player out. Closing the app after a lost hat counts as a loss.
+- The contest opens at 500 total stars (`CONTEST_UNLOCK_STARS`).
+- Wrong combinations make `dish_mystery`, which must be cleared off the plate.
+- v0.6.1/0.6.2 tuning (the partner kept losing round 4):
+  - `PATIENCE_ROUND` is 0.8 / 0.65, then 0.5 flat from round 3.
+  - Quota steps down one plate per round, from 12/11/10 to 8/7/6.
+- Checkpoint (v0.7.0, both modes): a knock-out replays the same round. The lost attempt's time counts toward the run time. The hub has "เริ่มใหม่ตั้งแต่รอบ 1".
+
+## All Star, v0.7.0 and later
+- Spec: `docs/superpowers/specs/2026-12-09-allstar-design.md`. Art: request 16, cut with `scripts/cut-allstar.py`.
+- Opens after the first normal-contest win. The cast, judges and outfit are all new (black jacket, white apron). It has its own 9-dish menu (`AS_DISHES` in `menu.ts`) and harder tables in `config.ts`.
+- Stats are separate from normal mode.
+  - v0.7.1 cleared the normal stats that v0.7.0 had copied in.
+  - Ranking `contest_ms` holds the All Star best only.
+- v0.7.2: the Ranking has a 4th tab for the normal contest, from the column `shops.contest_normal_ms` (`supabase/v072.sql`).
+- v0.7.3: new All Star battle song.
+- v0.7.4/0.7.6 prize money:
+  - Normal contest: 20,000 for the first win, then 10,000 per win.
+  - All Star: 100,000 for the first win, then 30,000 per win.
+  - Players who were already champions get the first prize from a popup on the home screen.
+
+## Branch kitchens (สาขา), v0.6.x and later
+- Spec: `docs/superpowers/specs/2026-12-09-v060-branches-design.md`. The four branches are beach, kyoto, rooftop and amphawa.
+- Look decisions the owner made (keep them):
+  - Station counters look like the main shop's. Tall machines rise over the counter, and trays spill off the bottom of the screen.
+  - The shop counter is low. Customers stand big behind it, all scaled to one height.
+  - Amphawa: boats drift left to right only. People sit in the boat, cut off at the hull, with the order bubble beside the head. The owner supplied the BGM.
+- v0.6.3: a hands-on guide for each new dish (`core/branch/guide.ts`).
+- v0.6.4: machines open bit by bit, as in the main shop.
+  - Fryers and boilers start as one machine.
+  - A second one comes free when a dish needs it, or can be bought.
+- v0.7.0: one-part dishes are served straight from the station, without a plate.
+- v0.7.5: Amphawa's own geometry (`branchGeo` in `view/branchLayout.ts`).
+  - The river is narrower, and the stations, food and trays are bigger.
+  - Prices are ×1.5 (`BRANCH_PRICE_MULT`), making it the best-paying branch by a modest margin.
+  - The bot finds Amphawa easy, but people find it hard because the boats move.
+- v0.7.7: with every upgrade bought, the two fryers and boilers no longer squeeze their neighbours.
+
+## Deferred minors (known, not fixed)
+- Chef contest:
+  - A pause during the start countdown is ignored.
+  - The empty protein station has no hint.
+  - Any HTTP 400 hides the contest board.
+  - `contest_ms` has no lower bound in SQL.
+- Branches:
+  - The Amphawa critic is unchanged.
+  - `DRIFT_DROP_PAD` is unused.
+  - The map boss ×1.5 is hard-coded.
+  - `introSeen` is saved before the cutscene plays.
