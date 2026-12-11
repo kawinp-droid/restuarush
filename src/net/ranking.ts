@@ -67,7 +67,7 @@ export function client(): Promise<SupabaseClient> {
 }
 
 /** This device's anonymous user id, signing in the first time. */
-async function userId(sb: SupabaseClient): Promise<string> {
+export async function userId(sb: SupabaseClient): Promise<string> {
   const { data } = await withTimeout(sb.auth.getSession());
   if (data.session) return data.session.user.id;
   const r = await withTimeout(sb.auth.signInAnonymously());

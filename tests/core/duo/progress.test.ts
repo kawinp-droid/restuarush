@@ -73,6 +73,6 @@ describe('duo session run', () => {
     for (let t = 0; t < 190; t += 0.1) s.tick(0.1);
     expect(s.phase === 'roundEnd' || s.phase === 'champion').toBe(true);
     expect(runs.length).toBeGreaterThan(0);
-    expect(runs.at(-1)).toMatchObject({ seed: expect.any(Number) });
+    expect(runs[runs.length - 1]).toMatchObject({ seed: expect.any(Number) });
   });
 });
