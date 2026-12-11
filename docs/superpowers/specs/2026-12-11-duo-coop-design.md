@@ -35,9 +35,10 @@ These would make the mode a failure even if it technically works.
 - Phaser 3.90 + TypeScript, Vitest, landscape 844x390 on iPhone 13. Game logic is pure TS under `src/core/duo/`, with no Phaser.
 - Supabase: publishable key only, with anonymous auth as today (`src/net/ranking.ts` `userId`). The owner runs the SQL on a phone, so it
   should use few brackets and include explicit `grant`s.
-- **The build waits for the modular character system** (branch `claude/modular-character-*`, another session). The owner wants the
-  partner's figure to use it. The spec, tests and the network core can be written first. The partner figure gets wired in once that
-  branch is merged into `dev`, and only when the owner says so.
+- **Partner figure:** v0.8.0 ships with the partner's **profile picture** (owner, 2026-12-11: "ใช้รูปโปรไฟล์ไปก่อน").
+  - The modular character system (branch `claude/modular-character-*`, built by another session) plugs into `PartnerFigure` in a
+    later patch.
+  - That happens once its branch is merged into `dev`, and only when the owner says so.
 - This is a new minor version (v0.8.0): send iPhone 13 screenshots and wait for "เอาขึ้นได้" before pushing to main.
 
 ## Approaches considered (networking)
