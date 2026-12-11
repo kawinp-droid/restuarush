@@ -35,7 +35,7 @@ export class DuoHubScene extends Phaser.Scene {
     } else {
       text(this, W / 2, 320, t('duo.offlineNote'), 30, TXT.soft);
     }
-    const run = save.duo.run?.solo ? save.duo.run : null;
+    const run = save.duo.soloRun;
     const botLabel = run ? `${t('duo.bot')} · ${t('duo.round', { n: run.round })}` : t('duo.bot');
     button(this, W / 2, 470, botLabel, () => this.solo(), { w: 520, h: 96, size: 38, fill: COLORS.lettuce });
     text(this, W / 2, 540, t('duo.botNote'), 22, TXT.soft);

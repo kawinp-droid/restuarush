@@ -483,7 +483,7 @@ export class DuoScene extends Phaser.Scene {
 
   private syncOverlay(): void {
     const s = this.c.session;
-    const key = s.phase === 'countdown' ? `cd${Math.ceil(s.countdown)}` : s.phase === 'paused' ? `p${Math.ceil(s.waitLeft)}` : s.phase === 'versionMismatch' ? 'v' : '';
+    const key = s.phase === 'countdown' ? `cd${Math.ceil(s.countdown)}` : s.phase === 'paused' ? `p${Math.ceil(s.waitLeft)}` : s.phase === 'versionMismatch' ? 'v' : s.phase === 'replaced' ? 'r' : '';
     this.showOverlay(key);
   }
 
@@ -520,6 +520,15 @@ export class DuoScene extends Phaser.Scene {
       c.add(panel(this, W / 2, H / 2, 620, 260, COLORS.panel));
       c.add(text(this, W / 2, H / 2 - 40, tx('duo.pause.wait', { n: Math.ceil(s.waitLeft) }), 48, TXT.gold, true));
       c.add(text(this, W / 2, H / 2 + 40, tx('duo.pause.sub'), 24, TXT.soft));
+    } else if (key === 'r') {
+      // back from the background after the bot took this seat: nothing left to play here
+      c.add(panel(this, W / 2, H / 2, 680, 320, COLORS.panel));
+      c.add(text(this, W / 2, H / 2 - 80, tx('duo.replaced'), 44, TXT.gold, true));
+      c.add(text(this, W / 2, H / 2 - 10, tx('duo.replacedSub'), 24, TXT.soft).setWordWrapWidth(600).setAlign('center'));
+      c.add(button(this, W / 2, H / 2 + 90, tx('duo.home'), () => {
+        this.c.link?.close();
+        this.scene.start('Menu');
+      }, { w: 260, h: 80, size: 32, fill: 0xffffff }));
     }
     this.overlay = c;
   }

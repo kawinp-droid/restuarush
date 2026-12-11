@@ -1,7 +1,7 @@
 import { DuoSession } from '../core/duo/session';
 import { QUALIFY } from '../core/duo/config';
 import type { DuoRound, Seat } from '../core/duo/menu';
-import { applyGuestWin, startDuoRun, type DuoRun } from '../core/duo/progress';
+import { applyGuestWin, startDuoRun, withRun, type DuoRun } from '../core/duo/progress';
 import type { DuoLink } from '../core/duo/protocol';
 import { AI_TEAMS } from '../core/duo/tournament';
 import { t } from '../i18n';
@@ -17,7 +17,7 @@ export interface DuoCarry { session: DuoSession; link: DuoLink | null; code?: st
 export function newDuoSession(link: DuoLink | null, seat: Seat, testRound?: DuoRound): DuoSession {
   const save = getSave();
   const solo = link === null;
-  const saved = save.duo.run && save.duo.run.solo === solo ? save.duo.run : undefined;
+  const saved = (solo ? save.duo.soloRun : save.duo.run) ?? undefined;
   const test = testRound !== undefined;
   return new DuoSession({
     seat,
@@ -28,7 +28,7 @@ export function newDuoSession(link: DuoLink | null, seat: Seat, testRound?: DuoR
     run: test ? testRun(testRound, solo) : saved,
     save: save.duo,
     // a test-link run is never saved
-    onRun: test ? undefined : (run) => updateSave((s) => ({ ...s, duo: { ...s.duo, run } })),
+    onRun: test ? undefined : (run) => updateSave((s) => ({ ...s, duo: withRun(s.duo, solo, run) })),
   });
 }
 

@@ -94,3 +94,39 @@ describe('duo session drops', () => {
     expect(s.table.find((r) => r.me)!.score).toBeGreaterThan(0);
   });
 });
+
+describe('a phone that comes back after the bot took its seat', () => {
+  /** Only `who` runs (the other phone is asleep in the background). */
+  const only = (pair: ReturnType<typeof createFakePair>, who: DuoSession[], sec: number) => {
+    for (let t = 0; t < sec - 1e-9; t += 0.05) {
+      pair.advance(0.05);
+      for (const p of who) p.tick(0.05);
+    }
+  };
+
+  it('tells a returning guest it was replaced, and stops sending it the kitchen', () => {
+    const { pair, p1, p2 } = playing();
+    pair.drop('b');
+    only(pair, [p1], 31);
+    expect(p1.withBot).toBe(true);
+    pair.restore('b');
+    only(pair, [p1, p2], 1);
+    expect(p2.phase).toBe('replaced');
+    expect(p2.act({ kind: 'cook', station: 'veg', comp: 'cucumber' })).toBe(false);
+    const frozen = p2.view.timeLeft;
+    only(pair, [p1, p2], 2);
+    expect(p2.view.timeLeft).toBe(frozen);
+    expect(p1.phase).toBe('playing');
+  });
+
+  it('tells a returning host it was replaced', () => {
+    const { pair, p1, p2 } = playing();
+    pair.drop('a');
+    only(pair, [p2], 31);
+    expect(p2.isHost).toBe(true);
+    pair.restore('a');
+    only(pair, [p1, p2], 1);
+    expect(p1.phase).toBe('replaced');
+    expect(p2.phase).toBe('playing');
+  });
+});

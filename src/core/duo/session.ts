@@ -9,7 +9,8 @@ import { olderVersion, type DuoLink, type DuoMsg } from './protocol';
 import { createShared, serveOrder, tickShared, trayPop, trayPush, type SharedState } from './round';
 import { AI_TEAMS, aiRoundScore, qualifies, standings, type Standing } from './tournament';
 
-export type DuoPhase = 'lobby' | 'countdown' | 'playing' | 'paused' | 'roundEnd' | 'champion' | 'versionMismatch';
+/** 'replaced': this phone came back after the partner's bot took its seat; it only shows a way home. */
+export type DuoPhase = 'lobby' | 'countdown' | 'playing' | 'paused' | 'roundEnd' | 'champion' | 'versionMismatch' | 'replaced';
 
 export interface DuoSessionOpts {
   seat: Seat;
@@ -111,7 +112,7 @@ export class DuoSession {
   ready(): void {
     if (this.phase !== 'lobby' && this.phase !== 'roundEnd') return;
     this.readyMe = true;
-    this.link?.send({ type: 'READY' });
+    this.send({ type: 'READY' });
     this.maybeStart();
   }
 
@@ -140,6 +141,7 @@ export class DuoSession {
   }
 
   tick(dt: number): void {
+    if (this.phase === 'replaced') return;
     if (this.link && !this.alone) {
       this.pingAcc += dt;
       if (this.pingAcc >= 0.25) {
@@ -164,7 +166,7 @@ export class DuoSession {
     const anim = animOf(this.half);
     if (anim !== this.lastAnim) {
       this.lastAnim = anim;
-      this.link?.send({ type: 'PARTNER_ANIM', anim });
+      this.send({ type: 'PARTNER_ANIM', anim });
     }
     if (this.bot) this.tickBot(dt);
     if (!this.isHost) return;
@@ -178,18 +180,18 @@ export class DuoSession {
   }
 
   private hello(): void {
-    this.link?.send({ type: 'HELLO', name: this.opts.profile.name, avatar: this.opts.profile.avatar, version: this.opts.version });
+    this.send({ type: 'HELLO', name: this.opts.profile.name, avatar: this.opts.profile.avatar, version: this.opts.version });
   }
 
   private intent(p: Pending, m: DuoMsg): void {
     this.pending.push(p);
-    this.link?.send(m);
+    this.send(m);
   }
 
   private pause(): void {
     this.phase = 'paused';
     this.waitLeft = DROP_WAIT_SEC;
-    this.link?.send({ type: 'PAUSE' });
+    this.send({ type: 'PAUSE' });
   }
 
   /** The partner stayed away: the bot plays its half from empty stations, and a guest becomes the host. */
@@ -213,8 +215,21 @@ export class DuoSession {
     this.phase = 'playing';
   }
 
+  /** Once the bot has the partner's seat, the old partner phone gets nothing but the news that it was replaced. */
+  private send(m: DuoMsg): void {
+    if (!this.alone) this.link?.send(m);
+  }
+
   private receive(m: DuoMsg): void {
-    if (this.alone) return;
+    if (this.phase === 'replaced') return;
+    if (this.alone) {
+      if (m.type !== 'BOT_TAKEOVER') this.link?.send({ type: 'BOT_TAKEOVER', seat: this.seat === 'p1' ? 'p2' : 'p1' });
+      return;
+    }
+    if (m.type === 'BOT_TAKEOVER') {
+      if (m.seat === this.seat) this.phase = 'replaced';
+      return;
+    }
     this.heard = 0;
     if (m.type === 'PAUSE') {
       if (this.phase === 'playing') this.pause();
@@ -222,7 +237,7 @@ export class DuoSession {
     }
     if (this.phase === 'paused') {
       this.phase = 'playing';
-      this.link?.send({ type: 'RESUME' });
+      this.send({ type: 'RESUME' });
     }
     switch (m.type) {
       case 'HELLO':
@@ -285,7 +300,7 @@ export class DuoSession {
 
   private sendState(): void {
     const s = this.shared;
-    this.link?.send({ type: 'STATE', seq: ++this.seq, ack: this.ack, orders: s.orders, tray: s.tray, score: s.score, timeLeft: s.timeLeft, ended: s.ended });
+    this.send({ type: 'STATE', seq: ++this.seq, ack: this.ack, orders: s.orders, tray: s.tray, score: s.score, timeLeft: s.timeLeft, ended: s.ended });
   }
 
   private maybeStart(): void {
@@ -297,8 +312,8 @@ export class DuoSession {
     }
     // The run's seed changes on each failed attempt, so a replay gets new orders and AI scores.
     const seed = Math.floor(createRng(this.run.seed * 7 + this.run.round)() * 1e9);
-    this.link?.send({ type: 'TOURNAMENT_INIT', run: this.run! });
-    this.link?.send({ type: 'ROUND_START', round: this.run!.round, seed });
+    this.send({ type: 'TOURNAMENT_INIT', run: this.run! });
+    this.send({ type: 'ROUND_START', round: this.run!.round, seed });
     this.beginRound(this.run!.round, seed);
   }
 
@@ -340,7 +355,7 @@ export class DuoSession {
     if (r.run) this.run = r.run;
     this.opts.onRun?.(r.run);
     this.sendState();
-    this.link?.send({ type: 'ROUND_END', table });
+    this.send({ type: 'ROUND_END', table });
     this.endRound(table);
   }
 

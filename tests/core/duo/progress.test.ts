@@ -51,8 +51,8 @@ describe('duo progress', () => {
     expect(parseDuo('x')).toEqual(defaultDuo());
     expect(parseDuo({ wins: 'a', best: -3, run: { round: 9 } })).toEqual(defaultDuo());
     const run = startDuoRun(1, false);
-    expect(parseDuo({ wins: 2, best: 900, run })).toEqual({ wins: 2, best: 900, run });
-    expect(mergeDuo({ run, wins: 1, best: 50 }, { run: null, wins: 3, best: 10 })).toEqual({ run, wins: 3, best: 50 });
+    expect(parseDuo({ wins: 2, best: 900, run })).toEqual({ wins: 2, best: 900, run, soloRun: null });
+    expect(mergeDuo({ run, soloRun: null, wins: 1, best: 50 }, { run: null, soloRun: null, wins: 3, best: 10 })).toEqual({ run, soloRun: null, wins: 3, best: 50 });
   });
 
   it('loads an old save without duo', () => {
@@ -74,5 +74,22 @@ describe('duo session run', () => {
     expect(s.phase === 'roundEnd' || s.phase === 'champion').toBe(true);
     expect(runs.length).toBeGreaterThan(0);
     expect(runs[runs.length - 1]).toMatchObject({ seed: expect.any(Number) });
+  });
+
+  it('keeps a solo run and an online run in separate slots', () => {
+    const online = { ...startDuoRun(7, false), round: 3 as const, total: 500, aiAlive: ['ai4'] };
+    const save = { ...defaultDuo(), run: online };
+    const r = finishDuoRound(save, startDuoRun(9, true), 120, win(120, 4));
+    expect(r.save.run).toEqual(online);
+    expect(r.save.soloRun).toMatchObject({ round: 2, solo: true });
+    const won = finishDuoRound(r.save, { ...r.save.soloRun!, round: 3, aiAlive: ['ai4'] }, 900, win(900, 1));
+    expect(won.save.soloRun).toBeNull();
+    expect(won.save.run).toEqual(online);
+  });
+
+  it('moves an old saved solo run into the solo slot', () => {
+    const d = parseDuo({ run: startDuoRun(4, true), wins: 1, best: 0 });
+    expect(d.run).toBeNull();
+    expect(d.soloRun).toMatchObject({ solo: true, seed: 4 });
   });
 });
