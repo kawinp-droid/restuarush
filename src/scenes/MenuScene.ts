@@ -53,26 +53,28 @@ export class MenuScene extends Phaser.Scene {
     title.setShadow(0, 8, '#000000', 0, true, true);
     this.tweens.add({ targets: title, scale: 1.04, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
-    button(this, 850, 292, t('menu.challenge'), () => this.scene.start('LevelMap'), { w: 420, h: 88, size: 46 });
+    button(this, 780, 292, t('menu.challenge'), () => this.scene.start('LevelMap'), { w: 280, h: 88, size: 46 });
+    // the branches, beside Challenge in its row and narrower: locked until the first branch's main level.
+    // Too narrow for a side padlock, so the locked one stacks the padlock over the label.
+    if (branchesOpen(save)) button(this, 995, 292, t('branch.menu'), () => this.scene.start('BranchList'), { w: 130, h: 88, size: 26, fill: 0x2aa6c9 });
+    else {
+      const b = button(this, 995, 292, t('branch.menuLocked'), () => this.lockedToast('branch.lockedNote', 995, 292), { w: 130, h: 88, size: 24, fill: COLORS.grey });
+      b.add(padlock(this, 0, -22));
+      (b.getData('label') as Phaser.GameObjects.Text).setY(20);
+    }
     // the chef contest, right under Challenge: always there, locked until the shop has 500 stars
     const contestOpen = contestUnlocked(save);
     if (contestOpen) {
-      const b = button(this, 643, 390, (activeMode(save.contest) === 'allStar' ? t('contest.as.menu' as TextKey, { n: save.contest.allStar.round }) : t('contest.menu', { n: save.contest.round })).replace(' · ', '\n'), () => this.scene.start('ContestHub', {}), { w: 200, h: 76, size: 20, fill: 0xd6336c });
+      const b = button(this, 746, 390, (activeMode(save.contest) === 'allStar' ? t('contest.as.menu' as TextKey, { n: save.contest.allStar.round }) : t('contest.menu', { n: save.contest.round })).replace(' · ', '\n'), () => this.scene.start('ContestHub', {}), { w: 200, h: 76, size: 20, fill: 0xd6336c });
       this.tweens.add({ targets: b, scale: 1.03, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     } else {
-      const b = button(this, 643, 390, t('contest.menuLocked' as TextKey).replace(' · ', '\n'), () => this.lockedToast('contest.lockedNote'), { w: 200, h: 76, size: 18, fill: COLORS.grey });
+      const b = button(this, 746, 390, t('contest.menuLocked' as TextKey).replace(' · ', '\n'), () => this.lockedToast('contest.lockedNote', 746, 390), { w: 200, h: 76, size: 18, fill: COLORS.grey });
       b.add(padlock(this, -80, 0));
     }
-    // the branches, beside the contest: locked until the first branch's main level
-    if (branchesOpen(save)) button(this, 850, 390, t('branch.menu'), () => this.scene.start('BranchList'), { w: 200, h: 76, size: 30, fill: 0x2aa6c9 });
+    // the duo tournament, beside the chef contest: opens with the chef contest (500 stars)
+    if (contestOpen) button(this, 954, 390, t('duo.menu'), () => this.scene.start('DuoHub'), { w: 200, h: 76, size: 26, fill: 0xf08c00 });
     else {
-      const b = button(this, 850, 390, t('branch.menuLocked'), () => this.lockedToast('branch.lockedNote'), { w: 200, h: 76, size: 28, fill: COLORS.grey });
-      b.add(padlock(this, -80, 0));
-    }
-    // the duo tournament, third in the row: opens with the chef contest (500 stars)
-    if (contestOpen) button(this, 1057, 390, t('duo.menu'), () => this.scene.start('DuoHub'), { w: 200, h: 76, size: 26, fill: 0xf08c00 });
-    else {
-      const b = button(this, 1057, 390, t('duo.menuLocked'), () => this.lockedToast('duo.lockedNote'), { w: 200, h: 76, size: 24, fill: COLORS.grey });
+      const b = button(this, 954, 390, t('duo.menuLocked').replace(' · ', '\n'), () => this.lockedToast('duo.lockedNote', 954, 390), { w: 200, h: 76, size: 18, fill: COLORS.grey });
       b.add(padlock(this, -80, 0));
     }
     button(this, 850, 486, t('menu.openShop'), () => this.scene.start('Game', { mode: 'endless' }), { w: 420, h: 88, size: 46, fill: COLORS.lettuce });
@@ -133,9 +135,9 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  private lockedToast(key: 'contest.lockedNote' | 'branch.lockedNote' | 'duo.lockedNote'): void {
+  private lockedToast(key: 'contest.lockedNote' | 'branch.lockedNote' | 'duo.lockedNote', x = 850, y = 390): void {
     sfx('reject');
-    const m = text(this, 850, 390, t(key as TextKey), 26, '#ffffff', true).setDepth(200);
+    const m = text(this, x, y, t(key as TextKey), 26, '#ffffff', true).setDepth(200);
     m.setBackgroundColor('#2a1430').setPadding(16, 8, 16, 8);
     this.tweens.add({ targets: m, alpha: 0, delay: 1600, duration: 400, onComplete: () => m.destroy() });
   }
