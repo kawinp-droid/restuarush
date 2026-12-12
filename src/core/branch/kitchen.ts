@@ -1,6 +1,6 @@
 import { BOSS_BONUS, BOSS_PAY, BOSS_TARGET, bossCourses } from '../boss';
 import { EPS, MAX_DT, TIP_RATE } from '../config';
-import { branchStarsFor, comboMultiplier } from '../economy';
+import { comboMultiplier, starsFor } from '../economy';
 import { createRng, pick, type Rng } from '../rng';
 import type { Stars } from '../types';
 import { BATCH_PORTIONS, BRANCHES, branchDish, ICE, needsTwoMachines, type BranchDef, type StationDef } from './data';
@@ -479,10 +479,10 @@ export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
   return events;
 }
 
-/** Stars at the end (branch rule: the target itself is worth two, a clean round three): none on a boss level until the boss is full, then at least one. */
+/** Stars at the end: none on a boss level until the boss is full, then at least one. */
 export function roundStars(k: Kitchen): Stars {
   if (k.abandoned) return 0;
-  const stars = branchStarsFor(k.coins, k.target, k.lost);
+  const stars = starsFor(k.coins, k.target, k.lost);
   if (!k.boss) return stars;
   return k.boss.phase === 'full' ? (Math.max(1, stars) as Stars) : 0;
 }

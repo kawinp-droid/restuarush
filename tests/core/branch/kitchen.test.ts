@@ -215,14 +215,19 @@ describe('boss and the end', () => {
     expect(roundStars(k)).toBe(0);
   });
 
-  it('branch stars: reaching the target is two stars, three only with nobody lost', () => {
+  it('branch stars: one at the target, two at 1.5x, three only with nobody lost', () => {
     const k = quiet(1);
     k.coins = k.target;
     k.lost = 1;
-    expect(roundStars(k)).toBe(2);
+    expect(roundStars(k)).toBe(1);
     k.lost = 0;
+    expect(roundStars(k)).toBe(1);
+    k.coins = Math.ceil(k.target * 1.5);
     expect(roundStars(k)).toBe(3);
+    k.lost = 1;
+    expect(roundStars(k)).toBe(2);
     k.coins = k.target - 1;
+    k.lost = 0;
     expect(roundStars(k)).toBe(0);
   });
 

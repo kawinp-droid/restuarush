@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { branchStarsFor, comboMultiplier, customerPayout, itemPrice, starsFor, tipFor } from '../../src/core/economy';
+import { comboMultiplier, customerPayout, itemPrice, starsFor, tipFor } from '../../src/core/economy';
 
 describe('itemPrice', () => {
   test('burger is 10 plus 2 per topping', () => {
@@ -47,13 +47,6 @@ test('one star at the target, two at 1.5x, three at 1.5x with no customer lost',
   expect(starsFor(9999, 30, 3)).toBe(2);
   // losing nobody alone is not enough
   expect(starsFor(30, 30, 0)).toBe(1);
-});
-
-test('branch stars: the target itself is worth two, three asks for nobody lost', () => {
-  expect(branchStarsFor(29, 30, 0)).toBe(0);
-  expect(branchStarsFor(30, 30, 1)).toBe(2);
-  expect(branchStarsFor(30, 30, 0)).toBe(3);
-  expect(branchStarsFor(9999, 30, 2)).toBe(2);
 });
 
 test('fried chicken sells for 12', () => {

@@ -45,12 +45,3 @@ export function starsFor(coins: number, target: number, lost: number): Stars {
   const met = STAR_RATIOS.filter((r) => coins >= target * r).length;
   return (met === STAR_RATIOS.length && lost === 0 ? 3 : met) as Stars;
 }
-
-/**
- * Branch kitchens only (the main shop keeps `starsFor`): reaching the target is worth two stars at the
- * same coin(s) as one, and losing nobody at all earns the third.
- */
-export function branchStarsFor(coins: number, target: number, lost: number): Stars {
-  if (coins < target) return 0;
-  return (lost === 0 ? 3 : 2) as Stars;
-}

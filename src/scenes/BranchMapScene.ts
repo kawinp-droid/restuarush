@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { BranchId } from '../core/branch/data';
 import { branchLevelSpec } from '../core/branch/levels';
 import { branchOpenLevel } from '../core/branch/progress';
+import { STAR_RATIOS } from '../core/config';
 import { t, type TextKey } from '../i18n';
 import { getSave } from '../saveStore';
 import { fit } from '../view/art';
@@ -105,10 +106,10 @@ export class BranchMapScene extends Phaser.Scene {
     const name = tx(`branch.name.${this.b}`);
     const target = boss ? Math.round(spec.targetCoins * 1.5 / 5) * 5 : spec.targetCoins;
     const menu = spec.menu.map((d) => tx(`branch.dish.${d}`)).join(' · ');
-    // what each star asks for (branch rule: 1 and 2 stars share the target; the third is a clean round)
+    // what each star asks for: the target for one, 1.5x it for two, and the third a clean round on top
     const rows: [number, string][] = [
       [1, tx('branch.rules.one', { n: target })],
-      [2, tx('branch.rules.two', { n: target })],
+      [2, tx('branch.rules.two', { n: Math.ceil(target * STAR_RATIOS[1]) })],
       [3, tx('branch.rules.three')],
     ];
     const rowObjs = rows.flatMap(([n, line], i) => {
