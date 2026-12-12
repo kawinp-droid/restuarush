@@ -105,13 +105,27 @@ export class BranchMapScene extends Phaser.Scene {
     const name = tx(`branch.name.${this.b}`);
     const target = boss ? Math.round(spec.targetCoins * 1.5 / 5) * 5 : spec.targetCoins;
     const menu = spec.menu.map((d) => tx(`branch.dish.${d}`)).join(' · ');
+    // what each star asks for (branch rule: 1 and 2 stars share the target; the third is a clean round)
+    const rows: [number, string][] = [
+      [1, tx('branch.rules.one', { n: target })],
+      [2, tx('branch.rules.two', { n: target })],
+      [3, tx('branch.rules.three')],
+    ];
+    const rowObjs = rows.flatMap(([n, line], i) => {
+      const y = H / 2 - 138 + i * 44;
+      const objs: Phaser.GameObjects.GameObject[] = [];
+      for (let k = 0; k < 3; k++) objs.push(this.add.image(W / 2 - 350 + k * 36, y, k < n ? 'star_on' : 'star_off').setDisplaySize(34, 34).setAlpha(k < n ? 1 : 0.35));
+      objs.push(text(this, W / 2 - 258, y, line, 29, best >= n ? TXT.good : '#ffffff', true).setOrigin(0, 0.5));
+      if (best >= n) objs.push(text(this, W / 2 + 380, y, '✓', 36, TXT.good, true));
+      return objs;
+    });
     layer.add([dim, panel(this, W / 2, H / 2, 860, 520),
       text(this, W / 2, H / 2 - 200, tx('branch.rules.title', { name, n: level }), 42, boss ? TXT.gold : '#ffffff', true),
       ...(boss ? [this.add.image(W / 2 + 340, H / 2 - 180, `boss_${spec.boss}_ok`).setScale(0.35)] : []),
-      text(this, W / 2, H / 2 - 120, tx('branch.rules.one', { n: target }), 34, best > 0 ? TXT.good : '#ffffff', true),
-      text(this, W / 2, H / 2 - 30, tx('branch.rules.menu', { list: menu }), 24, TXT.soft, true).setWordWrapWidth(780).setAlign('center'),
+      ...rowObjs,
+      text(this, W / 2, H / 2 + 8, tx('branch.rules.menu', { list: menu }), 24, TXT.soft, true).setWordWrapWidth(780).setAlign('center'),
     ]);
-    for (let i = 0; i < 3; i++) layer.add(this.add.image(W / 2 + (i - 1) * 60, H / 2 + 60, i < best ? 'star_on' : 'star_off').setDisplaySize(50, 50));
+    for (let i = 0; i < 3; i++) layer.add(this.add.image(W / 2 + (i - 1) * 60, H / 2 + 76, i < best ? 'star_on' : 'star_off').setDisplaySize(50, 50));
     layer.add(button(this, W / 2 - 150, H / 2 + 170, t('common.back'), () => { layer.destroy(); this.rules = null; }, { w: 240, h: 80, size: 30, fill: 0xffffff }));
     layer.add(button(this, W / 2 + 150, H / 2 + 170, tx('branch.play'), () => this.go('Branch', { branch: this.b, level }), { w: 240, h: 80, size: 34, fill: COLORS.lettuce }));
     this.rules = layer;
