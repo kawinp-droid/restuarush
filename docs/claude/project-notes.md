@@ -86,6 +86,7 @@ These notes cover release history and the decisions the owner made. Rules for wo
 - 0.8.0 review fixes: a phone that comes back after the bot took its seat shows "บอทเล่นแทนคุณไปแล้ว" (phase `replaced`); solo and online runs have separate save slots (`run`, `soloRun`).
 - 0.8.1: round 2's veg station has 7 parts; `partCells` now adds columns past 4 parts (two rows max). Before, the 5th-7th parts (shallots, berries, mango) were drawn off screen.
 - 0.8.2 (menu layout): the branch button moved up beside Challenge and is narrower (130 vs 280, same row total as before); contest + duo stay as a centred pair in the row below. The locked branch button stacks its padlock over the label (too narrow for a side lock), and the locked duo label now wraps to two lines (it overflowed its button before).
+- 0.8.7 (duo bot): B starts the most urgent order's plate as soon as its first part is at hand (was: only once every part had landed, so early parts sat blocking the tray), and clears the plate when its order has gone instead of building a dish nobody ordered. A pushes the ready part an open order still wants before an older surplus part. (Pre-cooking likely parts while idle was tried and dropped: scores fell 10–25% in sims — the tray and stations clogged with parts nobody had ordered yet.)
 
 ## Deferred minors (known, not fixed)
 - Chef contest:

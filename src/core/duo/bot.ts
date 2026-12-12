@@ -76,7 +76,8 @@ function plateNext(h: HalfState, view: DuoView): DuoAction | null {
   const whole = halfPlateDish(h);
   if (whole) {
     const o = byUrgency(view.orders).find((x) => x.dish === whole.id);
-    return o ? { kind: 'serve', orderId: o.id } : null;
+    // nobody ordered it any more: free the plate instead of holding a dish nobody will take
+    return o ? { kind: 'serve', orderId: o.id } : { kind: 'clear' };
   }
   const from = (p: string): DuoAction | null => {
     if (component(p).station === 'plate' || (h.shelf[p] ?? 0) > 0) return { kind: 'plate', comp: p };
@@ -86,17 +87,17 @@ function plateNext(h: HalfState, view: DuoView): DuoAction | null {
   const dishes = duoDishes(h.round);
   if (h.plate.length > 0) {
     const fits = dishes.filter((d) => h.plate.every((p, i) => d.recipe[i] === p));
-    const target = fits.find((d) => view.orders.some((o) => o.dish === d.id)) ?? fits[0];
+    const target = fits.find((d) => view.orders.some((o) => o.dish === d.id));
+    // when the order this plate was for has gone, clear it rather than build a dish nobody ordered
     return target ? from(target.recipe[h.plate.length]) : { kind: 'clear' };
   }
-  // Start a dish only once every part of it is at hand, so the plate never blocks.
+  // Start the most urgent order whose first part is at hand now, even if later parts are still
+  // on their way: the plate waits for them (choose falls through to cooking meanwhile) and the
+  // part comes off the shared tray at once instead of blocking a tray slot.
   for (const o of byUrgency(view.orders)) {
     const d = dishes.find((x) => x.id === o.dish);
-    if (!d) continue;
-    const stock: Record<string, number> = { ...h.shelf };
-    for (const p of view.tray) if (p) stock[p] = (stock[p] ?? 0) + 1;
-    const ready = d.recipe.every((p) => component(p).station === 'plate' || (stock[p] = (stock[p] ?? 0) - 1) >= 0);
-    if (ready) return from(d.recipe[0]);
+    const first = d ? from(d.recipe[0]) : null;
+    if (first) return first;
   }
   return null;
 }
@@ -105,7 +106,18 @@ function choose(h: HalfState, view: DuoView): DuoAction | null {
   const burnt = spots(h, 'burnt')[0];
   const ready = spots(h, 'ready');
   if (h.role === 'A') {
-    if (ready.length > 0 && view.tray.includes(null)) return { kind: 'push', station: ready[0].station, slot: ready[0].slot };
+    if (ready.length > 0 && view.tray.includes(null)) {
+      // Push a part some open order still wants (beyond what the tray/shelf already hold) before
+      // an older surplus part: the tray has only a few slots, and a wanted part beats a queued one.
+      const want = new Map<string, number>();
+      const dishes = duoDishes(h.round);
+      for (const o of view.orders) for (const p of dishes.find((d) => d.id === o.dish)?.recipe ?? []) add(want, p, 1);
+      for (const p of view.tray) if (p) add(want, p, -1);
+      for (const [p, n] of Object.entries({ ...view.held, ...h.shelf })) add(want, p, -n);
+      for (const p of h.plate) add(want, p, -1);
+      const pick = ready.find((r) => (want.get(r.comp) ?? 0) > 0) ?? ready[0];
+      return { kind: 'push', station: pick.station, slot: pick.slot };
+    }
     if (burnt) return { kind: 'trash', station: burnt.station, slot: burnt.slot };
     return cookNext(h, view);
   }
