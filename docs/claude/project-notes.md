@@ -64,9 +64,10 @@ These notes cover release history and the decisions the owner made. Rules for wo
 - v0.7.0: one-part dishes are served straight from the station, without a plate.
 - v0.7.5: Amphawa's own geometry (`branchGeo` in `view/branchLayout.ts`).
   - The river is narrower, and the stations, food and trays are bigger.
-  - Prices are ×1.5 (`BRANCH_PRICE_MULT`), making it the best-paying branch by a modest margin.
+  - Prices are ×1.75 (`BRANCH_PRICE_MULT`, raised from ×1.5 in v0.8.3), making it the best-paying branch by a clear margin.
   - The bot finds Amphawa easy, but people find it hard because the boats move.
 - v0.7.7: with every upgrade bought, the two fryers and boilers no longer squeeze their neighbours.
+- v0.8.3 (feedback: scores hard, UI small, pricey next to the beach): target multiplier 1.45 → 1.20 and dish prices ×1.5 → ×1.75 (displayed target ~3% lower, takings ~17% up, so the coin ratio for stars rises ~21%); boats spawn oftener (spawn ×0.85, gap 350 → 260; the target still uses the usual pace) and drift steadier (accel 1.5 → 1.0); boat order bubbles are bigger (dish icons 68×64 → 84×80, staggered up/down by boat so neighbours stay readable) and the sauce pots taller and wider (sauceH 110 → 132, wider sauce-box share); boat drop zones now actually use `DRIFT_DROP_PAD`. Unlock cost/gate unchanged (250,000 / main level 300) — the branch now pays its way instead.
 
 ## Duo co-op (ศึกคู่หูดูโอ้), v0.8.0
 - Spec: `docs/superpowers/specs/2026-12-11-duo-coop-design.md`. Plan: `docs/superpowers/plans/2026-12-11-duo-coop.md`. Art: request 17 (one badge, optional hub background).
@@ -92,6 +93,5 @@ These notes cover release history and the decisions the owner made. Rules for wo
   - `contest_ms` has no lower bound in SQL.
 - Branches:
   - The Amphawa critic is unchanged.
-  - `DRIFT_DROP_PAD` is unused.
   - The map boss ×1.5 is hard-coded.
   - `introSeen` is saved before the cutscene plays.

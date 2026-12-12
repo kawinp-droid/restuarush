@@ -25,7 +25,9 @@ export const BRANCH_SECONDS = 60;
 /** Share of a level's possible takings that earns one star. */
 export const BRANCH_TARGET_RATIO = 0.75;
 /** Per branch: what its twist does to takings (VIP prices, hot tips) and to how much one pair of hands gets through. */
-export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 1.38, kyoto: 1.7, rooftop: 1.75, amphawa: 1.45 };
+export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 1.38, kyoto: 1.7, rooftop: 1.75, amphawa: 1.2 };
+/** Amphawa's boats arrive oftener than the other branches' customers (the target is still set on the usual pace). */
+export const BRANCH_SPAWN_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 0.85 };
 /** Patience and the time between customers shrink by this share a level, down to the floors. */
 const STEP = 0.004;
 const PATIENCE_FLOOR = 0.85;
@@ -47,8 +49,10 @@ function raw(b: BranchId, level: number): Omit<BranchLevelSpec, 'targetCoins'> &
   const seconds = boss ? BOSS_SECONDS : BRANCH_SECONDS;
   const avgDish = menu.reduce((s, id) => s + branchDish(b, id).price, 0) / menu.length;
   const avgOrder = avgDish * (1 + maxDishes) / 2;
+  // the target is set on the usual spawn pace; a branch that spawns oftener (Amphawa) does not chase its own boats
   const targetCoins = round5(BRANCH_TARGET_RATIO * BRANCH_TARGET_MULT[b] * (BRANCH_SECONDS / spawnSec) * avgOrder);
-  return { branch: b, level, seconds, targetCoins, patienceSec, spawnSec, maxDishes, menu, boss };
+  const spawnSecOut = round2(spawnSec * BRANCH_SPAWN_MULT[b]);
+  return { branch: b, level, seconds, targetCoins, patienceSec, spawnSec: spawnSecOut, maxDishes, menu, boss };
 }
 
 const cache = new Map<BranchId, number[]>();

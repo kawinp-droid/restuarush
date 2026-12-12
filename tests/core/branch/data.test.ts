@@ -7,9 +7,9 @@ describe('branch data', () => {
       .toEqual([[150, 120000], [200, 150000], [250, 200000], [300, 250000]]);
   });
 
-  it('Amphawa, the hardest branch, pays the most per part, by half again', () => {
-    expect(BRANCH_PRICE_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.5 });
-    expect(branchDish('amphawa', 'moo_satay').price).toBe(PART_PRICE * 2 * 1.5);
+  it('Amphawa, the hardest branch, pays the most per part, by three quarters again', () => {
+    expect(BRANCH_PRICE_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.75 });
+    expect(branchDish('amphawa', 'moo_satay').price).toBe(PART_PRICE * 2 * 1.75);
     expect(branchDish('beach', 'fish_chips').price).toBe(PART_PRICE * 3);
   });
 

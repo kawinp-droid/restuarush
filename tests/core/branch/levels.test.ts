@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bossKind } from '../../../src/core/boss';
 import { BRANCHES, BRANCH_IDS } from '../../../src/core/branch/data';
-import { BRANCH_START_EQUIV, branchLevelSpec } from '../../../src/core/branch/levels';
+import { BRANCH_SPAWN_MULT, BRANCH_START_EQUIV, BRANCH_TARGET_MULT, branchLevelSpec } from '../../../src/core/branch/levels';
 import { getLevelSpec } from '../../../src/core/levels';
 
 const LEVELS = Array.from({ length: 300 }, (_, i) => i + 1);
@@ -24,7 +24,8 @@ describe('branch level specs', () => {
     const main = getLevelSpec(BRANCH_START_EQUIV[b]);
     const one = branchLevelSpec(b, 1);
     expect(one.patienceSec).toBe(main.patienceSec);
-    expect(one.spawnSec).toBe(main.spawnIntervalSec);
+    // Amphawa's boats come oftener; the others keep the main shop's pace
+    expect(one.spawnSec).toBe(Math.round(main.spawnIntervalSec * BRANCH_SPAWN_MULT[b] * 100) / 100);
     for (const l of LEVELS.slice(1)) {
       const a = branchLevelSpec(b, l - 1), c = branchLevelSpec(b, l);
       expect(c.patienceSec).toBeLessThanOrEqual(a.patienceSec);
@@ -35,6 +36,11 @@ describe('branch level specs', () => {
 
   it('later branches start a little harder', () => {
     expect(BRANCH_START_EQUIV).toEqual({ beach: 30, kyoto: 34, rooftop: 37, amphawa: 40 });
+  });
+
+  it('Amphawa: boats come oftener, and its star target is the branch\'s lowest multiplier', () => {
+    expect(BRANCH_SPAWN_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 0.85 });
+    expect(BRANCH_TARGET_MULT.amphawa).toBeLessThan(BRANCH_TARGET_MULT.beach);
   });
 
   it.each(BRANCH_IDS)('%s boss every 10 levels like the main shop', (b) => {

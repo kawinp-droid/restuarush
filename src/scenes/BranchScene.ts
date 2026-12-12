@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
 import { BRANCHES, branchPart, branchRecipe, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
-import { DRIFT_START_X } from '../core/branch/gimmicks';
+import { DRIFT_DROP_PAD, DRIFT_START_X } from '../core/branch/gimmicks';
 import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
 import {
   abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
@@ -371,8 +371,14 @@ export class BranchScene extends Phaser.Scene {
   private orderTargets(): DropTarget[] {
     return [...this.orders.values()].filter((v) => !v.leaving).map((v) => ({
       id: `order:${v.o.id}`,
-      // the whole customer and their order bubble (beside the head on a boat) take the plate
-      bounds: () => (v.c.active ? new Phaser.Geom.Rectangle(v.c.x - 115, this.g.bubbleY - 60, v.boat ? 115 + 90 + v.bubble.getBounds().width : 230, this.g.custY + 120 - this.g.bubbleY + 60) : null),
+      // the whole customer and their order bubble (beside the head on a boat) take the plate;
+      // a boat moves under the finger, so its drop zone gets DRIFT_DROP_PAD of slack all round
+      bounds: () => {
+        if (!v.c.active) return null;
+        const pad = v.boat ? DRIFT_DROP_PAD : 0;
+        const padY = v.boat ? 30 : 0;
+        return new Phaser.Geom.Rectangle(v.c.x - 115 - pad, this.g.bubbleY - 60 - padY, (v.boat ? 115 + 90 + v.bubble.getBounds().width : 230) + pad * 2, this.g.custY + 120 - this.g.bubbleY + 60 + padY * 2);
+      },
     }));
   }
 
@@ -943,15 +949,20 @@ export class BranchScene extends Phaser.Scene {
       v.bubbleSig = sig;
       v.bubble.removeAll(true);
       const n = o.dishes.length;
-      const w = 20 + n * 74;
+      // on a boat the order bubble is bigger: the boats move, and the dish has to be read at a glance
+      const big = !!v.boat;
+      const step = big ? 92 : 74;
+      const w = (big ? 24 : 20) + n * step;
+      const h = big ? 96 : 80;
       const g = this.add.graphics();
-      g.fillStyle(o.kind === 'critic' ? 0xffe08a : o.kind === 'boss' ? 0xffc0d0 : 0xffffff, 0.96).fillRoundedRect(-w / 2, -40, w, 80, 16);
-      g.lineStyle(3, COLORS.ink, 0.6).strokeRoundedRect(-w / 2, -40, w, 80, 16);
+      g.fillStyle(o.kind === 'critic' ? 0xffe08a : o.kind === 'boss' ? 0xffc0d0 : 0xffffff, 0.96).fillRoundedRect(-w / 2, -h / 2, w, h, 16);
+      g.lineStyle(3, COLORS.ink, 0.6).strokeRoundedRect(-w / 2, -h / 2, w, h, 16);
       v.bubble.add(g);
-      o.dishes.forEach((d, i) => v.bubble.add(branchImage(this, (i - (n - 1) / 2) * 74, -2, `br_${this.b}_dish_${d}`, 68, 64) as Obj));
+      o.dishes.forEach((d, i) => v.bubble.add(branchImage(this, (i - (n - 1) / 2) * step, -2, `br_${this.b}_dish_${d}`, big ? 84 : 68, big ? 80 : 64) as Obj));
       if (o.kind === 'boss' && o.coursesLeft > 0) v.bubble.add(text(this, w / 2 + 6, -30, `×${o.coursesLeft}`, 22, TXT.gold, true).setStroke('#2a1430', 5));
-      // on a boat the order sits beside the head, ahead of the boat, not above it
-      if (v.boat) v.bubble.setPosition(90 + w / 2, this.g.custY - 70);
+      // on a boat the order sits beside the head, ahead of the boat, not above it;
+      // boats come closer together now, so alternate bubbles sit a little higher / lower and stay readable
+      if (v.boat) v.bubble.setPosition(100 + w / 2, this.g.custY - 70 + (o.id % 2 ? -24 : 24));
     }
     v.patience.clear();
     if (!(this.k.gimmick.kind === 'drift' && o.kind !== 'boss')) {

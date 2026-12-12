@@ -69,7 +69,7 @@ const AMPHAWA_GEO: BranchGeo = {
   ...BASE_GEO,
   counterY: COUNTER_Y - UP, kitchenY: KITCHEN_Y - UP, machineTop: MACHINE_TOP - UP, blockTop: BLOCK_TOP - UP,
   machineBottom: 540, slotY: SLOT_Y - 90, binY: 650, binH: 200, tableTop: TABLE_TOP - UP, tableBottom: 540,
-  sauceH: 110, slotR: 58, label: 18, custY: 216, bubbleY: 104, boatScale: 0.85,
+  sauceH: 132, slotR: 58, label: 21, custY: 216, bubbleY: 104, boatScale: 0.85,
 };
 
 export const branchGeo = (b: BranchId): BranchGeo => (b === 'amphawa' ? AMPHAWA_GEO : BASE_GEO);
@@ -111,7 +111,9 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   // a free cell in the box's second row takes the trash can, so the table stays narrow
   const trashInBox = binRows > 1 && sauces.length < binRows * binCols;
   const extra = trashInBox ? 0 : 1;
-  const tableW = Math.max(grid.cols * PLATE_STEP + PAD * 2, (binCols + extra) * BIN_STEP + PAD * 2);
+  // Amphawa's seven sauce pots are hard to tell apart on a phone: its sauce box claims a wider share of the counter.
+  const sauceStep = b === 'amphawa' ? 122 : BIN_STEP;
+  const tableW = Math.max(grid.cols * PLATE_STEP + PAD * 2, (binCols + extra) * sauceStep + PAD * 2);
   const station = (id: string): StationDef => def.stations.find((s) => s.id === id)!;
   const natural = (id: string): number => {
     if (id === 'plates') return tableW;
