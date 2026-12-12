@@ -207,26 +207,28 @@ const rooftop: BranchDef = {
 
 const amphawa: BranchDef = {
   id: 'amphawa', unlockLevel: 300, cost: 250000, gimmick: 'drift',
-  // the sheet has two rows of three: boiler, gas grill (unused), charcoal / griddle, fryer, dessert
-  // cabinet; the cabinet plays two ways (two stations, one picture)
+  // the sheet has two rows of three: boiler, gas grill (unused), charcoal / griddle, dessert
+  // cabinet; the cabinet plays two ways (two stations, one picture). The fryer's cracklings are
+  // pan-fried on the griddle instead, beside the oysters: one pan station, no separate fryer.
   stations: [
     st('boiler', 'batch', 0, ['noodles', 'pork_meatball']),
-    st('griddle', 'grill', 3, ['oysters_mussels'], 1),
-    st('fryer', 'batch', 4, ['pork_cracklings']),
+    st('griddle', 'grill', 3, ['oysters_mussels', 'pork_cracklings']),
     st('charcoal', 'grill', 2, ['blood_cockles', 'pork_skewers']),
     st('coconut_jar', 'fill', 5, ['coconut_milk']),
     st('dessert_case', 'shelf', 5, ['khanom_krok']),
   ],
   parts: [
-    p('noodles', 'boiler', 'noodles_raw'), p('pork_meatball', 'boiler', 'pork_raw'), p('morning_glory', 'pot'), p('pork_cracklings', 'fryer', 'pork_raw'),
+    p('noodles', 'boiler', 'noodles_raw'), p('pork_meatball', 'boiler', 'pork_raw'), p('morning_glory', 'pot'), p('pork_cracklings', 'griddle', 'pork_raw'),
     p('oysters_mussels', 'griddle', 'oysters_raw'), p('blood_cockles', 'charcoal', 'cockles_raw'), p('shrimp', 'pot'), p('seafood_sauce', 'pot'),
     p('pork_skewers', 'charcoal', 'skewers_raw'), p('satay_sauce', 'pot'), p('thai_herbs', 'pot'), p('lod_chong', 'tray'),
     p('coconut_milk', 'coconut_jar'), p('scallion_corn', 'pot'), p('sticky_rice', 'pot'), p('khanom_krok', 'dessert_case'),
   ],
   trays: ['noodles_raw', 'pork_raw', 'oysters_raw', 'cockles_raw', 'skewers_raw', 'lod_chong'],
   bins: {
-    boiler: ['noodles_raw', 'pork_raw'], griddle: ['oysters_raw'], fryer: [], charcoal: ['cockles_raw', 'skewers_raw'], coconut_jar: ['lod_chong'], dessert_case: [],
-    plates: ['morning_glory', 'shrimp', 'seafood_sauce', 'satay_sauce', 'thai_herbs', 'scallion_corn', 'sticky_rice'],
+    // pork_raw keeps its tray under the boiler (meatballs; cracklings take from the same tray, one stand over);
+    // scallion_corn stands under both the griddle (hoi tod) and the dessert case (khanom krok).
+    boiler: ['noodles_raw', 'pork_raw'], griddle: ['oysters_raw', 'scallion_corn'], charcoal: ['cockles_raw', 'skewers_raw'], coconut_jar: ['lod_chong'], dessert_case: ['scallion_corn'],
+    plates: ['morning_glory', 'shrimp', 'seafood_sauce', 'satay_sauce', 'thai_herbs', 'sticky_rice'],
   },
   dishes: [
     dish('boat_noodles', ['noodles', 'pork_meatball', 'morning_glory', 'pork_cracklings']),

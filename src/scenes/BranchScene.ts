@@ -228,7 +228,8 @@ export class BranchScene extends Phaser.Scene {
     const step = tb.plates.length > 1 ? Math.abs(tb.plates[1].x - tb.plates[0].x) || 186 : 186;
     // a shorter plate tray (two rows of sauce trays below) takes smaller plates
     const rowH = (tb.bottom - tb.top) / (tb.plates.length > 2 ? 2 : 1);
-    const pw = Math.min(170, step - 14, rowH * 1.6);
+    // Amphawa's plates run wider than their spacing (they overlap a little), so the dish on them reads on a phone.
+    const pw = this.b === 'amphawa' ? Math.min(132, rowH * 1.6) : Math.min(170, step - 14, rowH * 1.6);
     tb.plates.forEach((spot, i) => {
       if (i >= this.k.plates.length) return;
       const { x, y } = spot;
@@ -293,7 +294,10 @@ export class BranchScene extends Phaser.Scene {
       ? this.fatTray(branchImage(this, bin.x, bin.y, key, w + 4, bin.h).setDepth(26), w + 4, bin.h)
       : branchImage(this, bin.x, bin.y - (small ? 6 : 8), key, w - (small ? 10 : 6), bin.h - (small ? 16 : 22)).setDepth(26);
     const name = it === ICE ? tx('branch.part.ice') : tx(`branch.part.${it}`);
-    const label = text(this, bin.x, Math.min(bin.y + bin.h / 2 - (small ? 7 : 12), H - 16), name, small ? 12 : 13, '#ffffff', true)
+    // Amphawa's top sauce row (190 tall) spills down behind the bottom row: its labels sit at
+    // the top of their own pots instead of the foot, where the bottom row would cover them.
+    const labelY = this.b === 'amphawa' && bin.h === 190 ? bin.y - bin.h / 2 + 20 : Math.min(bin.y + bin.h / 2 - (small ? 7 : 12), H - 16);
+    const label = text(this, bin.x, labelY, name, this.b === 'amphawa' ? (small ? 15 : 17) : (small ? 12 : 13), '#ffffff', true)
       .setStroke('#2a1430', 4).setWordWrapWidth(w + 6).setAlign('center').setDepth(27);
     if (!on) {
       (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);
@@ -306,7 +310,7 @@ export class BranchScene extends Phaser.Scene {
       canDrag: () => this.live(),
       targets: () => [...this.slotTargets(it), ...(this.isPlatePart(it) ? this.plateTargets() : []), ...(this.isPlatePart(it) && soloDish(this.k, it) ? this.orderTargets() : [])],
       onDrop: (tgt) => this.dropItem(it, tgt),
-      onTap: () => this.tapItem(it),
+      onTap: () => this.tapItem(it, bin.x),
       tapSlop: TAP_SLOP,
     });
   }
@@ -413,7 +417,7 @@ export class BranchScene extends Phaser.Scene {
    * A tapped tray or pot item goes where it is most likely wanted: a blender jug waiting for it, a plate
    * it adds to, an empty spot that cooks it, then an empty plate.
    */
-  private tapItem(it: string): void {
+  private tapItem(it: string, fromX?: number): void {
     if (!this.live()) return;
     const half = this.slots.find((v) => this.slotPhase(v) === 'filling' && this.takes(v, it));
     if (half) {
@@ -427,7 +431,9 @@ export class BranchScene extends Phaser.Scene {
     }
     const plate = this.isPlatePart(it) ? this.bestPlate(it) : -1;
     if (plate >= 0 && this.k.plates[plate].parts.length > 0 && this.putOnPlate(plate, it)) return;
-    const slot = this.slots.find((v) => this.takes(v, it));
+    // an item stocked in two bins (Amphawa's pork) goes to the empty spot nearest the bin tapped
+    const ready = this.slots.filter((v) => this.takes(v, it));
+    const slot = fromX === undefined ? ready[0] : ready.sort((a, b) => Math.abs(a.x - fromX) - Math.abs(b.x - fromX))[0];
     if (slot) {
       this.loadSlot(slot, it);
       return;
@@ -960,9 +966,9 @@ export class BranchScene extends Phaser.Scene {
       v.bubble.add(g);
       o.dishes.forEach((d, i) => v.bubble.add(branchImage(this, (i - (n - 1) / 2) * step, -2, `br_${this.b}_dish_${d}`, big ? 84 : 68, big ? 80 : 64) as Obj));
       if (o.kind === 'boss' && o.coursesLeft > 0) v.bubble.add(text(this, w / 2 + 6, -30, `×${o.coursesLeft}`, 22, TXT.gold, true).setStroke('#2a1430', 5));
-      // on a boat the order sits beside the head, ahead of the boat, not above it;
-      // boats come closer together now, so alternate bubbles sit a little higher / lower and stay readable
-      if (v.boat) v.bubble.setPosition(100 + w / 2, this.g.custY - 70 + (o.id % 2 ? -24 : 24));
+      // on a boat the order sits beside the head, ahead of the boat, not above it, as close to the head as
+      // it fits; boats come closer together now, so alternate bubbles stagger a little and stay readable
+      if (v.boat) v.bubble.setPosition(34 + w / 2, this.g.custY - 58 + (o.id % 2 ? -14 : 14));
     }
     v.patience.clear();
     if (!(this.k.gimmick.kind === 'drift' && o.kind !== 'boss')) {

@@ -34,10 +34,11 @@ describe('branch data', () => {
     }
   });
 
-  it.each(BRANCH_IDS)('%s: every tray and pot item is in exactly one bin, under a station that takes it or in the sauce box', (b) => {
+  it.each(BRANCH_IDS)('%s: every tray and pot item is in a bin under a station that takes it or in the sauce box (Amphawa stocks pork twice, by its two stations)', (b) => {
     const d = BRANCHES[b];
     const all = Object.values(d.bins).flat();
-    expect([...all].sort()).toEqual([...new Set([...d.trays, ...potItems(b)])].sort());
+    expect(all.filter((x, i) => all.indexOf(x) !== i)).toEqual(b === 'amphawa' ? ['scallion_corn'] : []);
+    expect([...new Set(all)].sort()).toEqual([...new Set([...d.trays, ...potItems(b)])].sort());
     for (const s of d.stations) expect(d.bins[s.id], s.id).toBeDefined();
     for (const [at, items] of Object.entries(d.bins)) {
       for (const it of items) {

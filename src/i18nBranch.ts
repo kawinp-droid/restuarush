@@ -61,7 +61,7 @@ export const branchTh = {
   'branch.gimmick.wave': 'กลางด่านจะมีนักท่องเที่ยวมาพร้อมกัน 3–4 คน สั่งของคลายร้อน รีบทำคอมโบ!',
   'branch.gimmick.hot': 'ราเมง ยากิโทริ อูนาดง ทาโกะยากิ เสิร์ฟตอนยังมีควันได้ทิป +50%',
   'branch.gimmick.vip': 'ลูกค้า VIP จ่ายแพง ×1.5 แต่ใจร้อน นักวิจารณ์มาบ่อย ส่งผิดหรือทิ้งของไหม้เสียเหรียญ',
-  'branch.gimmick.drift': 'ลูกค้านั่งเรือลอยจากขวาไปซ้าย ยิ่งหิวยิ่งเร็ว ลากจานไปวางที่เรือก่อนหลุดจอ',
+  'branch.gimmick.drift': 'ลูกค้านั่งเรือลอยจากซ้ายไปขวา ยิ่งหิวยิ่งเร็ว ลากจานไปวางที่เรือก่อนหลุดจอ',
 
   'branch.name.beach': 'คาเฟ่ริมหาด',
   'branch.name.kyoto': 'อิซากายะเกียวโต',
@@ -78,7 +78,7 @@ export const branchTh = {
   'branch.station.grill': 'เตาย่างซีฟู้ด', 'branch.station.fryer': 'หม้อทอด', 'branch.station.blender': 'เครื่องปั่น', 'branch.station.softserve': 'ตู้ซอฟต์เสิร์ฟ',
   'branch.station.boiler': 'หม้อลวก', 'branch.station.takoyaki_pan': 'เตาทาโกะยากิ', 'branch.station.charcoal': 'เตาถ่าน', 'branch.station.tea': 'ตู้ชงชา',
   'branch.station.steak_grill': 'เตาสเต๊ก', 'branch.station.oven': 'เตาอบ', 'branch.station.pasta': 'เตาพาสต้า', 'branch.station.bar': 'บาร์ม็อกเทล',
-  'branch.station.griddle': 'กระทะหอยทอด', 'branch.station.coconut_jar': 'โถกะทิ', 'branch.station.dessert_case': 'ตู้ขนม',
+  'branch.station.griddle': 'กระทะ', 'branch.station.coconut_jar': 'โถกะทิ', 'branch.station.dessert_case': 'ตู้ขนม',
 
   'branch.dish.grilled_seafood': 'กุ้งหมึกย่าง', 'branch.dish.fish_chips': 'ฟิชแอนด์ชิปส์', 'branch.dish.seafood_platter': 'ซีฟู้ดรวมมิตร',
   'branch.dish.mango_smoothie': 'มะม่วงปั่น', 'branch.dish.strawberry_smoothie': 'สตรอว์เบอร์รีปั่น', 'branch.dish.coconut_shake': 'มะพร้าวปั่น',
@@ -204,7 +204,7 @@ export const branchEn: Record<keyof typeof branchTh, string> = {
   'branch.station.grill': 'Seafood grill', 'branch.station.fryer': 'Fryer', 'branch.station.blender': 'Blender', 'branch.station.softserve': 'Soft serve',
   'branch.station.boiler': 'Noodle boiler', 'branch.station.takoyaki_pan': 'Takoyaki pan', 'branch.station.charcoal': 'Charcoal grill', 'branch.station.tea': 'Tea cabinet',
   'branch.station.steak_grill': 'Steak grill', 'branch.station.oven': 'Oven', 'branch.station.pasta': 'Pasta stove', 'branch.station.bar': 'Mocktail bar',
-  'branch.station.griddle': 'Oyster griddle', 'branch.station.coconut_jar': 'Coconut milk jar', 'branch.station.dessert_case': 'Dessert case',
+  'branch.station.griddle': 'Griddle', 'branch.station.coconut_jar': 'Coconut milk jar', 'branch.station.dessert_case': 'Dessert case',
 
   'branch.dish.grilled_seafood': 'Grilled seafood', 'branch.dish.fish_chips': 'Fish & chips', 'branch.dish.seafood_platter': 'Seafood platter',
   'branch.dish.mango_smoothie': 'Mango smoothie', 'branch.dish.strawberry_smoothie': 'Strawberry smoothie', 'branch.dish.coconut_shake': 'Coconut shake',

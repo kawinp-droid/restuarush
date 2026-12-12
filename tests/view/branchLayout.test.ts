@@ -8,7 +8,7 @@ describe('branch kitchen layout', () => {
     const am = branchGeo('amphawa');
     const be = branchGeo('beach');
     expect(be).toMatchObject({ counterY: 404, binY: BIN_Y, binH: BIN_H });
-    expect(be.counterY - am.counterY).toBeGreaterThanOrEqual(90);
+    expect(be.counterY - am.counterY).toBeGreaterThanOrEqual(80);
     const a = branchLayout('amphawa', 2, -139, 1419);
     const b = branchLayout('beach', 2, -139, 1419);
     const tallest = (l: typeof a) => Math.max(...l.stations.flatMap((s) => (s.machine ? [s.machine] : s.machines)).map((m) => m.h));
@@ -17,9 +17,11 @@ describe('branch kitchen layout', () => {
     // a tray shows more of itself above the screen's foot
     const shown = (l: typeof a) => Math.min(...l.stations.flatMap((s) => s.bins).map((x) => H - (x.y - x.h / 2)));
     expect(shown(a)).toBeGreaterThan(shown(b) + 40);
-    // the sauce box: both rows on screen, taller than before
-    for (const x of a.table.bins) expect(x.y + x.h / 2).toBeLessThanOrEqual(H);
+    // the sauce box: tall pots — the bottom row spills past the foot like the station trays,
+    // and the top row spills down over it
+    for (const x of a.table.bins) expect(x.y).toBeLessThan(H);
     expect(a.table.bins[0].h).toBeGreaterThanOrEqual(104);
+    expect(a.table.bins[3].h).toBeGreaterThan(a.table.bins[0].h);
     expect(a.geo.custY).toBeLessThan(b.geo.custY);
   });
 

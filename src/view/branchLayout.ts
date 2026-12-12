@@ -10,7 +10,7 @@ export const STANDS: Record<BranchId, readonly (readonly string[])[]> = {
   beach: [['softserve'], ['blender'], ['plates'], ['fryer'], ['grill']],
   kyoto: [['tea'], ['boiler'], ['takoyaki_pan'], ['plates'], ['charcoal']],
   rooftop: [['bar'], ['oven'], ['pasta'], ['steak_grill'], ['plates']],
-  amphawa: [['boiler'], ['griddle', 'fryer'], ['charcoal'], ['coconut_jar', 'dessert_case'], ['plates']],
+  amphawa: [['boiler'], ['griddle'], ['charcoal'], ['coconut_jar', 'dessert_case'], ['plates']],
 };
 
 /**
@@ -64,12 +64,12 @@ const BASE_GEO: BranchGeo = {
  * screen: its shop counter sits ~100 px higher (a narrower river, smaller boats) and everything below
  * grows into the room: taller machines, bigger cook spots, trays that show more of themselves.
  */
-const UP = 104;
+const UP = 88;
 const AMPHAWA_GEO: BranchGeo = {
   ...BASE_GEO,
   counterY: COUNTER_Y - UP, kitchenY: KITCHEN_Y - UP, machineTop: MACHINE_TOP - UP, blockTop: BLOCK_TOP - UP,
   machineBottom: 540, slotY: SLOT_Y - 90, binY: 650, binH: 200, tableTop: TABLE_TOP - UP, tableBottom: 540,
-  sauceH: 132, slotR: 58, label: 21, custY: 216, bubbleY: 104, boatScale: 0.85,
+  sauceH: 132, slotR: 58, label: 25, custY: 216, bubbleY: 104, boatScale: 0.85,
 };
 
 export const branchGeo = (b: BranchId): BranchGeo => (b === 'amphawa' ? AMPHAWA_GEO : BASE_GEO);
@@ -103,36 +103,52 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   const def = BRANCHES[b];
   const g = branchGeo(b);
   const sauces = binsOf(b, 'plates');
-  const grid = plateGrid(plates);
+  // Amphawa's plates run in one horizontal row instead of a 2x2 block.
+  const grid = b === 'amphawa' ? { cols: Math.max(1, plates), rows: 1 } : plateGrid(plates);
   const spotsOf = (st: StationDef): number => slots[st.id] ?? st.slots;
   // many sauces stand in two rows of trays; the trash can stands at the end
   const binRows = sauces.length > 4 ? 2 : 1;
   const binCols = Math.ceil(sauces.length / binRows);
   // a free cell in the box's second row takes the trash can, so the table stays narrow
   const trashInBox = binRows > 1 && sauces.length < binRows * binCols;
+  // Amphawa's trash can is the last cell of its single sauce row, at the far right: the pots pack
+  // the rest of the row and the plates sit centred over them.
   const extra = trashInBox ? 0 : 1;
-  // Amphawa's seven sauce pots are hard to tell apart on a phone: its sauce box claims a wider share of the counter.
-  const sauceStep = b === 'amphawa' ? 122 : BIN_STEP;
-  const tableW = Math.max(grid.cols * PLATE_STEP + PAD * 2, (binCols + extra) * sauceStep + PAD * 2);
+  // Amphawa's sauce pots are hard to tap on a phone: its sauce box claims a wider share of the counter
+  // and its pots may grow fatter, crowding the neighbouring stands a little.
+  const sauceStep = b === 'amphawa' ? 145 : BIN_STEP;
+  const tableW = Math.max(grid.cols * (b === 'amphawa' ? 150 : PLATE_STEP) + PAD * 2, (binCols + extra) * sauceStep + PAD * 2);
   const station = (id: string): StationDef => def.stations.find((s) => s.id === id)!;
   const natural = (id: string): number => {
     if (id === 'plates') return tableW;
     const st = station(id);
     const per = st.kind === 'batch' ? BATCH_STEP : SLOT_STEP;
-    return Math.max(MIN_STATION, binsOf(b, id).length * BIN_STEP + PAD * 2, spotsOf(st) * per + PAD * 2);
+    const base = Math.max(MIN_STATION, binsOf(b, id).length * BIN_STEP + PAD * 2, spotsOf(st) * per + PAD * 2);
+    // Amphawa widths, by workload: the griddle and charcoal run wide (two dishes each, two trays),
+    // the boiler a touch narrower, and the coconut jar / dessert case small (one tray each).
+    if (b !== 'amphawa') return base;
+    if (id === 'griddle') return Math.min(260, Math.max(245, base));
+    if (id === 'charcoal') return Math.min(250, Math.max(235, base));
+    if (id === 'coconut_jar' || id === 'dessert_case') return Math.min(135, Math.max(120, base));
+    return Math.min(210, Math.max(190, base));
   };
   const ids = STANDS[b].flat();
   const widths = ids.map(natural);
   // stations of one stand sit close together; stands have a gap between them
-  const gaps: number[] = ids.map((id, i) => (i === 0 ? 0 : STANDS[b].some((g) => g.includes(id) && g.indexOf(id) > 0) ? 2 : GAP));
+  // (Amphawa's stands sit tight against each other on the way to its sauce station.)
+  const gaps: number[] = ids.map((id, i) => (i === 0 ? 0 : b === 'amphawa' ? 2 : STANDS[b].some((g) => g.includes(id) && g.indexOf(id) > 0) ? 2 : GAP));
   const margin = 10;
   const room = right - left - margin * 2 - gaps.reduce((a, g) => a + g, 0);
   const total = widths.reduce((a, w) => a + w, 0);
   // narrower screens shrink everything; wider ones give every stand more room (the trays keep their size)
   const scale = Math.min(1, room / total);
-  const grow = room / total;
+  // Amphawa's kitchen runs a little narrower than the screen and anchors to the right, toward
+  // its sauce station (the trash can keeps the far-right corner; see the table below).
+  const cluster = b === 'amphawa' ? 0.94 : 1;
+  const grow = (room / total) * cluster;
   const binStep = BIN_STEP * scale;
-  let x = left + margin;
+  const span = total * grow + gaps.reduce((a, g2) => a + g2, 0);
+  let x = b === 'amphawa' ? right - margin - span : left + margin;
   const placed = new Map<string, { x: number; w: number }>();
   ids.forEach((id, i) => {
     x += gaps[i];
@@ -168,28 +184,38 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   }));
   const { x: px, w: pw } = placed.get('plates')!;
   const pcx = px + pw / 2;
-  const sStep = Math.min(BIN_MAX, (pw - PAD * 2) / (binCols + extra));
+  const sStep = Math.min(b === 'amphawa' ? 118 : BIN_MAX, (pw - PAD * 2) / (binCols + extra));
   const binXs = row(binCols + extra, pcx, sStep);
   // two rows of trays: shorter ones, under a shorter plate tray
-  // both rows wholly on screen, so the bottom one is as easy to tap as the top one
+  // both rows wholly on screen, so the bottom one is as easy to tap as the top one.
+  // Amphawa's pots instead run tall like its station trays: the top row spills down over the
+  // bottom row, and the bottom row spills past the foot of the screen like every station tray.
   const smallH = g.sauceH;
-  const binYs = binRows > 1 ? [H - smallH * 1.5 - 12, H - smallH / 2 - 6] : [g.binY];
-  const bottom = binRows > 1 ? binYs[0] - smallH / 2 - 6 : g.tableBottom;
-  // and the plate tray rises over its counter a little (as a tall machine does) to keep the plates big
-  const top = Math.min(g.tableTop, bottom - 110);
-  const stepX = Math.min(PLATE_STEP * scale, (pw - PAD * 2) / grid.cols);
-  const ys = grid.rows > 1 ? [top + (bottom - top) * 0.28, top + (bottom - top) * 0.72] : [(top + bottom) / 2];
+  const sauceHs = b === 'amphawa' && binRows > 1 ? [190, g.binH] : [smallH, smallH];
+  const binYs = binRows > 1 ? (b === 'amphawa' ? [444 + sauceHs[0] / 2, g.binY + 35] : [H - smallH * 1.5 - 12, H - smallH / 2 - 6]) : [g.binY];
+  const bottom = binRows > 1 ? binYs[0] - sauceHs[0] / 2 - 6 : g.tableBottom;
+  // and the plate tray rises over its counter a little (as a tall machine does) to keep the plates big;
+  // Amphawa's four plates sit in the middle of its sauces, so its tray rises higher and the plates grow
+  const top = Math.min(g.tableTop, bottom - (b === 'amphawa' ? 150 : 110));
+  const stepX0 = Math.min(PLATE_STEP * scale, (pw - PAD * 2) / grid.cols);
+  // Amphawa's plate row sits at the tray's foot, almost touching the sauce row below, and is
+  // right-aligned to the sauce pots: the pots use the table's left-hand cells (the last cell is
+  // the trash can's), so a table-centred row would spill past the sauces on the right.
+  const stepX = b === 'amphawa' ? Math.min(stepX0, 106) : stepX0;
+  const plateSpan = (grid.cols - 1) * stepX + (stepX - 14);
+  const plateCx = b === 'amphawa' ? binXs[binCols - 1] + (sStep - 8) / 2 - plateSpan / 2 : pcx;
+  const ys = grid.rows > 1 ? [top + (bottom - top) * 0.28, top + (bottom - top) * 0.72] : b === 'amphawa' ? [bottom - 48] : [(top + bottom) / 2];
   const platesAt: Spot[] = [];
-  for (let r = 0; r < grid.rows; r++) for (const sx of row(grid.cols, pcx, stepX)) platesAt.push({ x: sx, y: ys[r] });
+  for (let r = 0; r < grid.rows; r++) for (const sx of row(grid.cols, plateCx, stepX)) platesAt.push({ x: sx, y: ys[r] });
   return {
     stations,
     table: {
       x: px, w: pw,
-      bins: sauces.map((item, j) => ({ item, x: binXs[j % binCols], y: binYs[Math.floor(j / binCols)], w: sStep - 8, h: binRows > 1 ? smallH : g.binH })),
+      bins: sauces.map((item, j) => ({ item, x: binXs[j % binCols], y: binYs[Math.floor(j / binCols)], w: sStep - 8, h: binRows > 1 ? sauceHs[Math.floor(j / binCols)] : g.binH })),
       plates: platesAt.slice(0, Math.max(1, plates)),
       top,
       bottom,
-      trash: trashInBox ? { x: binXs[binCols - 1], y: binYs[1], h: smallH } : { x: binXs[binXs.length - 1], y: g.binY, h: g.binH },
+      trash: b === 'amphawa' ? { x: right - Math.max(64, (sStep - 8) / 2 + 16), y: g.binY, h: g.binH } : trashInBox ? { x: binXs[binCols - 1], y: binYs[1], h: smallH } : { x: binXs[binXs.length - 1], y: g.binY, h: g.binH },
       binW: sStep - 8,
     },
     binW: binStep - 6,
