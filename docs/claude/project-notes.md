@@ -80,6 +80,8 @@ These notes cover release history and the decisions the owner made. Rules for wo
 - Code: `src/core/duo/*` (rules, no Phaser), `src/net/duoLink.ts`, `src/net/duoBoard.ts`, scenes `Duo*Scene.ts`, `duoSession.ts`, text in `src/i18nDuo.ts`.
 - DEV test links: `?duo=bot&round=N` (round N with the bot, never saved) and `?duo=fake&seat=p1|p2` (two tabs paired over BroadcastChannel).
 - Menu: the duo button is the third in the contest row and opens with the contest (500 stars).
+- 0.8.0 review fixes: a phone that comes back after the bot took its seat shows "บอทเล่นแทนคุณไปแล้ว" (phase `replaced`); solo and online runs have separate save slots (`run`, `soloRun`).
+- 0.8.1: round 2's veg station has 7 parts; `partCells` now adds columns past 4 parts (two rows max). Before, the 5th-7th parts (shallots, berries, mango) were drawn off screen.
 
 ## Deferred minors (known, not fixed)
 - Chef contest:

@@ -9,7 +9,8 @@ const GAP = 6;
  * phone even when four stations share the screen.
  */
 export function partCells(n: number, x: number, w: number, top: number, bottom: number): Cell[] {
-  const cols = n <= 1 ? 1 : 2;
+  // two rows at most: past four parts the station grows columns (duo veg has up to seven)
+  const cols = n <= 1 ? 1 : n <= 4 ? 2 : Math.ceil(n / 2);
   const rows = n <= 2 ? 1 : 2;
   const cw = (w - 16 - GAP * (cols - 1)) / cols;
   const ch = (bottom - top - GAP * (rows - 1)) / rows;
