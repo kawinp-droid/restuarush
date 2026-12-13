@@ -145,7 +145,7 @@ export class ChefScene extends Phaser.Scene {
     button(this, 815, 215, tx('chef.genderM'), () => this.pick(0, { gender: 'm' }), { w: 200, h: 64, size: 28, fill: this.cfg.gender === 'm' ? COLORS.tomato : 0xffffff });
     button(this, 1055, 215, tx('chef.genderF'), () => this.pick(0, { gender: 'f' }), { w: 200, h: 64, size: 28, fill: this.cfg.gender === 'f' ? COLORS.tomato : 0xffffff });
     label(730, 282, 'chef.hairColor');
-    this.swatches(HAIR_COLORS, 745, 325, 52, 20, this.cfg.hairColor, (c) => this.pick(2, { hairColor: c }));
+    this.swatches(HAIR_COLORS, 780, 325, 56, 20, this.cfg.hairColor, (c) => this.pick(2, { hairColor: c }));
     label(730, 382, 'chef.eyeColor');
     this.swatches(EYE_COLORS, 780, 425, 60, 20, this.cfg.eyeColor, (c) => this.pick(3, { eyeColor: c }));
 

@@ -14,7 +14,7 @@ export interface ChefConfig {
 }
 
 export const HAIR_COLORS = [
-  '#232323', '#5a3a22', '#8a5a33', '#e8c872', '#ff7fb2', '#d64541', '#4a7fd6', '#4aa864', '#8a63d6', '#cfd3da',
+  '#232323', '#8a5a33', '#e8c872', '#ff7fb2', '#d64541', '#4a7fd6', '#8a63d6', '#cfd3da',
 ] as const;
 export const EYE_COLORS = [
   '#6b4026', '#1c1c22', '#3f6fd8', '#3f9e63', '#8a4fd3', '#d64541', '#e0a83c', '#9aa0a8',

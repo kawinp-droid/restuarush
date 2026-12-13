@@ -74,8 +74,10 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
   ctx.drawImage(src.img, 0, 0, src.w, src.h);
   const img = ctx.getImageData(0, 0, src.w, src.h);
   const d = img.data;
-  // head box from skin pixels in the top 45% (stride 2), like the cut script's estimate
+  // head box from skin pixels in the top 45% (stride 2), like the cut script's estimate;
+  // also remember where skin first appears in each column (below the fringe in that column)
   let hx0 = Infinity, hy0 = Infinity, hx1 = -1, hy1 = -1;
+  const firstSkin = new Int32Array(Math.ceil(src.w / 2)).fill(-1);
   for (let y = 0; y < src.h * 0.45; y += 2) {
     for (let x = 0; x < src.w; x += 2) {
       const i = (y * src.w + x) * 4;
@@ -83,17 +85,22 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
       const r = d[i], g = d[i + 1], b = d[i + 2];
       if (r > 150 && g > 90 && b > 60 && r > g + 25 && g > b + 5) {
         hx0 = Math.min(hx0, x); hx1 = Math.max(hx1, x); hy0 = Math.min(hy0, y); hy1 = Math.max(hy1, y);
+        if (firstSkin[x >> 1] < 0) firstSkin[x >> 1] = y;
       }
     }
   }
   if (hx1 >= 0) {
     const hw = hx1 - hx0, hh = hy1 - hy0, hcx = (hx0 + hx1) / 2;
     // a narrow eye band only: the fringe hangs into the top of a wide box and would take the eye colour
-    const eye = { x0: hcx - hw * 0.22, x1: hcx + hw * 0.22, y0: hy0 + hh * 0.44, y1: hy0 + hh * 0.58 };
+    const eye = { x0: hcx - hw * 0.24, x1: hcx + hw * 0.24, y0: hy0 + hh * 0.48, y1: hy0 + hh * 0.62 };
     const [hr, hg, hb] = hexRgb(cfg.hairColor);
     const [er, eg, eb] = hexRgb(cfg.eyeColor);
-    const allowed = (x: number, y: number) =>
-      y < hy0 + hh * 0.3 || (y < src.h * 0.62 && (x < hx0 + hw * 0.12 || x > hx1 - hw * 0.12));
+    const allowed = (x: number, y: number) => {
+      // never tint the eyes themselves: the whole eye area (fringe tips excluded by the y band
+      // above) keeps its whites clean of the hair colour
+      if (x >= hcx - hw * 0.34 && x <= hcx + hw * 0.34 && y >= hy0 + hh * 0.4 && y <= hy0 + hh * 0.62) return false;
+      return y < hy0 + hh * 0.3 || (y < src.h * 0.62 && (x < hx0 + hw * 0.12 || x > hx1 - hw * 0.12));
+    };
     // hair tint reaches only silver pixels connected to the crown (flood from the top band):
     // shaded sleeves below the bright collar would otherwise take the hair colour too
     const passable = new Uint8Array(src.w * src.h);
@@ -140,9 +147,10 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
         const r = d[i], g = d[i + 1], b = d[i + 2];
         const lum = (r + g + b) / 3;
         const sat = Math.max(r, g, b) - Math.min(r, g, b);
-        if (x >= eye.x0 && x <= eye.x1 && y >= eye.y0 && y <= eye.y1) {
-          // irises are a darker grey than the silver fringe above them: lum < 185 keeps the fringe out
-          if (sat < 38 && lum > 70 && lum < 185) {
+        if (x >= eye.x0 && x <= eye.x1 && y >= eye.y0 && y <= eye.y1 && y > firstSkin[x >> 1]) {
+          // below this column's first skin (under the fringe): irises are mid-grey (any hue, incl.
+          // blue-grey) well below sclera-bright, so lum < 215 keeps the whites out and black goes black
+          if (sat < 70 && lum > 70 && lum < 200 && r - b < 45) {
             const f = Math.min(1.2, Math.max(0.35, lum / 200));
             d[i] = Math.min(255, er * f); d[i + 1] = Math.min(255, eg * f); d[i + 2] = Math.min(255, eb * f);
           }

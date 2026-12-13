@@ -25,7 +25,8 @@ describe('modular chef config', () => {
   });
 
   it('palettes are the swatches the editor offers', () => {
-    expect(HAIR_COLORS).toHaveLength(10);
+    expect(HAIR_COLORS).toHaveLength(8);
+    expect(HAIR_COLORS).toHaveLength(EYE_COLORS.length);
     expect(EYE_COLORS).toHaveLength(8);
     expect(HAIR_COLORS).toContain(DEFAULT_CHEF.hairColor);
     expect(EYE_COLORS).toContain(DEFAULT_CHEF.eyeColor);
