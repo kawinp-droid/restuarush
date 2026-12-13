@@ -1,11 +1,12 @@
 import { allBranchStars } from '../core/branch/progress';
+import type { ChefConfig } from '../core/chef';
 import type { SaveData } from '../core/save';
 
 /** `contest`: All Star times; `contestNormal`: normal chef contest times (v0.7.2). */
 export type Board = 'challenge' | 'endless' | 'contest' | 'contestNormal';
 
 /** One shop as stored in the `shops` table (without id / updated_at). */
-export interface ShopRow { name: string; stars: number; best_level: number; endless_total: number; avatar: string | null; contest_ms: number | null; contest_normal_ms: number | null }
+export interface ShopRow { name: string; stars: number; best_level: number; endless_total: number; avatar: string | null; contest_ms: number | null; contest_normal_ms: number | null; avatar_config: ChefConfig }
 
 /** Main-shop stars plus every branch's. */
 export function totalStars(save: SaveData): number {
@@ -22,7 +23,7 @@ export function bestLevel(save: SaveData): number {
 /** The row this device uploads; null until the shop has a name. */
 export function shopRow(save: SaveData): ShopRow | null {
   if (!save.shopName) return null;
-  return { name: save.shopName, stars: totalStars(save), best_level: bestLevel(save), endless_total: Math.floor(save.endless.totalEarned), avatar: save.avatar, contest_ms: contestMs(save), contest_normal_ms: timeOf(save.contest) };
+  return { name: save.shopName, stars: totalStars(save), best_level: bestLevel(save), endless_total: Math.floor(save.endless.totalEarned), avatar: save.avatar, contest_ms: contestMs(save), contest_normal_ms: timeOf(save.contest), avatar_config: save.chef };
 }
 
 /** A run's best whole time in ms, once won (null before). */

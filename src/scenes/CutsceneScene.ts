@@ -8,6 +8,9 @@ import { contestSong, contestSongPitch } from '../core/contest/songs';
 import { t, type TextKey } from '../i18n';
 import { playSong } from '../music';
 import { contestImage, dropContestArtOnClose, queueContestArt } from '../view/contestArt';
+import { chefTexture, partnerChefCfg } from '../view/chef';
+import type { ChefConfig, ChefPose } from '../core/chef';
+import { getSave } from '../saveStore';
 import { leavesContest } from '../view/contestArtKeys';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
@@ -16,6 +19,8 @@ import { burst, button, text } from '../view/ui';
 export interface CutsceneData {
   id: CutsceneId;
   vars?: Record<string, string>;
+  /** The duo partner's chef for `duo_partner` layers (defaults to the opposite-gender partner). */
+  chefPartner?: ChefConfig;
   /** Where to go after the last panel, or on skip. */
   next: { scene: string; data?: object };
 }
@@ -99,6 +104,11 @@ export class CutsceneScene extends Phaser.Scene {
 
   /** A picture of this cutscene (branch pictures cover their box the branch way). */
   private image(x: number, y: number, key: string, w: number, h: number): Movable {
+    if (key.startsWith('duo_partner')) {
+      const pose: ChefPose = key === 'duo_partner_intro' ? 'as_intro' : 'as_stand';
+      const pk = chefTexture(this, this.d.chefPartner ?? partnerChefCfg(getSave().chef), pose);
+      return contestImage(this, x, y, pk, w, h) as unknown as Movable;
+    }
     const pic = isBranchCutscene(this.d.id) ? branchImage(this, x, y, key, w, h) : contestImage(this, x, y, key, w, h);
     return pic as unknown as Movable;
   }

@@ -162,7 +162,7 @@ export class RankingScene extends Phaser.Scene {
     if (!mine) return;
     const value = this.board === 'challenge' ? mine.stars : this.board === 'endless' ? mine.endless_total
       : (this.board === 'contest' ? mine.contest_ms : mine.contest_normal_ms) ?? 0;
-    const r: RankRow = { id: 'me', name: mine.name, value, best_level: mine.best_level, avatar: mine.avatar, champion: mine.contest_ms !== null || mine.contest_normal_ms !== null };
+    const r: RankRow = { id: 'me', name: mine.name, value, best_level: mine.best_level, avatar: mine.avatar, champion: mine.contest_ms !== null || mine.contest_normal_ms !== null, chef: mine.avatar_config };
     this.row(this.pinned!, LIST_BOTTOM + 14, value > 0 ? rank : null, r, true);
   }
 
@@ -175,7 +175,7 @@ export class RankingScene extends Phaser.Scene {
     const cy = y + ROW_H / 2;
     if (rank !== null && rank <= 3) g.fillStyle(MEDAL[rank - 1], 1).fillCircle(x + 44, cy, 22);
     const rankText = text(this, x + 44, cy, rank === null ? '-' : String(rank), rank !== null && rank > 99 ? 22 : 28, rank !== null && rank <= 3 ? '#2a1430' : TXT.main, true);
-    const face = avatarFace(this, r.avatar ?? defaultAvatar(r.id), x + 112, cy, 23, mine ? 0xffffff : COLORS.ink);
+    const face = avatarFace(this, r.avatar ?? defaultAvatar(r.id), x + 112, cy, 23, mine ? 0xffffff : COLORS.ink, r.chef);
     const name = text(this, x + 148, cy, r.name, 28, TXT.main, mine).setOrigin(0, 0.5);
     const value = this.board === 'challenge' ? `★ ${r.value}` : this.board === 'endless' ? r.value.toLocaleString('en-US') : r.value > 0 ? clock(r.value / 1000) : '-';
     const val = text(this, x + w - 24, cy, value, 30, this.board === 'endless' ? TXT.good : TXT.gold, true).setOrigin(1, 0.5);

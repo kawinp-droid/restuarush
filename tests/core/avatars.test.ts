@@ -33,7 +33,12 @@ describe('avatars', () => {
     expect(avatarUnlocked({ ...s, stars }, 'helper_server')).toBe(true);
   });
   it('every avatar has a texture', () => {
-    for (const a of AVATARS) expect(avatarArt(a.id)).toMatch(/^(customer|regular|critic|boss|helper|avatar_contest|avatar_allstar)/);
+    for (const a of AVATARS) expect(avatarArt(a.id)).toMatch(/^(chef|customer|regular|critic|boss|helper|avatar_contest|avatar_allstar)/);
+  });
+  it('the modular chef is the first picture and always open', () => {
+    expect(AVATARS[0].id).toBe('chef');
+    expect(avatarUnlocked(defaultSave(), 'chef')).toBe(true);
+    expect(parseAvatar('chef')).toBe('chef');
   });
   it('the All Star champion picture opens with an All Star win only', () => {
     const s = defaultSave();

@@ -37,7 +37,7 @@ export interface Shot {
 import { BRANCHES, BRANCH_IDS, type BranchId } from '../branch/data';
 import { castKey } from './cast';
 
-export type CutsceneId = 'opening' | 'elimination' | 'champion' | AllStarCutsceneId | `branch_${BranchId}`;
+export type CutsceneId = 'opening' | 'elimination' | 'champion' | 'duo_opening' | AllStarCutsceneId | `branch_${BranchId}`;
 export type AllStarCutsceneId = 'as_opening' | 'as_elimination' | 'as_champion';
 
 const TEAM = ['tm1', 'tm2', 'tm3', 'tm4'];
@@ -162,6 +162,46 @@ const AS_OPENING: Shot[] = [
   },
 ];
 
+/**
+ * The duo tournament's opening, on the All Star arena pictures: the pair walk the runway
+ * together, take their spotlight as a team, and line up side by side. `duo_partner` layers are
+ * drawn with the partner's chef (see CutsceneScene); `as_player` layers are your own chef.
+ */
+const DUO_OPENING: Shot[] = [
+  { bg: 'as_bg_gate', layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: 'duo.cut.o1' }, fx: ['fireworks'], sec: 3 },
+  {
+    bg: 'as_bg_runway',
+    layers: [
+      { key: 'as_player', from: { x: -160, y: 460 }, to: { x: 520, y: 460 }, w: 230, h: 340 },
+      { key: 'duo_partner', from: { x: -340, y: 460 }, to: { x: 760, y: 460 }, w: 230, h: 340 },
+    ],
+    camera: { zoomFrom: 1, zoomTo: 1.08, panX: -30 },
+    say: { who: '', textKey: 'duo.cut.o2' },
+    sec: 2.8,
+  },
+  {
+    bg: 'as_bg_spot',
+    layers: [
+      { key: 'as_player_intro', from: { x: 480, y: 560 }, to: { x: 480, y: 420 }, w: 300, h: 420 },
+      { key: 'duo_partner_intro', from: { x: 800, y: 560 }, to: { x: 800, y: 420 }, w: 300, h: 420 },
+    ],
+    camera: { zoomFrom: 1.15, zoomTo: 1 },
+    say: { who: '', textKey: 'duo.cut.you' },
+    fx: ['spotlight', 'flash'],
+    sec: 2.6,
+  },
+  {
+    bg: 'allstar_bg',
+    layers: [
+      { key: 'as_player', to: { x: 520, y: 470 }, w: 200, h: 300, bob: true },
+      { key: 'duo_partner', to: { x: 760, y: 470 }, w: 200, h: 300, bob: true },
+    ],
+    say: { who: '', textKey: 'duo.cut.go' },
+    fx: ['fireworks', 'confetti', 'shake'],
+    sec: 3,
+  },
+];
+
 /** A normal cutscene's panels with the All Star cast, arena and ceremony. */
 const toAllStar = (shots: Shot[], bg: Record<string, string>, say: Record<string, string>): Shot[] => shots.map((s) => ({
   ...s,
@@ -172,6 +212,7 @@ const toAllStar = (shots: Shot[], bg: Record<string, string>, say: Record<string
 
 const BASE: Record<Exclude<CutsceneId, AllStarCutsceneId>, Shot[]> = {
   ...BRANCH_CUTS,
+  duo_opening: DUO_OPENING,
   opening: [
     // 1. a spotlight on the kitchen door, the event's name
     { bg: 'cut_bg_door', layers: [], camera: { zoomFrom: 1.2, zoomTo: 1 }, say: { who: '', textKey: 'contest.cut.o1' }, fx: ['spotlight'], sec: 2.5 },

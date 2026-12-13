@@ -16,7 +16,7 @@ export interface ContestScreen {
 export function contestSong(at: ContestScreen): string {
   if (at.screen === 'kitchen') return at.mode === 'allStar' ? 'allstar_battle.mp3' : 'contest_battle.mp3';
   if (at.won || at.cutscene === 'champion' || at.cutscene === 'as_champion') return 'contest_champion.mp3';
-  if (at.cutscene === 'as_opening' || at.cutscene === 'as_elimination') return 'allstar_cutscene.mp3';
+  if (at.cutscene === 'as_opening' || at.cutscene === 'as_elimination' || at.cutscene === 'duo_opening') return 'allstar_cutscene.mp3';
   return 'contest_lobby.mp3';
 }
 

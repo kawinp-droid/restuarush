@@ -8,6 +8,7 @@ import { syncShop } from '../net/ranking';
 import { accountEmail, inAppBrowser, loginEnabled, loginGoogle, logout } from '../net/account';
 import { getSave, updateSave } from '../saveStore';
 import { avatarFace } from '../view/avatar';
+import { queueChefArt } from '../view/chef';
 import { button, COLORS, text, TXT } from '../view/ui';
 import { t, type TextKey } from '../i18n';
 
@@ -22,6 +23,10 @@ export class ProfileScene extends Phaser.Scene {
 
   constructor() {
     super('Profile');
+  }
+
+  preload(): void {
+    queueChefArt(this);
   }
 
   create(): void {
@@ -40,9 +45,10 @@ export class ProfileScene extends Phaser.Scene {
     const px = 270;
     bg.fillStyle(COLORS.ink, 1).fillRoundedRect(px - 194, 126, 388, 560, 26);
     bg.fillStyle(COLORS.panel, 1).fillRoundedRect(px - 190, 130, 380, 552, 22);
-    avatarFace(this, save.avatar ?? 'customer_1', px, 262, 104, COLORS.mustard);
+    avatarFace(this, save.avatar ?? 'chef', px, 262, 104, COLORS.mustard, save.chef);
     text(this, px, 400, save.shopName ?? '', 34, TXT.main, true).setWordWrapWidth(340);
-    button(this, px, 466, t('rank.rename'), () => this.rename(), { w: 260, h: 70, size: 28, fill: COLORS.mustard });
+    button(this, px - 95, 466, t('rank.rename'), () => this.rename(), { w: 180, h: 70, size: 26, fill: COLORS.mustard });
+    button(this, px + 95, 466, t('chef.edit' as TextKey), () => this.scene.start('Chef'), { w: 180, h: 70, size: 26, fill: COLORS.lettuce });
     this.accountBox(px, 590);
 
     // right: every picture, locked ones dimmed
@@ -54,7 +60,7 @@ export class ProfileScene extends Phaser.Scene {
   private cell(a: AvatarDef, x: number, y: number, picked: boolean): void {
     const save = getSave();
     const open = avatarUnlocked(save, a.id);
-    const face = avatarFace(this, a.id, x, y, 48, picked ? COLORS.mustard : COLORS.ink);
+    const face = avatarFace(this, a.id, x, y, 48, picked ? COLORS.mustard : COLORS.ink, save.chef);
     if (picked) {
       face.setScale(1.08);
       text(this, x + 38, y + 36, '✓', 30, TXT.good, true).setStroke('#2a1430', 6);

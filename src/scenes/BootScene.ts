@@ -16,6 +16,8 @@ import type { DuoRound } from '../core/duo/menu';
 import { sfx, unlockAudio } from '../audio';
 import { syncShop } from '../net/ranking';
 import { COLORS, FONT, INK, nightBg, text, TXT } from '../view/ui';
+import { MC_BOOT_KEYS } from '../core/chef';
+import { queueChefArt } from '../view/chef';
 import { t } from '../i18n';
 
 /** Startup progress for the self-diagnosis box in index.html. */
@@ -57,6 +59,8 @@ export class BootScene extends Phaser.Scene {
     const contest = new Set<string>(CONTEST_ART_KEYS);
     const branch = new Set<string>(ALL_BRANCH_KEYS);
     for (const key of rasterKeys(ASSET_KEYS)) if (!isThemeKey(key) && !branch.has(key) && (!contest.has(key) || keepOnDrop(key))) this.load.image(key, `assets/${key}.webp`);
+    // the modular chef's standing/trophy bodies, for the menu badge and profile portraits
+    queueChefArt(this, MC_BOOT_KEYS);
     queueTheme(this, getSave().themes.current);
   }
 

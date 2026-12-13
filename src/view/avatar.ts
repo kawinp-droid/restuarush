@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { avatarArt } from '../core/avatars';
+import { DEFAULT_CHEF, type ChefConfig } from '../core/chef';
 import { resolveArt } from '../core/contest/cast';
+import { chefPortrait } from './chef';
 import { COLORS } from './ui';
 
 /** Size of the round picture textures, in pixels. */
@@ -17,7 +19,17 @@ export function defaultAvatar(seed: string): string {
  * The character's head and shoulders drawn once into a round canvas texture, so it needs no
  * mask (masks do not nest inside the ranking's clipped list).
  */
-function roundTexture(scene: Phaser.Scene, id: string | null): string {
+function roundTexture(scene: Phaser.Scene, id: string | null, cfg?: ChefConfig): string {
+  // the modular chef pictures: own chef, and the champion portraits from their trophy poses
+  if (id === 'chef' && scene.textures.exists(`mc_${(cfg ?? DEFAULT_CHEF).gender}_stand`)) {
+    return chefPortrait(scene, cfg ?? DEFAULT_CHEF, 'stand');
+  }
+  if (id === 'contest_champion' && scene.textures.exists(`mc_${(cfg ?? DEFAULT_CHEF).gender}_trophy`)) {
+    return chefPortrait(scene, cfg ?? DEFAULT_CHEF, 'trophy', true);
+  }
+  if (id === 'allstar_champion' && scene.textures.exists(`mc_${(cfg ?? DEFAULT_CHEF).gender}_as_trophy`)) {
+    return chefPortrait(scene, cfg ?? DEFAULT_CHEF, 'as_trophy', true);
+  }
   const art = resolveArt(avatarArt(id), (k) => scene.textures.exists(k));
   if (!scene.textures.exists(art)) return placeholderTexture(scene);
   const key = `avatar_round_${art}`;
@@ -61,10 +73,10 @@ function placeholderTexture(scene: Phaser.Scene): string {
   return key;
 }
 
-/** A round portrait with a ring, centred on (x, y). */
-export function avatarFace(scene: Phaser.Scene, id: string | null, x: number, y: number, r: number, ring = COLORS.ink): Phaser.GameObjects.Container {
+/** A round portrait with a ring, centred on (x, y). `cfg` is the chef to show for the chef/champion pictures. */
+export function avatarFace(scene: Phaser.Scene, id: string | null, x: number, y: number, r: number, ring = COLORS.ink, cfg?: ChefConfig): Phaser.GameObjects.Container {
   const g = scene.add.graphics();
   g.fillStyle(ring, 1).fillCircle(0, 0, r + 3);
-  const img = scene.add.image(0, 0, roundTexture(scene, id)).setDisplaySize(r * 2, r * 2);
+  const img = scene.add.image(0, 0, roundTexture(scene, id, cfg)).setDisplaySize(r * 2, r * 2);
   return scene.add.container(x, y, [g, img]);
 }

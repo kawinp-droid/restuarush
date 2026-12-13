@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CHEF_POSES, chefKey, DEFAULT_CHEF, EYE_COLORS, HAIR_COLORS, parseChef, PLAYER_POSE, POSE_FALLBACK,
+} from '../../src/core/chef';
+import { SAVE_KEY, defaultSave, loadSave } from '../../src/core/save';
+
+const store = (raw: string | null) => ({ getItem: (k: string) => (k === SAVE_KEY ? raw : null) });
+
+describe('modular chef config', () => {
+  it('defaults to the pink ponytail girl for anything missing or wrong', () => {
+    expect(parseChef(null)).toEqual(DEFAULT_CHEF);
+    expect(parseChef('chef')).toEqual(DEFAULT_CHEF);
+    expect(parseChef({ gender: 'x', hairStyle: 99, hairColor: '#000000', eyeColor: 'red' })).toEqual(DEFAULT_CHEF);
+  });
+
+  it('keeps a valid config and normalises colour case', () => {
+    expect(parseChef({ gender: 'm', hairStyle: 4, hairColor: '#4A7FD6', eyeColor: '#E0A83C' })).toEqual({
+      gender: 'm', hairStyle: 4, hairColor: '#4a7fd6', eyeColor: '#e0a83c',
+    });
+  });
+
+  it('falls back per field, so one bad field does not lose the rest', () => {
+    expect(parseChef({ gender: 'm', hairColor: '#not-a-colour' })).toEqual({ ...DEFAULT_CHEF, gender: 'm' });
+    expect(parseChef({ hairStyle: 2.5, eyeColor: EYE_COLORS[0] })).toEqual({ ...DEFAULT_CHEF, eyeColor: EYE_COLORS[0] });
+  });
+
+  it('palettes are the swatches the editor offers', () => {
+    expect(HAIR_COLORS).toHaveLength(10);
+    expect(EYE_COLORS).toHaveLength(8);
+    expect(HAIR_COLORS).toContain(DEFAULT_CHEF.hairColor);
+    expect(EYE_COLORS).toContain(DEFAULT_CHEF.eyeColor);
+  });
+
+  it('chefKey is stable per config and differs when a colour changes', () => {
+    expect(chefKey(DEFAULT_CHEF)).toBe(chefKey({ ...DEFAULT_CHEF }));
+    expect(chefKey({ ...DEFAULT_CHEF, hairColor: '#4a7fd6' })).not.toBe(chefKey(DEFAULT_CHEF));
+    expect(chefKey({ ...DEFAULT_CHEF, gender: 'm' })).not.toBe(chefKey(DEFAULT_CHEF));
+  });
+
+  it('every pose has a fallback picture and a player key that maps back to it', () => {
+    for (const pose of CHEF_POSES) {
+      expect(POSE_FALLBACK[pose]).toBeTruthy();
+      expect(PLAYER_POSE[POSE_FALLBACK[pose]]).toBe(pose);
+    }
+  });
+
+  it('the save carries the chef and whether the invitation was seen', () => {
+    const chef = { gender: 'm' as const, hairStyle: 7, hairColor: '#232323', eyeColor: '#9aa0a8' };
+    const s = loadSave(store(JSON.stringify({ ...defaultSave(), chef, chefSeen: true })));
+    expect(s.chef).toEqual(chef);
+    expect(s.chefSeen).toBe(true);
+    const bad = loadSave(store(JSON.stringify({ ...defaultSave(), chef: { gender: 'm', hairColor: 'hot-pink' } })));
+    expect(bad.chef).toEqual({ ...DEFAULT_CHEF, gender: 'm' });
+    expect(bad.chefSeen).toBe(false);
+  });
+});

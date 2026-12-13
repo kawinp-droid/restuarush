@@ -3,6 +3,7 @@ import { sfx } from '../audio';
 import { t } from '../i18n';
 import { getSave } from '../saveStore';
 import { avatarFace, defaultAvatar } from '../view/avatar';
+import { partnerChefCfg } from '../view/chef';
 import { H, W } from '../view/layout';
 import { centerView } from '../view/screen';
 import { button, COLORS, nightBg, setButtonEnabled, text, TXT } from '../view/ui';
@@ -39,7 +40,7 @@ export class DuoLobbyScene extends Phaser.Scene {
       if (session.seat === 'p1') text(this, W / 2, 285, t('duo.codeHint'), 24, TXT.soft);
     }
     const save = getSave();
-    this.add.existing(avatarFace(this, save.avatar ?? defaultAvatar(save.shopName ?? 'me'), W / 2 - 260, 420, 70, 0xffffff));
+    this.add.existing(avatarFace(this, save.avatar ?? 'chef', W / 2 - 260, 420, 70, 0xffffff, save.chef));
     text(this, W / 2 - 260, 520, save.shopName ?? t('duo.us'), 26, TXT.main, true);
     text(this, W / 2, 420, '+', 80, TXT.gold, true);
     this.partner = this.add.container(W / 2 + 260, 420);
@@ -61,7 +62,8 @@ export class DuoLobbyScene extends Phaser.Scene {
     const s = this.c.session;
     s.tick(Math.min(deltaMs, 100) / 1000);
     if (s.phase === 'countdown' || s.phase === 'playing') {
-      this.scene.start('Duo', this.c);
+      // the pair walk in as a team (All Star arena pictures, both chefs in their All Star outfits)
+      this.scene.start('Cutscene', { id: 'duo_opening', chefPartner: partnerChefCfg(getSave().chef), next: { scene: 'Duo', data: this.c } });
       return;
     }
     if (s.phase === 'versionMismatch' && !this.shownVersion) {

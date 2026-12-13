@@ -10,6 +10,7 @@ import { claimable, dayKey, refreshDaily } from '../core/missions';
 import { highestUnlockedLevel } from '../core/save';
 import { burgerStack } from '../view/items';
 import { showCheckin } from '../view/checkinPopup';
+import { showChefIntro } from '../view/chefPopup';
 import { showContestIntro } from '../view/contestPopup';
 import { showPastPrize } from '../view/prizePopup';
 import { activeMode, contestUnlocked } from '../core/contest/progress';
@@ -107,8 +108,13 @@ export class MenuScene extends Phaser.Scene {
     }, !save.musicMuted);
     // once a day: the check-in reward (after the shop has a name)
     const showDaily = () => { if (save.shopName !== null) showCheckin(this, (coins) => coinLabel.setText(String(coins))); };
+    // first launch since the modular chef: invite them to make their chef (guided tour in the editor)
+    const withChefIntro = () => {
+      if (save.shopName !== null && !getSave().chefSeen) showChefIntro(this, () => this.scene.start('Chef', { tutStep: 0 }), showDaily);
+      else showDaily();
+    };
     // a champion from before the prize money gets it first (v0.7.5), then the check-in
-    const checkin = () => { if (!showPastPrize(this, (coins) => { coinLabel.setText(String(coins)); showDaily(); })) showDaily(); };
+    const checkin = () => { if (!showPastPrize(this, (coins) => { coinLabel.setText(String(coins)); withChefIntro(); })) withChefIntro(); };
     // the contest invitation comes once, before the check-in
     if (contestOpen && !save.contest.seen) showContestIntro(this, () => this.scene.start('ContestHub', {}), checkin);
     else checkin();
@@ -218,7 +224,7 @@ function langSwitch(scene: Phaser.Scene, redraw: () => void): void {
 function shopNameBadge(scene: Phaser.Scene, name: string | null, avatar: string | null, onTap: () => void): Phaser.GameObjects.Text {
   const L = edges(scene).left;
   const label = text(scene, L + 104, 55, name ?? '', 30, TXT.soft, true).setOrigin(0, 0.5).setDepth(101);
-  avatarFace(scene, avatar ?? 'customer_1', L + 60, 55, 34, COLORS.mustard).setDepth(101);
+  avatarFace(scene, avatar ?? 'chef', L + 60, 55, 34, COLORS.mustard, getSave().chef).setDepth(101);
   const hit = scene.add.zone(L + 26, 16, 520, 78).setOrigin(0, 0).setInteractive({ useHandCursor: true });
   hit.on('pointerup', onTap);
   return label;

@@ -2,9 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSave, updateSave } from '../saveStore';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 import { myRankFilter, shopRow, type Board, type ShopRow } from './rankingRows';
+import { parseChef, type ChefConfig } from '../core/chef';
 
 /** `champion`: the shop has won the chef contest (its row has a contest time). */
-export interface RankRow { id: string; name: string; value: number; best_level: number; avatar: string | null; champion: boolean }
+export interface RankRow { id: string; name: string; value: number; best_level: number; avatar: string | null; champion: boolean; chef: ChefConfig }
 
 const TIMEOUT_MS = 12000;
 const AUTH_KEY = 'restuarush.auth';
@@ -20,14 +21,17 @@ let avatarColumn = true;
 let contestColumn = true;
 /** False once the server says `shops` has no `contest_normal_ms` column (before the v0.7.2 SQL is run). */
 let normalColumn = true;
-type Optional = 'avatar' | 'contest_ms' | 'contest_normal_ms';
-const has = (c: Optional): boolean => (c === 'avatar' ? avatarColumn : c === 'contest_ms' ? contestColumn : normalColumn);
+/** False once the server says `shops` has no `avatar_config` column (before the v0.9.0 SQL is run). */
+let chefColumn = true;
+type Optional = 'avatar' | 'contest_ms' | 'contest_normal_ms' | 'avatar_config';
+const has = (c: Optional): boolean => (c === 'avatar' ? avatarColumn : c === 'contest_ms' ? contestColumn : c === 'contest_normal_ms' ? normalColumn : chefColumn);
 function drop(c: Optional): void {
   if (c === 'avatar') avatarColumn = false;
   else if (c === 'contest_ms') contestColumn = false;
-  else normalColumn = false;
+  else if (c === 'contest_normal_ms') normalColumn = false;
+  else chefColumn = false;
 }
-const anyOptional = (): boolean => avatarColumn || contestColumn || normalColumn;
+const anyOptional = (): boolean => avatarColumn || contestColumn || normalColumn || chefColumn;
 /** The board's own column is gone from the server. */
 const boardMissing = (b: Board): boolean => (b === 'contest' && !contestColumn) || (b === 'contestNormal' && !normalColumn);
 
@@ -39,10 +43,11 @@ function missingColumn(e: { code?: string; message?: string } | null | undefined
 /** Which optional column a missing-column reply names (the newest still sent when it does not say). */
 function whichColumn(e: { message?: string } | null | undefined): Optional {
   const m = e?.message ?? '';
+  if (/avatar_config/i.test(m)) return 'avatar_config';
   if (/contest_normal_ms/i.test(m)) return 'contest_normal_ms';
   if (/contest_ms/i.test(m)) return 'contest_ms';
   if (/avatar/i.test(m)) return 'avatar';
-  return (['contest_normal_ms', 'contest_ms', 'avatar'] as const).find(has) ?? 'avatar';
+  return (['avatar_config', 'contest_normal_ms', 'contest_ms', 'avatar'] as const).find(has) ?? 'avatar';
 }
 
 export function rankingEnabled(): boolean {
@@ -110,12 +115,13 @@ export function syncShop(): Promise<boolean> {
       if (!row) return false;
       const sb = await client();
       const upload = async () => {
-        const { avatar, contest_ms, contest_normal_ms, ...rest } = row;
+        const { avatar, contest_ms, contest_normal_ms, avatar_config, ...rest } = row;
         const send = async () => withTimeout(sb.from('shops').upsert({
           id: await userId(sb), ...rest, ...(avatarColumn ? { avatar } : {}),
           // null too: v0.7.1 cleared the All Star time v0.7.0 copied from the normal run, and the board must follow
           ...(contestColumn ? { contest_ms } : {}),
           ...(normalColumn ? { contest_normal_ms } : {}),
+          ...(chefColumn ? { avatar_config } : {}),
         }));
         let r = await send();
         // a server without the newer columns: drop the one it names and send again (at most twice)
@@ -208,7 +214,7 @@ export async function fetchTop(board: Board, limit = 50): Promise<RankRow[] | nu
     : board === 'endless' ? 'endless_total.desc,updated_at.asc' : `${col}.asc,updated_at.asc`;
   const filter = TIMED(board) ? `${col}=not.is.null` : `${col}=gt.0`;
   const query = (cols: string) => `select=${cols}&${filter}&order=${order}&limit=${limit}`;
-  const cols = () => ['id,name,stars,best_level,endless_total', ...(['avatar', 'contest_ms', 'contest_normal_ms'] as const).filter(has)].join(',');
+  const cols = () => ['id,name,stars,best_level,endless_total', ...(['avatar', 'contest_ms', 'contest_normal_ms', 'avatar_config'] as const).filter(has)].join(',');
   let res: Response | null = null;
   // 400 = a newer column is missing on the server: drop it (newest first) and read the older row shape
   for (let i = 0; i < 4; i++) {
@@ -233,6 +239,7 @@ export async function fetchTop(board: Board, limit = 50): Promise<RankRow[] | nu
     return data.map((r) => ({
       id: r.id as string, name: r.name as string, value: Number(r[col]), best_level: Number(r.best_level),
       avatar: typeof r.avatar === 'string' ? r.avatar : null,
+      chef: parseChef(r.avatar_config),
       // a chef contest champion of either mode wears the cup
       champion: (typeof r.contest_ms === 'number' && r.contest_ms > 0) || (typeof r.contest_normal_ms === 'number' && r.contest_normal_ms > 0),
     }));

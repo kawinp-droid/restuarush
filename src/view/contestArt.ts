@@ -3,6 +3,8 @@ import { CONTEST_ART_KEYS, artLabel, keepOnDrop } from './contestArtKeys';
 import { RASTER, fit } from './art';
 import { FONT, INK } from './ui';
 import { resolveArt } from '../core/contest/cast';
+import { chefTextureForKey, queueChefArt } from './chef';
+import { getSave } from '../saveStore';
 
 export { CONTEST_ART_KEYS, artLabel, keepOnDrop };
 
@@ -25,6 +27,7 @@ function tint(key: string): number {
 /** Load the contest pictures that are in the build (call from preload). */
 export function queueContestArt(scene: Phaser.Scene, keys: readonly string[] = CONTEST_ART_KEYS): void {
   for (const k of new Set(keys.map(inBuild))) if (RASTER[k] && !scene.textures.exists(k)) scene.load.image(k, `assets/${k}.webp`);
+  queueChefArt(scene);
 }
 
 /** Load `keys` now (outside preload) and call `done` once they are in; at once if nothing is missing. */
@@ -51,7 +54,8 @@ export function dropContestArtOnClose(scene: Phaser.Scene): void {
 
 /** The picture `key` fitted in a w×h box, or a labelled box while the art is not in yet. */
 export function contestImage(scene: Phaser.Scene, x: number, y: number, wanted: string, w: number, h: number): Phaser.GameObjects.Image | Phaser.GameObjects.Container {
-  const key = resolveArt(wanted, (k) => scene.textures.exists(k));
+  // the player's own chef stands in for the fixed player pictures (bodies in the build only)
+  const key = chefTextureForKey(scene, wanted, getSave().chef) ?? resolveArt(wanted, (k) => scene.textures.exists(k));
   if (scene.textures.exists(key)) {
     const img = scene.add.image(x, y, key);
     // a background covers its whole box (cropped at the edges) instead of fitting inside it

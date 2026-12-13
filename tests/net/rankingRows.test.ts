@@ -17,7 +17,7 @@ test('bestLevel is the highest level with at least one star', () => {
 
 test('shopRow sends name, stars, best level and endless total; no name, no row', () => {
   const s = { ...save(), shopName: 'ร้านเรา', endless: { rounds: 3, totalEarned: 420, bestRound: 200 } };
-  expect(shopRow(s)).toEqual({ name: 'ร้านเรา', stars: 6, best_level: 5, endless_total: 420, avatar: null, contest_ms: null, contest_normal_ms: null });
+  expect(shopRow(s)).toEqual({ name: 'ร้านเรา', stars: 6, best_level: 5, endless_total: 420, avatar: null, contest_ms: null, contest_normal_ms: null, avatar_config: { gender: 'f', hairStyle: 0, hairColor: '#ff7fb2', eyeColor: '#8a4fd3' } });
   expect(shopRow({ ...s, shopName: null })).toBeNull();
 });
 

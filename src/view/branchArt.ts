@@ -3,6 +3,8 @@ import type { BranchId } from '../core/branch/data';
 import { ALL_BRANCH_KEYS, branchArtKeys, branchCutKeys, leavesBranch } from './branchArtKeys';
 import { RASTER, fit } from './art';
 import { FONT, INK } from './ui';
+import { chefTextureForKey } from './chef';
+import { getSave } from '../saveStore';
 
 export { ALL_BRANCH_KEYS, branchArtKeys, branchCutKeys, leavesBranch };
 
@@ -49,8 +51,9 @@ function label(key: string): string {
 
 /** The picture `key` fitted in a w×h box (a background covers it), or a labelled box while it is not in. */
 export function branchImage(scene: Phaser.Scene, x: number, y: number, key: string, w: number, h: number): Phaser.GameObjects.Image | Phaser.GameObjects.Container {
-  if (scene.textures.exists(key)) {
-    const img = scene.add.image(x, y, key);
+  const drawKey = chefTextureForKey(scene, key, getSave().chef) ?? key;
+  if (scene.textures.exists(drawKey)) {
+    const img = scene.add.image(x, y, drawKey);
     if (isBackground(key)) return img.setScale(Math.max(w / img.width, h / img.height));
     return fit(img, w, h);
   }

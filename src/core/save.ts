@@ -9,6 +9,7 @@ import { defaultThemes, parseThemes, type ThemeState } from './themes';
 import { parseDaily, type DailyMissions } from './missions';
 import { parseFriends, type Friends } from './regulars';
 import { parseHelperEnergy, parseHelperLevels, parseHelpers, type HelperEnergy, type HelperLevels, type HelperState } from './helpers';
+import { DEFAULT_CHEF, parseChef, type ChefConfig } from './chef';
 import type { Stars } from './types';
 import { isTutorialId, seenFromProgress, type TutorialId } from './tutorial';
 import { refundAboveMax, UPGRADES, upgradeCost, type UpgradeId } from './upgrades';
@@ -50,6 +51,10 @@ export interface SaveData {
   checkin: CheckinState;
   /** Profile picture id (core/avatars); null = the default. */
   avatar: string | null;
+  /** The player's own chef (core/chef); shown wherever the fixed girl appeared. */
+  chef: ChefConfig;
+  /** Whether the "แต่งเชฟ" first-launch prompt was shown (or dismissed). */
+  chefSeen: boolean;
   /** Chef contest progress (core/contest/progress). */
   contest: ContestSave;
   /** Duo co-op progress (core/duo/progress). */
@@ -67,7 +72,7 @@ export const SAVE_KEY = 'restuarush.save';
 export function defaultSave(): SaveData {
   return {
     version: 2, coins: 0, upgrades: {}, stars: {}, muted: false,
-    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null, contest: defaultContest(), duo: defaultDuo(), branches: defaultBranches(), savedAt: 0, syncedAt: null,
+    shopName: null, musicMuted: false, endless: { rounds: 0, totalEarned: 0, bestRound: 0 }, syncPending: false, lang: 'th', tutorials: [], tips: [], daily: null, decor: defaultDecor(), themes: defaultThemes(), friends: {}, helpers: null, helperLevels: {}, helperEnergy: {}, checkin: defaultCheckin(), avatar: null, chef: { ...DEFAULT_CHEF }, chefSeen: false, contest: defaultContest(), duo: defaultDuo(), branches: defaultBranches(), savedAt: 0, syncedAt: null,
   };
 }
 
@@ -119,6 +124,8 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   out.helperEnergy = parseHelperEnergy(raw.helperEnergy);
   out.checkin = parseCheckin(raw.checkin);
   out.avatar = parseAvatar(raw.avatar);
+  out.chef = parseChef(raw.chef);
+  if (typeof raw.chefSeen === 'boolean') out.chefSeen = raw.chefSeen;
   out.contest = parseContest(raw.contest);
   out.duo = parseDuo(raw.duo);
   // v0.7.1 cleared the All Star stats v0.7.0 copied: upload the row again so the copied time leaves the board

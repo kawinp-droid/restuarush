@@ -16,6 +16,8 @@ export type AvatarUnlock =
 export interface AvatarDef { id: string; art: string; unlock: AvatarUnlock }
 
 export const AVATARS: readonly AvatarDef[] = [
+  // the player's own chef (drawn by view/chef.ts from their ChefConfig); first and default
+  { id: 'chef', art: 'chef', unlock: { kind: 'free' } },
   ...[1, 2, 3, 4, 5].map((n): AvatarDef => ({ id: `customer_${n}`, art: `customer_${n}_happy`, unlock: { kind: 'free' } })),
   ...HELPER_SPOTS.map((spot): AvatarDef => ({ id: `helper_${spot}`, art: `helper_${spot}`, unlock: { kind: 'helper', spot } })),
   ...REGULARS.map((r): AvatarDef => ({ id: `regular_${r.id}`, art: `${r.art}_happy`, unlock: { kind: 'regular', id: r.id } })),

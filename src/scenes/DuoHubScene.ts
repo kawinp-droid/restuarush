@@ -8,6 +8,7 @@ import { getSave } from '../saveStore';
 import { H, W } from '../view/layout';
 import { centerView } from '../view/screen';
 import { button, COLORS, nightBg, text, TXT } from '../view/ui';
+import { partnerChefCfg } from '../view/chef';
 import { newDuoSession, type DuoCarry } from './duoSession';
 
 /** The duo tournament's door: create a room, join one by its code, or play with the bot. */
@@ -48,7 +49,7 @@ export class DuoHubScene extends Phaser.Scene {
     sfx('tap');
     const session = newDuoSession(null, 'p1');
     session.ready();
-    this.scene.start('Duo', { session, link: null } satisfies DuoCarry);
+    this.scene.start('Cutscene', { id: 'duo_opening', chefPartner: partnerChefCfg(getSave().chef), next: { scene: 'Duo', data: { session, link: null } satisfies DuoCarry } });
   }
 
   /** Create a room: a fresh code, drawn again if someone is already in it. */

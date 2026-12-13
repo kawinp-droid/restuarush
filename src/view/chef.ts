@@ -1,0 +1,182 @@
+import Phaser from 'phaser';
+import {
+  chefBodyKey, chefKey, HAIR_ANCHOR, HEAD_ANCHOR, MC_ART_KEYS, PLAYER_POSE, STAND_HEAD_W,
+  type ChefConfig, type ChefPose,
+} from '../core/chef';
+import { POSE_FALLBACK } from '../core/chef';
+
+/** Modular-chef drawing (spec: approach B, eyes in the body, only the hair layered on top).
+ *  Bodies are the bald mc_* pictures; irises are recoloured inside the head's eye box and the
+ *  hair part (cut white/grey on the stand pose) is tinted and placed by the pose's head anchor.
+ *  Every composite falls back to today's picture while its mc_* art is not in the build. */
+
+const hexRgb = (hex: string): [number, number, number] => [
+  parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16),
+];
+
+/** Load every modular-chef picture that is not in yet (call from preload). */
+export function queueChefArt(scene: Phaser.Scene, keys: readonly string[] = MC_ART_KEYS): void {
+  for (const k of keys) if (!scene.textures.exists(k)) scene.load.image(k, `assets/${k}.webp`);
+}
+
+function sourceImage(scene: Phaser.Scene, key: string): { img: CanvasImageSource; w: number; h: number } | null {
+  const frame = scene.textures.getFrame(key);
+  if (!frame) return null;
+  return { img: frame.source.image as CanvasImageSource, w: frame.cutWidth, h: frame.cutHeight };
+}
+
+/** The partner chef shown beside yours until the duo session carries the partner's own config:
+ *  the opposite gender, sharing your hair/eye colours, default hairstyle. */
+export function partnerChefCfg(own: ChefConfig): ChefConfig {
+  return { gender: own.gender === 'f' ? 'm' : 'f', hairStyle: 0, hairColor: own.hairColor, eyeColor: own.eyeColor };
+}
+
+/** The tinted hair part on its own canvas, cached per gender/style/colour. */
+function tintedHair(scene: Phaser.Scene, cfg: ChefConfig): HTMLCanvasElement | null {
+  const key = `mc_hair_${cfg.gender}_${cfg.hairStyle}`;
+  const src = scene.textures.exists(key) ? sourceImage(scene, key) : null;
+  if (!src) return null;
+  const cacheKey = `chefhair_${chefKey(cfg)}`;
+  if (scene.textures.exists(cacheKey)) return scene.textures.get(cacheKey).getSourceImage() as HTMLCanvasElement;
+  const canvas = document.createElement('canvas');
+  canvas.width = src.w;
+  canvas.height = src.h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(src.img, 0, 0);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = cfg.hairColor;
+  ctx.fillRect(0, 0, src.w, src.h);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(src.img, 0, 0);
+  const tex = scene.textures.createCanvas(cacheKey, src.w, src.h);
+  if (tex) {
+    tex.getContext().drawImage(canvas, 0, 0);
+    tex.refresh();
+    return tex.getSourceImage() as HTMLCanvasElement;
+  }
+  return canvas;
+}
+
+/**
+ * The composite texture key for `cfg` in `pose` (created once per config+pose), or the pose's
+ * original picture key while its mc_* body is not loaded.
+ */
+export function chefTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose): string {
+  const bodyKey = chefBodyKey(cfg, pose);
+  const body = scene.textures.exists(bodyKey) ? sourceImage(scene, bodyKey) : null;
+  if (!body) return POSE_FALLBACK[pose];
+  // a composite made before the hair part has loaded would cache a bald chef for the whole session
+  if (!scene.textures.exists(`mc_hair_${cfg.gender}_${cfg.hairStyle}`)) return POSE_FALLBACK[pose];
+  const key = `chef_${chefKey(cfg)}_${pose}`;
+  if (scene.textures.exists(key)) return key;
+  const canvas = scene.textures.createCanvas(key, body.w, body.h);
+  if (!canvas) return POSE_FALLBACK[pose];
+  const ctx = canvas.getContext();
+  ctx.drawImage(body.img, 0, 0, body.w, body.h);
+
+  const a = HEAD_ANCHOR[pose];
+  const headW = a.w * body.w;
+  const headH = headW * 1.18;
+  const cx = a.cx * body.w;
+  const top = a.top * body.h;
+
+  // recoloured irises: grey pixels inside the eye box take the eye colour, shading kept
+  const ex = Math.max(0, Math.round(cx - headW * 0.3));
+  const ey = Math.max(0, Math.round(top + headH * 0.3));
+  const ew = Math.min(body.w - ex, Math.round(headW * 0.6));
+  const eh = Math.min(body.h - ey, Math.round(headH * 0.28));
+  if (ew > 0 && eh > 0) {
+    const data = ctx.getImageData(ex, ey, ew, eh);
+    const [er, eg, eb] = hexRgb(cfg.eyeColor);
+    for (let i = 0; i < data.data.length; i += 4) {
+      const r = data.data[i], g = data.data[i + 1], b = data.data[i + 2];
+      const lum = (r + g + b) / 3;
+      if (data.data[i + 3] > 200 && Math.max(r, g, b) - Math.min(r, g, b) < 38 && lum > 70 && lum < 235) {
+        const f = Math.min(1.2, Math.max(0.35, lum / 200));
+        data.data[i] = Math.min(255, er * f);
+        data.data[i + 1] = Math.min(255, eg * f);
+        data.data[i + 2] = Math.min(255, eb * f);
+      }
+    }
+    ctx.putImageData(data, ex, ey);
+  }
+
+  const hair = tintedHair(scene, cfg);
+  if (hair) {
+    const anchor = HAIR_ANCHOR[cfg.hairStyle];
+    const s = headW / STAND_HEAD_W[cfg.gender];
+    ctx.save();
+    ctx.translate(cx, top - headW * 0.04);
+    ctx.rotate(a.rot);
+    ctx.scale(s, s);
+    ctx.drawImage(hair, -anchor.x * hair.width, -anchor.y * hair.height);
+    ctx.restore();
+  }
+  canvas.refresh();
+  return key;
+}
+
+/** Head-and-shoulders round portrait (192px) cut from a pose; `disc` paints the champion gold ground. */
+export function chefPortrait(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose = 'stand', disc = false): string {
+  const srcKey = chefTexture(scene, cfg, pose);
+  const src = sourceImage(scene, srcKey);
+  if (!src) return srcKey;
+  const key = `chefport_${chefKey(cfg)}_${pose}${disc ? '_disc' : ''}`;
+  if (scene.textures.exists(key)) return key;
+  const TEX = 192;
+  const canvas = scene.textures.createCanvas(key, TEX, TEX);
+  if (!canvas) return srcKey;
+  const ctx = canvas.getContext();
+  const a = HEAD_ANCHOR[pose];
+  const headW = a.w * src.w;
+  const side = headW * 1.7;
+  const cx = a.cx * src.w;
+  const cy = a.top * src.h + headW * 1.18 * 0.42;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(TEX / 2, TEX / 2, TEX / 2, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = disc ? '#ffd23f' : '#f4f1ff';
+  ctx.fillRect(0, 0, TEX, TEX);
+  ctx.drawImage(src.img, cx - side / 2, cy - side / 2, side, side, 0, 0, TEX, TEX);
+  ctx.restore();
+  canvas.refresh();
+  return key;
+}
+
+/** The champion frame picture with this chef's trophy pose inside the empty frame. */
+export function chefFrame(scene: Phaser.Scene, cfg: ChefConfig, mode: 'normal' | 'allStar'): string {
+  const emptyKey = mode === 'allStar' ? 'as_champion_frame_empty' : 'champion_frame_empty';
+  const fallback = mode === 'allStar' ? 'as_champion_frame' : 'champion_frame';
+  const empty = scene.textures.exists(emptyKey) ? sourceImage(scene, emptyKey) : null;
+  if (!empty) return fallback;
+  const key = `chefframe_${chefKey(cfg)}_${mode}`;
+  if (scene.textures.exists(key)) return key;
+  const trophyKey = chefTexture(scene, cfg, mode === 'allStar' ? 'as_trophy' : 'trophy');
+  const trophy = sourceImage(scene, trophyKey);
+  const canvas = scene.textures.createCanvas(key, empty.w, empty.h);
+  if (!canvas) return fallback;
+  const ctx = canvas.getContext();
+  ctx.drawImage(empty.img, 0, 0);
+  if (trophy) {
+    const inner = { x: empty.w * 0.16, y: empty.h * 0.11, w: empty.w * 0.68, h: empty.h * 0.78 };
+    const s = Math.min(inner.w / trophy.w, inner.h / trophy.h);
+    ctx.drawImage(trophy.img, inner.x + (inner.w - trophy.w * s) / 2, inner.y + inner.h - trophy.h * s - 4, trophy.w * s, trophy.h * s);
+  }
+  canvas.refresh();
+  return key;
+}
+
+/**
+ * The texture key to draw instead of `wanted` for this scene's own chef (contestImage/branchImage):
+ * the modular composite for player pictures, the framed/portrait champion art, else null (draw `wanted`).
+ */
+export function chefTextureForKey(scene: Phaser.Scene, wanted: string, cfg: ChefConfig): string | null {
+  const pose = PLAYER_POSE[wanted];
+  if (pose) return scene.textures.exists(chefBodyKey(cfg, pose)) ? chefTexture(scene, cfg, pose) : null;
+  if (wanted === 'champion_frame') return chefFrame(scene, cfg, 'normal');
+  if (wanted === 'as_champion_frame') return chefFrame(scene, cfg, 'allStar');
+  if (wanted === 'avatar_contest_champion') return chefPortrait(scene, cfg, 'trophy', true);
+  if (wanted === 'avatar_allstar_champion') return chefPortrait(scene, cfg, 'as_trophy', true);
+  return null;
+}
