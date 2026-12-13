@@ -931,9 +931,10 @@ export class BranchScene extends Phaser.Scene {
     return wanted.some(fitsIn) ? null : dish;
   }
 
-  /** Amphawa: the middle of a boat's hull, in its order's container. */
+  /** Amphawa: the middle of a boat's hull, in its order's container. The hull sits on the water
+   *  at the bottom of the band (just above the counter), below the stilt houses in the picture. */
   private boatY(): number {
-    return this.g.custY + 34 * this.g.boatScale;
+    return this.g.counterY - 14;
   }
 
   private moodKey(o: Order, mood: 'happy' | 'wait1' | 'wait2' | 'angry'): string {
