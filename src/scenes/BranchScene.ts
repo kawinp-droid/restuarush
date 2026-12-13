@@ -110,7 +110,9 @@ export class BranchScene extends Phaser.Scene {
   private slots: SlotView[] = [];
   private plates: PlateView[] = [];
   private orders = new Map<number, OrderView>();
-  private boatHull: Phaser.GameObjects.Image | null = null;
+  private boatHulls: Phaser.GameObjects.Image[] = [];
+  private seats = new Map<number, { x: number; seat: number }>();
+  private boatGroups: { centerX: number; w: number }[] = [];
   private hud!: { coins: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics };
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private tipLayer: Phaser.GameObjects.GameObject[] | null = null;
@@ -132,7 +134,9 @@ export class BranchScene extends Phaser.Scene {
     this.slots = [];
     this.plates = [];
     this.orders = new Map();
-    this.boatHull = null;
+    this.boatHulls = [];
+    this.seats = new Map();
+    this.boatGroups = [];
     this.pauseLayer = null;
     this.tipLayer = null;
     this.guide = null;
@@ -184,7 +188,7 @@ export class BranchScene extends Phaser.Scene {
     if (this.b === 'amphawa' && bg instanceof Phaser.GameObjects.Image) {
       // Show the top of the river picture (stilt houses + string lights) with plenty of water
       // below: the cover-centred crop otherwise shows only mid-water and the houses are lost.
-      const ty = 110, wy = HUD_H + 6;
+      const ty = 150, wy = HUD_H + 6;
       bg.y = wy - (ty - bg.height / 2) * bg.scaleY;
     }
     const strip = (key: string, y: number, h: number, depth: number): Phaser.GameObjects.Image[] => {
@@ -778,16 +782,16 @@ export class BranchScene extends Phaser.Scene {
     if (this.guide) {
       practiceTick(this.k, dt);
       this.stepGuide();
-      this.draw();
+      this.draw(dms);
       return;
     }
     if (this.startIn > 0) {
       this.startIn -= dt;
-      this.draw();
+      this.draw(dms);
       return;
     }
     this.handle(tickKitchen(this.k, dt));
-    this.draw();
+    this.draw(dms);
   }
 
   private handle(events: KitchenEvent[]): void {
@@ -822,7 +826,11 @@ export class BranchScene extends Phaser.Scene {
 
   // ---------------- drawing ----------------
 
-  private draw(): void {
+  private frameDt = 16.7;
+
+  private draw(dtMs = 16.7): void {
+    this.frameDt = dtMs;
+    this.computeSeats();
     const k = this.k;
     this.hud.coins.setText(`${k.coins} / ${k.target}`);
     const left = Math.max(0, Math.ceil(k.seconds - k.time));
@@ -835,24 +843,42 @@ export class BranchScene extends Phaser.Scene {
     this.syncBoatHull();
   }
 
-  /** Amphawa drift customers all ride in one long boat: a single hull stretched under everyone
-   *  waiting, growing/shrinking as passengers board and leave (gameplay positions unchanged). */
+  /** Amphawa drift customers ride in tour boats of up to three, seated close together:
+   *  the front passenger (the queue leader) sits at the bow, the next ones behind, and a
+   *  driver bench waits at the stern. Seats are visual only; drift timing/orders are unchanged. */
+  private computeSeats(): void {
+    this.seats.clear();
+    this.boatGroups = [];
+    if (this.k.gimmick.kind !== 'drift') return;
+    const act = [...this.orders.values()]
+      .filter((v) => !v.leaving && v.o.kind !== 'boss')
+      .sort((a, b) => this.orderX(b.o) - this.orderX(a.o));
+    const DX = 95;
+    for (let g = 0; g * 3 < act.length; g++) {
+      const members = act.slice(g * 3, g * 3 + 3);
+      const anchor = this.orderX(members[0].o);
+      members.forEach((v, i) => this.seats.set(v.o.id, { x: anchor - i * DX, seat: i }));
+      const driverX = anchor - (members.length - 1) * DX - 78;
+      const lo = driverX - 64, hi = anchor + 82;
+      this.boatGroups.push({ centerX: (lo + hi) / 2, w: hi - lo });
+    }
+  }
+
+  /** One hull per tour boat (pooled), sized to its passengers plus the driver's bench at the stern. */
   private syncBoatHull(): void {
     if (this.k.gimmick.kind !== 'drift') return;
-    const xs = [...this.orders.values()].filter((v) => !v.leaving && v.o.kind !== 'boss').map((v) => this.orderX(v.o));
-    if (!this.boatHull) {
-      if (!xs.length) return;
-      const hull = branchImage(this, 0, this.boatY(), 'br_amphawa_boat_classic', 330 * this.g.boatScale, 132 * this.g.boatScale);
-      if (!(hull instanceof Phaser.GameObjects.Image)) return;
-      this.boatHull = hull.setDepth(9);
-    }
-    if (!xs.length) {
-      this.boatHull.setVisible(false);
-      return;
-    }
-    const lo = Math.min(...xs), hi = Math.max(...xs);
-    this.boatHull.setVisible(true).setPosition((lo + hi) / 2, this.boatY())
-      .setDisplaySize(hi - lo + 300 * this.g.boatScale, 132 * this.g.boatScale);
+    const key = this.textures.exists('br_amphawa_boat_tour') ? 'br_amphawa_boat_tour' : 'br_amphawa_boat_classic';
+    this.boatGroups.forEach((g, i) => {
+      let hull = this.boatHulls[i];
+      if (!hull) {
+        const img = branchImage(this, g.centerX, this.boatY(), key, g.w, 132 * this.g.boatScale);
+        if (!(img instanceof Phaser.GameObjects.Image)) return;
+        hull = img.setDepth(9);
+        this.boatHulls[i] = hull;
+      }
+      hull.setVisible(true).setPosition(g.centerX, this.boatY()).setDisplaySize(g.w, 132 * this.g.boatScale);
+    });
+    for (let i = this.boatGroups.length; i < this.boatHulls.length; i++) this.boatHulls[i].setVisible(false);
   }
 
   private drawSlot(v: SlotView): void {
@@ -1027,7 +1053,17 @@ export class BranchScene extends Phaser.Scene {
     const o = v.o;
     const frac = o.patience / o.patienceMax;
     const x = this.orderX(o);
-    if (this.k.gimmick.kind === 'drift' && o.kind !== 'boss') v.c.x = x;
+    if (this.k.gimmick.kind === 'drift' && o.kind !== 'boss') {
+      // glide to the assigned seat in the tour boat (close together, front passenger at the bow)
+      const seat = this.seats.get(o.id);
+      const targetX = seat ? seat.x : x;
+      const f = Math.min(1, (this.frameDt / 1000) * 4);
+      v.c.x += (targetX - v.c.x) * f;
+      if (seat) {
+        // menus spread with the seats: front passenger's bubble ahead, back passenger's behind
+        v.bubble.setPosition([58, 0, -58][seat.seat], this.g.bubbleY + [16, 0, -16][seat.seat]);
+      }
+    }
     else if (Math.abs(v.c.x - x) > 1) v.c.x += (x - v.c.x) * 0.2;
     const mood = this.k.gimmick.kind === 'drift' && o.kind !== 'boss' ? (o.x < 580 ? 'wait1' : o.x < 960 ? 'wait2' : 'angry') : frac > 0.6 ? 'wait1' : frac > 0.3 ? 'wait2' : 'angry';
     if (mood !== v.mood) {
