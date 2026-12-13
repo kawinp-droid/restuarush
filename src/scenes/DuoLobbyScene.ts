@@ -54,9 +54,16 @@ export class DuoLobbyScene extends Phaser.Scene {
     }
     const save = getSave();
     const poseOf = (p: 'stand' | 'cook'): ChefPose => (session.round === 3 ? (`as_${p}` as ChefPose) : p);
-    this.ownPic = this.add.image(W / 2 - 260, 560, chefTexture(this, save.chef, poseOf('stand'))).setOrigin(0.5, 1);
+    // a gold podium under each chef, so both stand on it instead of floating over the backdrop
+    const podium = this.add.graphics();
+    for (const px of [W / 2 - 260, W / 2 + 260]) {
+      podium.fillStyle(0x8a6220, 1).fillEllipse(px, 618, 270, 58);
+      podium.fillStyle(0xc9932e, 1).fillEllipse(px, 606, 240, 46);
+    }
+    this.ownPic = this.add.image(W / 2 - 260, 605, chefTexture(this, save.chef, poseOf('stand'))).setOrigin(0.5, 1);
     fit(this.ownPic, 240, 320);
-    text(this, W / 2 - 260, 592, save.shopName ?? t('duo.us'), 26, TXT.main, true);
+        this.ownPic.setOrigin(0.5, 1);
+    text(this, W / 2 - 260, 632, save.shopName ?? t('duo.us'), 26, TXT.main, true);
     text(this, W / 2, 420, '+', 80, TXT.gold, true);
     this.partner = this.add.container(W / 2 + 260, 420);
     this.status = text(this, W / 2, 590, t('duo.waiting'), 28, TXT.gold, true);
@@ -68,6 +75,7 @@ export class DuoLobbyScene extends Phaser.Scene {
       if (this.ownPic) {
         this.ownPic.setTexture(chefTexture(this, save.chef, poseOf('cook')));
         fit(this.ownPic, 240, 320);
+        this.ownPic.setOrigin(0.5, 1);
       }
     }, { w: 300, h: 84, size: 40, fill: COLORS.lettuce });
     setButtonEnabled(this.readyBtn, false, COLORS.grey);
@@ -95,10 +103,11 @@ export class DuoLobbyScene extends Phaser.Scene {
       this.partnerKey = key;
       this.partnerCooked = false;
       this.partner.removeAll(true);
-      const pic = this.add.image(0, 140, chefTexture(this, p.chef, s.round === 3 ? 'as_stand' : 'stand')).setOrigin(0.5, 1);
+      const pic = this.add.image(0, 185, chefTexture(this, p.chef, s.round === 3 ? 'as_stand' : 'stand')).setOrigin(0.5, 1);
       fit(pic, 240, 320);
+      pic.setOrigin(0.5, 1);
       this.partnerPic = pic;
-      this.partner.add([pic, text(this, 0, 172, p.name, 26, TXT.main, true)]);
+      this.partner.add([pic, text(this, 0, 212, p.name, 26, TXT.main, true)]);
       sfx('ring');
       if (this.status.text === t('duo.waiting')) this.status.setText('');
       setButtonEnabled(this.readyBtn, true, COLORS.lettuce);

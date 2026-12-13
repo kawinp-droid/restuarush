@@ -2,14 +2,15 @@ import Phaser from 'phaser';
 import type { PartnerAnim } from '../core/duo/half';
 import { chefKey, type ChefConfig, type ChefPose } from '../core/chef';
 import { chefTexture } from './chef';
+import { fit } from './art';
 import type { PartnerFigure } from './PartnerFigure';
 import { text, TXT } from './ui';
 
 /** How much of the chef picture shows above the counter: the upper body, big enough to read.
- *  The root sits 45px below the counter top and the order cards end at y190, so a 230px figure
- *  tops out just under them (its foot hides behind the counter) and never covers the menu. */
+ *  The root sits well below the counter top (its foot hides behind the counter — no floating hem)
+ *  and the order cards end at y190, so a 300px figure tops out just under them at y186. */
 const CROP = 0.58;
-const SHOW_H = 230;
+const SHOW_H = 300;
 
 const poseFor = (s: PartnerAnim, mode: 'normal' | 'allStar'): ChefPose => {
   const base = s === 'COOKING' ? 'cook' : s === 'IDLE' ? 'stand' : 'shock';
@@ -39,16 +40,28 @@ export function createChefFigure(
   let shake: Phaser.Tweens.Tween | null = null;
   let key = '';
 
+  // the upper-body half of a composite, as its own texture: Phaser's setCrop mutates the shared
+  // frame size, so cropping in place would corrupt the composite for every other draw of it
+  const halfKey = (pose: ChefPose): string => {
+    const full = chefTexture(scene, cfg, pose);
+    const key = `chefhalf_${chefKey(cfg)}_${pose}`;
+    if (scene.textures.exists(key)) return key;
+    const frame = scene.textures.getFrame(full);
+    if (!frame) return full;
+    const h = Math.round(frame.cutHeight * CROP);
+    const canvas = scene.textures.createCanvas(key, frame.cutWidth, h);
+    if (!canvas) return full;
+    canvas.getContext().drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, h, 0, 0, frame.cutWidth, h);
+    canvas.refresh();
+    return key;
+  };
+
   const rebuild = () => {
     const pose = poseFor(state ?? 'IDLE', opts.mode);
-    const texKey = chefTexture(scene, cfg, pose);
-    const frame = scene.textures.getFrame(texKey);
     pic?.destroy();
-    pic = scene.add.image(0, 0, texKey).setOrigin(0.5, 1);
-    if (frame) {
-      pic.setCrop(0, 0, frame.cutWidth, Math.round(frame.cutHeight * CROP));
-      pic.setScale(SHOW_H / (frame.cutHeight * CROP));
-    }
+    pic = scene.add.image(0, 0, halfKey(pose)).setOrigin(0.5, 1);
+    fit(pic, SHOW_H * 0.62, SHOW_H);
+    pic.setOrigin(0.5, 1); // fit() recentres the origin; the figure anchors on its foot again
     body.removeAll(false);
     body.add(pic);
   };

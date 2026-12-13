@@ -139,7 +139,7 @@ export class DuoScene extends Phaser.Scene {
       target: text(this, 1120, 32, '', 24, TXT.soft, true),
     };
 
-    this.partner = createChefFigure(this, PARTNER_X, COUNTER_TOP + 45, {
+    this.partner = createChefFigure(this, PARTNER_X, COUNTER_TOP + 110, {
       cfg: this.c.session.withBot ? partnerChefCfg(getSave().chef) : this.c.session.partner.chef,
       mode: this.round === 3 ? 'allStar' : 'normal',
     });
