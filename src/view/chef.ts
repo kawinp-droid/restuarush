@@ -71,7 +71,17 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
   const canvas = scene.textures.createCanvas(key, src.w, src.h);
   if (!canvas) return POSE_FALLBACK[pose];
   const ctx = canvas.getContext();
-  ctx.drawImage(src.img, 0, 0, src.w, src.h);
+  // the finished suitcase figures walk left (suitcase trailing right) but the branch cutscene
+  // walks them in from the left: mirror that one pose so she pulls it behind her, not ahead
+  if (pose === 'suitcase') {
+    ctx.save();
+    ctx.translate(src.w, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(src.img, 0, 0, src.w, src.h);
+    ctx.restore();
+  } else {
+    ctx.drawImage(src.img, 0, 0, src.w, src.h);
+  }
   const img = ctx.getImageData(0, 0, src.w, src.h);
   const d = img.data;
   // head box from skin pixels in the top 45% (stride 2), like the cut script's estimate;
