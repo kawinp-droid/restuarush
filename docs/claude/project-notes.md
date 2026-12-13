@@ -95,6 +95,7 @@ These notes cover release history and the decisions the owner made. Rules for wo
 - Duo opening: `duo_opening` reuses the All Star arena pictures — the pair walk in together and take their spotlight as a team (`duo_partner` layers drawn with `chefTexture`). The partner shown is an opposite-gender default sharing your colours: the duo session protocol does not carry the partner's chef config yet.
 - Status 2026-12-13: implemented and tested (690 tests), screenshots sent to the owner; owner said hold off deploying. To ship: run `supabase/v090.sql`, bump to 0.9.0, push `dev:main`.
 - Finished All Star shock poses arrived later as one combined 2×2 sheet from the owner (`art-src/chef/incoming/1797136235315.jpg`, cut by `cut-finished.py`): all four finished combos now cover every pose. Note the shock figures wear a red neckerchief the other All Star poses do not have.
+- Owner direction later the same day: finished images only — the editor offers two hairstyles per gender (F: ponytail/bob, M: spiky/crew, `STYLE_OPTIONS` in `core/chef.ts`; `parseChef` falls back to the gender's first style) and is restyled to the owner's example screen (podium stage with the two style cards on the left, colour panel on the right, big save button bottom-right). The layered bald+hair path remains as fallback for poses/combos without a finished picture.
 
 ## Deferred minors (known, not fixed)
 - Chef contest:

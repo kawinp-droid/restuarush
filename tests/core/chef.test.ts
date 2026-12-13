@@ -20,7 +20,7 @@ describe('modular chef config', () => {
   });
 
   it('falls back per field, so one bad field does not lose the rest', () => {
-    expect(parseChef({ gender: 'm', hairColor: '#not-a-colour' })).toEqual({ ...DEFAULT_CHEF, gender: 'm' });
+    expect(parseChef({ gender: 'm', hairColor: '#not-a-colour' })).toEqual({ ...DEFAULT_CHEF, gender: 'm', hairStyle: 4 });
     expect(parseChef({ hairStyle: 2.5, eyeColor: EYE_COLORS[0] })).toEqual({ ...DEFAULT_CHEF, eyeColor: EYE_COLORS[0] });
   });
 
@@ -58,7 +58,7 @@ describe('modular chef config', () => {
     expect(s.chef).toEqual(chef);
     expect(s.chefSeen).toBe(true);
     const bad = loadSave(store(JSON.stringify({ ...defaultSave(), chef: { gender: 'm', hairColor: 'hot-pink' } })));
-    expect(bad.chef).toEqual({ ...DEFAULT_CHEF, gender: 'm' });
+    expect(bad.chef).toEqual({ ...DEFAULT_CHEF, gender: 'm', hairStyle: 4 });
     expect(bad.chefSeen).toBe(false);
   });
 });

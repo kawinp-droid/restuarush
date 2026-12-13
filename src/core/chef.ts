@@ -25,12 +25,17 @@ export const DEFAULT_CHEF: ChefConfig = { gender: 'f', hairStyle: 0, hairColor: 
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** The finished-image hairstyles offered per gender (the rest keep the layered bald+hair art
+ *  in the build as fallback, but are no longer selectable). */
+export const STYLE_OPTIONS: Record<ChefConfig['gender'], readonly number[]> = { f: [0, 1], m: [4, 7] };
+
 /** A shop's chef config, field by field (other shops' rows are untrusted: colours must be palette swatches). */
 export function parseChef(raw: unknown): ChefConfig {
   const out: ChefConfig = { ...DEFAULT_CHEF };
   if (!isObj(raw)) return out;
   if (raw.gender === 'f' || raw.gender === 'm') out.gender = raw.gender;
-  if (typeof raw.hairStyle === 'number' && Number.isInteger(raw.hairStyle) && raw.hairStyle >= 0 && raw.hairStyle <= 7) {
+  out.hairStyle = STYLE_OPTIONS[out.gender][0];
+  if (typeof raw.hairStyle === 'number' && Number.isInteger(raw.hairStyle) && STYLE_OPTIONS[out.gender].includes(raw.hairStyle)) {
     out.hairStyle = raw.hairStyle;
   }
   if (typeof raw.hairColor === 'string' && (HAIR_COLORS as readonly string[]).includes(raw.hairColor.toLowerCase())) {
