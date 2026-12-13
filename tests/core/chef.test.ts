@@ -13,15 +13,15 @@ describe('modular chef config', () => {
     expect(parseChef({ gender: 'x', hairStyle: 99, hairColor: '#000000', eyeColor: 'red' })).toEqual(DEFAULT_CHEF);
   });
 
-  it('keeps a valid config and normalises colour case', () => {
+  it('locks colours to the default palette (colour picking removed for now)', () => {
     expect(parseChef({ gender: 'm', hairStyle: 4, hairColor: '#4A7FD6', eyeColor: '#E0A83C' })).toEqual({
-      gender: 'm', hairStyle: 4, hairColor: '#4a7fd6', eyeColor: '#e0a83c',
+      gender: 'm', hairStyle: 4, hairColor: DEFAULT_CHEF.hairColor, eyeColor: DEFAULT_CHEF.eyeColor,
     });
   });
 
   it('falls back per field, so one bad field does not lose the rest', () => {
     expect(parseChef({ gender: 'm', hairColor: '#not-a-colour' })).toEqual({ ...DEFAULT_CHEF, gender: 'm', hairStyle: 4 });
-    expect(parseChef({ hairStyle: 2.5, eyeColor: EYE_COLORS[0] })).toEqual({ ...DEFAULT_CHEF, eyeColor: EYE_COLORS[0] });
+    expect(parseChef({ hairStyle: 2.5, eyeColor: EYE_COLORS[0] })).toEqual(DEFAULT_CHEF);
   });
 
   it('palettes are the swatches the editor offers', () => {
@@ -56,7 +56,7 @@ describe('modular chef config', () => {
   it('the save carries the chef and whether the invitation was seen', () => {
     const chef = { gender: 'm' as const, hairStyle: 7, hairColor: '#232323', eyeColor: '#9aa0a8' };
     const s = loadSave(store(JSON.stringify({ ...defaultSave(), chef, chefSeen: true })));
-    expect(s.chef).toEqual(chef);
+    expect(s.chef).toEqual({ ...chef, hairColor: DEFAULT_CHEF.hairColor, eyeColor: DEFAULT_CHEF.eyeColor });
     expect(s.chefSeen).toBe(true);
     const bad = loadSave(store(JSON.stringify({ ...defaultSave(), chef: { gender: 'm', hairColor: 'hot-pink' } })));
     expect(bad.chef).toEqual({ ...DEFAULT_CHEF, gender: 'm', hairStyle: 4 });

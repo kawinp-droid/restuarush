@@ -1,6 +1,7 @@
 /**
  * "My chef" (modular character, spec docs/superpowers/specs/2026-12-11-v080-my-chef-design.md):
- * the player's own chef — gender, hairstyle, hair and eye colour — composited from a bald body
+ * the player's own chef — gender and hairstyle (hair/eye colour locked to the default palette
+ * for now) — composited from a bald body
  * (grey irises recoloured to the eye colour) plus a tinted hair part, and shown everywhere the
  * fixed girl used to appear. Pure data only; the drawing lives in view/chef.ts.
  */
@@ -38,12 +39,8 @@ export function parseChef(raw: unknown): ChefConfig {
   if (typeof raw.hairStyle === 'number' && Number.isInteger(raw.hairStyle) && STYLE_OPTIONS[out.gender].includes(raw.hairStyle)) {
     out.hairStyle = raw.hairStyle;
   }
-  if (typeof raw.hairColor === 'string' && (HAIR_COLORS as readonly string[]).includes(raw.hairColor.toLowerCase())) {
-    out.hairColor = raw.hairColor.toLowerCase();
-  }
-  if (typeof raw.eyeColor === 'string' && (EYE_COLORS as readonly string[]).includes(raw.eyeColor.toLowerCase())) {
-    out.eyeColor = raw.eyeColor.toLowerCase();
-  }
+  // Hair/eye colours are locked to the default (main-picture) palette for now: stored colours
+  // from older saves are ignored so every chef uses the original look until colour picking returns.
   return out;
 }
 

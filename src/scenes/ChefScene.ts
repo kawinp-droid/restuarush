@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { centerView, edges, FULL } from '../view/screen';
 import { playMusic } from '../music';
-import { EYE_COLORS, HAIR_COLORS, STYLE_OPTIONS, type ChefConfig, type ChefPose } from '../core/chef';
+import { STYLE_OPTIONS, type ChefConfig, type ChefPose } from '../core/chef';
 import { getSave, updateSave } from '../saveStore';
 import { syncShop } from '../net/ranking';
 import { fit } from '../view/art';
@@ -11,13 +11,11 @@ import { t, type TextKey } from '../i18n';
 
 const tx = (k: string) => t(k as TextKey);
 const POSES: ChefPose[] = ['stand', 'cook', 'trophy', 'shock'];
-const TUT_KEYS = ['chef.tut1', 'chef.tut2', 'chef.tut3', 'chef.tut4', 'chef.tut5'] as const;
-/** Where the tutorial hand points at each step (gender buttons, style cards, hair colours, eye colours, save). */
+const TUT_KEYS = ['chef.tut1', 'chef.tut2', 'chef.tut5'] as const;
+/** Where the tutorial hand points at each step (gender buttons, style cards, save). */
 const TUT_AT = [
-  { x: 940, y: 215 },
+  { x: 940, y: 252 },
   { x: 340, y: 400 },
-  { x: 950, y: 325 },
-  { x: 960, y: 425 },
   { x: 1020, y: 622 },
 ] as const;
 const STYLE_LABEL: Record<number, string> = {
@@ -49,11 +47,11 @@ function ensureHand(scene: Phaser.Scene): void {
 interface ChefData {
   cfg?: ChefConfig;
   pose?: ChefPose;
-  /** First-visit guided tour: step index 0..4 (see TUT_KEYS). */
+  /** First-visit guided tour: step index 0..2 (see TUT_KEYS). */
   tutStep?: number;
 }
 
-/** "แต่งเชฟของฉัน": pick from the two finished hairstyles of your gender on the stage, then colours. */
+/** "แต่งเชฟของฉัน": pick gender and one of the two finished hairstyles on the stage (colours locked to the default look for now). */
 export class ChefScene extends Phaser.Scene {
   private cfg: ChefConfig = { ...getSave().chef };
   private pose: ChefPose = 'stand';
@@ -137,30 +135,13 @@ export class ChefScene extends Phaser.Scene {
     text(this, 624, 400, '›', 72, TXT.gold, true).setDepth(5);
     text(this, 358, 162, tx('chef.tapPose'), 22, TXT.soft, true).setDepth(5);
 
-    // right: gender and colours
-    panel(690, 120, 530, 430);
-    banner(955, 120, 280, tx('chef.colorsTitle'));
-    const label = (x: number, y: number, k: string) => text(this, x, y, tx(k), 26, TXT.gold, true).setOrigin(0, 0.5);
-    label(730, 168, 'chef.gender');
-    button(this, 815, 215, tx('chef.genderM'), () => this.pick(0, { gender: 'm' }), { w: 200, h: 64, size: 28, fill: this.cfg.gender === 'm' ? COLORS.tomato : 0xffffff });
-    button(this, 1055, 215, tx('chef.genderF'), () => this.pick(0, { gender: 'f' }), { w: 200, h: 64, size: 28, fill: this.cfg.gender === 'f' ? COLORS.tomato : 0xffffff });
-    label(730, 282, 'chef.hairColor');
-    this.swatches(HAIR_COLORS, 780, 325, 56, 20, this.cfg.hairColor, (c) => this.pick(2, { hairColor: c }));
-    label(730, 382, 'chef.eyeColor');
-    this.swatches(EYE_COLORS, 780, 425, 60, 20, this.cfg.eyeColor, (c) => this.pick(3, { eyeColor: c }));
+    // right: gender only (hair/eye colours locked to the default look for now)
+    panel(690, 120, 530, 250);
+    banner(955, 120, 200, tx('chef.gender'));
+    button(this, 815, 252, tx('chef.genderM'), () => this.pick(0, { gender: 'm' }), { w: 200, h: 64, size: 28, fill: this.cfg.gender === 'm' ? COLORS.tomato : 0xffffff });
+    button(this, 1055, 252, tx('chef.genderF'), () => this.pick(0, { gender: 'f' }), { w: 200, h: 64, size: 28, fill: this.cfg.gender === 'f' ? COLORS.tomato : 0xffffff });
 
     if (this.tutStep >= 0) this.setupTut();
-  }
-
-  private swatches(colors: readonly string[], x0: number, y: number, step: number, r: number, picked: string, onPick: (c: string) => void): void {
-    const g = this.add.graphics();
-    colors.forEach((c, i) => {
-      const x = x0 + i * step;
-      g.fillStyle(0x2a1430, 1).fillCircle(x, y, r + 4);
-      g.fillStyle(parseInt(c.slice(1), 16), 1).fillCircle(x, y, r);
-      if (c === picked) g.lineStyle(5, 0xffffff, 1).strokeCircle(x, y, r + 7);
-      this.add.zone(x, y, step - 8, step - 8).setInteractive({ useHandCursor: true }).on('pointerup', () => onPick(c));
-    });
   }
 
   /** A control tap: in the tutorial only the pointed-at step accepts (others nudge), then advances. */
@@ -237,7 +218,7 @@ export class ChefScene extends Phaser.Scene {
   }
 
   private save(): void {
-    if (this.tutStep >= 0 && this.tutStep !== 4) {
+    if (this.tutStep >= 0 && this.tutStep !== 2) {
       this.nudgeTut();
       return;
     }
