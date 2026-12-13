@@ -53,6 +53,51 @@ const COUNTER_OF: Record<StationDef['kind'], { art: string; color: number }> = {
 /** The kitchen floor takes a colour of its branch. */
 const FLOOR_TINT: Record<BranchId, number> = { beach: 0xffe6c2, kyoto: 0xe8d6c8, rooftop: 0xc4bcdc, amphawa: 0xd6ecc8 };
 
+/** Amphawa's kitchen floor is the wooden pier itself: horizontal boards with grain and butt seams,
+ *  drawn once into a tileable canvas texture (8 rows of 32px, seams wrapped for tiling). */
+function ensureAmphawaFloor(scene: Phaser.Scene): void {
+  const key = 'br_amphawa_floor';
+  if (scene.textures.exists(key)) return;
+  const W2 = 1024, H2 = 256, ROW = 32;
+  const canvas = scene.textures.createCanvas(key, W2, H2);
+  if (!canvas) return;
+  const ctx = canvas.getContext();
+  let seed = 1234567;
+  const rnd = (): number => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  for (let row = 0; row < H2 / ROW; row++) {
+    const y = row * ROW;
+    const tone = Math.floor(rnd() * 28) - 14;
+    ctx.fillStyle = `rgb(${138 + tone},${96 + Math.floor(tone / 2)},${58 + Math.floor(tone / 3)})`;
+    ctx.fillRect(0, y, W2, ROW);
+    ctx.fillStyle = 'rgba(255,230,190,0.16)';
+    ctx.fillRect(0, y, W2, 2);
+    ctx.fillStyle = '#4a2f1a';
+    ctx.fillRect(0, y + ROW - 3, W2, 3);
+    // grain streaks
+    for (let i = 0; i < 16; i++) {
+      const gy = y + 3 + Math.floor(rnd() * (ROW - 6));
+      const gx = Math.floor(rnd() * W2);
+      const gl = 40 + Math.floor(rnd() * 120);
+      ctx.strokeStyle = `rgba(70,44,22,${0.12 + rnd() * 0.16})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx + gl, gy);
+      ctx.stroke();
+    }
+    // butt seams (drawn wrapped so the texture tiles horizontally)
+    for (let i = 0; i < 2; i++) {
+      const sx = Math.floor(rnd() * W2);
+      ctx.fillStyle = '#4a2f1a';
+      for (const ox of [-W2, 0, W2]) ctx.fillRect(sx + ox, y, 3, ROW);
+    }
+  }
+  canvas.refresh();
+}
+
 interface SlotView { st: StationDef; i: number; x: number; y: number; r: number; sig: string; pic: Obj | null; ring: Phaser.GameObjects.Graphics }
 interface PlateView { x: number; y: number; w: number; sig: string; layer: Phaser.GameObjects.Container; steam: Phaser.GameObjects.Text }
 interface OrderView { o: Order; c: Phaser.GameObjects.Container; who: Obj | null; mood: string; bubble: Phaser.GameObjects.Container; bubbleSig: string; patience: Phaser.GameObjects.Graphics; boat: Obj | null; leaving: boolean }
@@ -133,14 +178,26 @@ export class BranchScene extends Phaser.Scene {
 
   /** The branch's view on the wall, the shop counter the customers stand behind, the kitchen floor. */
   private buildRoom(): void {
-    branchImage(this, W / 2, this.g.counterY / 2 + 20, `br_${this.b}_bg`, FULL.w, this.g.counterY + 40);
+    const bg = branchImage(this, W / 2, this.g.counterY / 2 + 20, `br_${this.b}_bg`, FULL.w, this.g.counterY + 40);
+    if (this.b === 'amphawa' && bg instanceof Phaser.GameObjects.Image) {
+      // Show the top of the river picture (stilt houses + string lights) with the water below:
+      // the cover-centred crop otherwise shows only mid-water and the houses are lost.
+      const ty = 40, wy = HUD_H + 6;
+      bg.y = wy - (ty - bg.height / 2) * bg.scaleY;
+    }
     const strip = (key: string, y: number, h: number, depth: number): Phaser.GameObjects.Image[] => {
       if (!this.textures.exists(key)) return [];
       return [-W, 0, W].map((dx) => this.add.image(dx, y, key).setOrigin(0).setDisplaySize(W, h).setFlipX(dx !== 0).setDepth(depth));
     };
     // the counter is drawn over the customers so their bodies tuck behind it
     strip('counter', this.g.counterY, this.g.kitchenY - this.g.counterY + 10, 20);
-    for (const img of strip('bg_kitchen', this.g.kitchenY + 8, H - this.g.kitchenY - 8, 1)) img.setTint(FLOOR_TINT[this.b]);
+    if (this.b === 'amphawa') {
+      ensureAmphawaFloor(this);
+      const top = this.g.kitchenY + 8, fh = H - this.g.kitchenY - 8;
+      this.add.tileSprite(FULL.x + FULL.w / 2, top + fh / 2, FULL.w, fh, 'br_amphawa_floor').setDepth(1);
+    } else {
+      for (const img of strip('bg_kitchen', this.g.kitchenY + 8, H - this.g.kitchenY - 8, 1)) img.setTint(FLOOR_TINT[this.b]);
+    }
   }
 
   /** A station's counter block, like the main shop's. */
