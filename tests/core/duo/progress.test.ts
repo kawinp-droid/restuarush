@@ -69,6 +69,7 @@ describe('duo session run', () => {
     const saved = { ...startDuoRun(4, true), round: 2 as const, total: 300, aiAlive: ['ai3', 'ai4'] };
     const s = new DuoSession({ seat: 'p1', link: null, profile: { name: 'me', avatar: null }, version: '0.8.0', botSpeed: 1.2, run: saved, onRun: (r) => runs.push(r) });
     s.ready();
+    expect(s.startMatch()).toBe(true);
     expect(s.round).toBe(2);
     for (let t = 0; t < 190; t += 0.1) s.tick(0.1);
     expect(s.phase === 'roundEnd' || s.phase === 'champion').toBe(true);
