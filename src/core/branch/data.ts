@@ -99,7 +99,7 @@ const dish = (id: string, parts: string[], flags: { hot?: boolean; quick?: boole
 const custs = (b: BranchId): string[] => [1, 2, 3, 4].map((n) => `br_${b}_cust_${n}`);
 
 const beach: BranchDef = {
-  id: 'beach', unlockLevel: 150, cost: 120000, gimmick: 'wave',
+  id: 'beach', unlockLevel: 50, cost: 120000, gimmick: 'wave',
   // picture 0 of the sheet is the wooden counter: the plates sit on it, it is not a station
   stations: [
     st('grill', 'grill', 1, ['grilled_shrimp', 'grilled_squid']),
@@ -136,7 +136,7 @@ const beach: BranchDef = {
 };
 
 const kyoto: BranchDef = {
-  id: 'kyoto', unlockLevel: 200, cost: 150000, gimmick: 'hot',
+  id: 'kyoto', unlockLevel: 100, cost: 150000, gimmick: 'hot',
   stations: [
     st('boiler', 'batch', 0, ['ramen_noodles']),
     st('takoyaki_pan', 'grill', 1, ['takoyaki_balls']),
@@ -171,7 +171,7 @@ const kyoto: BranchDef = {
 
 // the rooftop sheets came out a little different from its doc: the recipes follow the pictures
 const rooftop: BranchDef = {
-  id: 'rooftop', unlockLevel: 250, cost: 200000, gimmick: 'vip',
+  id: 'rooftop', unlockLevel: 150, cost: 200000, gimmick: 'vip',
   stations: [
     st('steak_grill', 'grill', 0, ['wagyu_seared']),
     st('oven', 'oven', 1, ['lobster_baked', 'lava_cake']),
@@ -206,7 +206,7 @@ const rooftop: BranchDef = {
 };
 
 const amphawa: BranchDef = {
-  id: 'amphawa', unlockLevel: 300, cost: 250000, gimmick: 'drift',
+  id: 'amphawa', unlockLevel: 200, cost: 250000, gimmick: 'drift',
   // the sheet has two rows of three: boiler, gas grill (unused), charcoal / griddle, dessert
   // cabinet; the cabinet plays two ways (two stations, one picture). The fryer's cracklings are
   // pan-fried on the griddle instead, beside the oysters: one pan station, no separate fryer.

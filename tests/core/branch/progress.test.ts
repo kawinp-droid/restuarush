@@ -27,13 +27,13 @@ describe('branch progress', () => {
   });
 
   it('buyBranch: gate, price, once', () => {
-    const rich = { ...defaultSave(), coins: 130000, stars: { 150: 1 } as Record<number, Stars> };
+    const rich = { ...defaultSave(), coins: 130000, stars: { 50: 1 } as Record<number, Stars> };
     const after = buyBranch(rich, 'beach')!;
     expect(after.coins).toBe(10000);
     expect(after.branches.beach.unlocked).toBe(true);
     expect(rich.branches.beach.unlocked).toBe(false);
     expect(buyBranch(after, 'beach')).toBeNull();
-    expect(buyBranch({ ...rich, stars: { 149: 3 } }, 'beach')).toBeNull();
+    expect(buyBranch({ ...rich, stars: { 49: 3 } }, 'beach')).toBeNull();
     expect(buyBranch({ ...rich, coins: 119999 }, 'beach')).toBeNull();
     expect(buyBranch(rich, 'kyoto')).toBeNull();
   });

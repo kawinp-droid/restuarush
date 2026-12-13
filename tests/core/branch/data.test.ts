@@ -4,7 +4,7 @@ import { BRANCHES, BRANCH_IDS, BRANCH_PRICE_MULT, PART_PRICE, branchDish, branch
 describe('branch data', () => {
   it('gates and prices come from the user docs', () => {
     expect(BRANCH_IDS.map((b) => [BRANCHES[b].unlockLevel, BRANCHES[b].cost]))
-      .toEqual([[150, 120000], [200, 150000], [250, 200000], [300, 250000]]);
+      .toEqual([[50, 120000], [100, 150000], [150, 200000], [200, 250000]]);
   });
 
   it('Amphawa, the hardest branch, pays the most per part, by three quarters again', () => {
