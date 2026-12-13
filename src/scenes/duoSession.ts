@@ -33,8 +33,8 @@ export function newDuoSession(link: DuoLink | null, seat: Seat, testRound?: DuoR
     // a test-link run is never saved
     onRun: test ? undefined : (run) => updateSave((s) => ({ ...s, duo: withRun(s.duo, solo, run) })),
   });
-  // solo: the bot partner is a random All Star look, fixed for the whole session
-  if (solo) session.partner = { ...session.partner, chef: randomChefCfg() };
+  // solo: the bot partner is a random All Star look (never the player's own twin), fixed for the session
+  if (solo) session.partner = { ...session.partner, chef: randomChefCfg(undefined, save.chef) };
   return session;
 }
 

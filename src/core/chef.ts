@@ -31,10 +31,13 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 export const STYLE_OPTIONS: Record<ChefConfig['gender'], readonly number[]> = { f: [0, 1], m: [4, 7] };
 
 /** A random offered chef (the four finished styles), colours locked to the default untinted look.
- *  Used for the solo duo bot partner, drawn from the All Star cast of looks. */
-export function randomChefCfg(rng: () => number = Math.random): ChefConfig {
-  const option = (['f', 'm'] as const).flatMap((g) => STYLE_OPTIONS[g].map((s) => ({ gender: g, hairStyle: s })));
-  const pick = option[Math.min(option.length - 1, Math.max(0, Math.floor(rng() * option.length)))];
+ *  Used for the solo duo bot partner, drawn from the All Star cast of looks. `exclude` drops one
+ *  gender+style combo (the player's own look) so the bot never arrives as the player's twin. */
+export function randomChefCfg(rng: () => number = Math.random, exclude?: { gender: ChefConfig['gender']; hairStyle: number }): ChefConfig {
+  const all = (['f', 'm'] as const).flatMap((g) => STYLE_OPTIONS[g].map((s) => ({ gender: g, hairStyle: s })));
+  const option = exclude ? all.filter((o) => !(o.gender === exclude.gender && o.hairStyle === exclude.hairStyle)) : all;
+  const pool = option.length > 0 ? option : all;
+  const pick = pool[Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)))];
   return { ...pick, hairColor: DEFAULT_CHEF.hairColor, eyeColor: DEFAULT_CHEF.eyeColor };
 }
 

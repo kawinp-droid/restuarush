@@ -143,8 +143,8 @@ export class DuoScene extends Phaser.Scene {
       target: text(this, 1065, 32, '', 24, TXT.soft, true),
     };
 
-    // online only: surrender ends the round once BOTH phones have pressed it (see DuoSession.surrender)
-    if (this.c.link && !s.withBot) {
+    // surrender: online it ends the round once BOTH phones pressed; against the bot one press is enough
+    {
       this.surrenderBtn = button(this, 1210, 32, tx('duo.surrender'), () => {
         sfx('tap');
         s.surrender();
@@ -316,15 +316,8 @@ export class DuoScene extends Phaser.Scene {
     }
     if (s.withBot && !this.hadBot && this.c.link) this.toast(tx('duo.botTook'), W / 2, 250, TXT.gold);
     this.hadBot = s.withBot;
-    // once the bot has the partner's seat there is nobody left to surrender with
-    if (s.withBot && this.surrenderBtn) {
-      this.surrenderBtn.destroy();
-      this.surrenderBtn = null;
-      this.surrenderText?.destroy();
-      this.surrenderText = null;
-      this.surrenderKey = '';
-    } else if (this.surrenderBtn && this.surrenderText) {
-      const key = s.surrenderMe && s.surrenderPeer ? 'done' : s.surrenderMe ? 'me' : s.surrenderPeer ? 'peer' : '';
+    if (this.surrenderBtn && this.surrenderText) {
+      const key = s.surrenderMe && (s.surrenderPeer || s.withBot) ? 'done' : s.surrenderMe ? 'me' : s.surrenderPeer ? 'peer' : '';
       if (key !== this.surrenderKey) {
         this.surrenderKey = key;
         this.surrenderText.setText(key === 'me' ? tx('duo.surrenderWait') : key === 'peer' ? tx('duo.partnerSurrendered') : '');

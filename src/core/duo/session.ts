@@ -188,8 +188,8 @@ export class DuoSession {
 
   tick(dt: number): void {
     if (this.phase === 'replaced') return;
-    // both phones surrendered: the host ends the round now (the guest follows via ROUND_END)
-    if (this.isHost && this.surrenderMeFlag && this.surrenderPeerFlag && (this.phase === 'playing' || this.phase === 'countdown')) {
+    // both phones surrendered (a bot partner counts as agreeing): the host ends the round now
+    if (this.isHost && this.surrenderMeFlag && (this.surrenderPeerFlag || this.withBot) && (this.phase === 'playing' || this.phase === 'countdown')) {
       this.finishRound();
       return;
     }

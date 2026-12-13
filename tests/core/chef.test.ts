@@ -39,6 +39,12 @@ describe('modular chef config', () => {
       const cfg = randomChefCfg();
       expect(STYLE_OPTIONS[cfg.gender]).toContain(cfg.hairStyle);
     }
+    // excluding the player's own look never draws the twin, whatever the rng
+    for (const r of [0, 0.25, 0.5, 0.75, 0.999]) {
+      const cfg = randomChefCfg(() => r, { gender: 'f', hairStyle: 0 });
+      expect(cfg).not.toEqual(expect.objectContaining({ gender: 'f', hairStyle: 0 }));
+    }
+    expect(randomChefCfg(() => 0, { gender: 'f', hairStyle: 0 })).toEqual({ gender: 'f', hairStyle: 1, hairColor: '#ffffff', eyeColor: '#ffffff' });
   });
 
   it('chefKey is stable per config and differs when a colour changes', () => {

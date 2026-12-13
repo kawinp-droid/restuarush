@@ -45,6 +45,17 @@ describe('duo session sync', () => {
     expect(s.p2.table).toEqual(s.p1.table);
   });
 
+  it('against the bot, one surrender press ends the round', () => {
+    const solo = new DuoSession({ seat: 'p1', link: null, profile: profile('หนึ่ง'), version: '0.8.0', botSpeed: 1.2 });
+    solo.ready();
+    expect(solo.startMatch()).toBe(true);
+    for (let t = 0; t < 4; t += 0.05) solo.tick(0.05);
+    expect(solo.phase).toBe('playing');
+    solo.surrender();
+    solo.tick(0.05);
+    expect(solo.phase).toBe('roundEnd');
+  });
+
   it('both ready does not start: only the host pressing start begins the round', () => {
     const s = setup();
     s.run(0.5);
