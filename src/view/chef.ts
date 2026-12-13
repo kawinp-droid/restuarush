@@ -68,21 +68,26 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
   if (scene.textures.exists(key)) return key;
   const src = sourceImage(scene, fin);
   if (!src) return POSE_FALLBACK[pose];
-  const canvas = scene.textures.createCanvas(key, src.w, src.h);
-  if (!canvas) return POSE_FALLBACK[pose];
-  const ctx = canvas.getContext();
+  // Tint on a plain offscreen canvas first, then build the Phaser texture from the finished
+  // pixels: mutating a Phaser canvas texture after creation can leave the GPU copy stale
+  // (the editor showed the pre-tint irises while the texture's own pixels were correct).
+  const off = document.createElement('canvas');
+  off.width = src.w;
+  off.height = src.h;
+  const octx = off.getContext('2d');
+  if (!octx) return POSE_FALLBACK[pose];
   // the finished suitcase figures walk left (suitcase trailing right) but the branch cutscene
   // walks them in from the left: mirror that one pose so she pulls it behind her, not ahead
   if (pose === 'suitcase') {
-    ctx.save();
-    ctx.translate(src.w, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(src.img, 0, 0, src.w, src.h);
-    ctx.restore();
+    octx.save();
+    octx.translate(src.w, 0);
+    octx.scale(-1, 1);
+    octx.drawImage(src.img, 0, 0, src.w, src.h);
+    octx.restore();
   } else {
-    ctx.drawImage(src.img, 0, 0, src.w, src.h);
+    octx.drawImage(src.img, 0, 0, src.w, src.h);
   }
-  const img = ctx.getImageData(0, 0, src.w, src.h);
+  const img = octx.getImageData(0, 0, src.w, src.h);
   const d = img.data;
   // head box from skin pixels in the top 45% (stride 2), like the cut script's estimate;
   // also remember where skin first appears in each column (below the fringe in that column)
@@ -101,18 +106,12 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
   }
   if (hx1 >= 0) {
     const hw = hx1 - hx0, hh = hy1 - hy0, hcx = (hx0 + hx1) / 2;
-    // the eye band of the finished sheets: irises sit at roughly 24% of the picture height,
-    // spanning the middle of the face width (measured on the cut finished pictures)
-    const eyeBand = (x: number, y: number): boolean =>
-      x >= src.w * 0.28 && x <= src.w * 0.72 && y >= src.h * 0.18 && y <= src.h * 0.32;
+    // a narrow eye band only: the fringe hangs into the top of a wide box and would take the eye colour
+    const eye = { x0: hcx - hw * 0.22, x1: hcx + hw * 0.22, y0: hy0 + hh * 0.48, y1: hy0 + hh * 0.62 };
     const [hr, hg, hb] = hexRgb(cfg.hairColor);
     const [er, eg, eb] = hexRgb(cfg.eyeColor);
-    const allowed = (x: number, y: number) => {
-      // never tint the eyes themselves: the whole eye area (fringe tips excluded by the y band
-      // above) keeps its whites clean of the hair colour
-      if (x >= hcx - hw * 0.34 && x <= hcx + hw * 0.34 && y >= hy0 + hh * 0.4 && y <= hy0 + hh * 0.62) return false;
-      return y < hy0 + hh * 0.3 || (y < src.h * 0.62 && (x < hx0 + hw * 0.12 || x > hx1 - hw * 0.12));
-    };
+    const allowed = (x: number, y: number) =>
+      y < hy0 + hh * 0.3 || (y < src.h * 0.62 && (x < hx0 + hw * 0.12 || x > hx1 - hw * 0.12));
     // hair tint reaches only silver pixels connected to the crown (flood from the top band):
     // shaded sleeves below the bright collar would otherwise take the hair colour too
     const passable = new Uint8Array(src.w * src.h);
@@ -159,20 +158,25 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
         const r = d[i], g = d[i + 1], b = d[i + 2];
         const lum = (r + g + b) / 3;
         const sat = Math.max(r, g, b) - Math.min(r, g, b);
-        // irises are the dark mid-grey pixels of the eye band (darker than the silver fringe,
-        // warmer sclera/skin excluded by luminance and r-b): the eye colour wins over the hair tint
-        if (eyeBand(x, y) && lum > 50 && lum < 190 && sat < 80 && r - b < 50 && y > firstSkin[x >> 1]) {
-          const f = Math.min(1.2, Math.max(0.35, lum / 200));
-          d[i] = Math.min(255, er * f); d[i + 1] = Math.min(255, eg * f); d[i + 2] = Math.min(255, eb * f);
+        if (x >= eye.x0 && x <= eye.x1 && y >= eye.y0 && y <= eye.y1) {
+          // irises are darker than the silver fringe above them: lum < 185 keeps the fringe out,
+          // and below the first skin in the column keeps fringe tips out; the male sheets' irises
+          // are saturated brown-red, so the sat cap has to be wide or they keep the sheet colour
+          if (sat < 85 && lum > 35 && lum < 185 && y > firstSkin[x >> 1]) {
+            const f = Math.min(1.2, Math.max(0.35, lum / 200));
+            d[i] = Math.min(255, er * f); d[i + 1] = Math.min(255, eg * f); d[i + 2] = Math.min(255, eb * f);
+          }
         } else if (seen[p]) {
-          // connected to the crown: it is hair, even where the fringe hangs into the eye band
           const f = Math.min(1.2, Math.max(0.35, lum / 205));
           d[i] = Math.min(255, hr * f); d[i + 1] = Math.min(255, hg * f); d[i + 2] = Math.min(255, hb * f);
         }
       }
     }
-    ctx.putImageData(img, 0, 0);
+    octx.putImageData(img, 0, 0);
   }
+  const canvas = scene.textures.createCanvas(key, src.w, src.h);
+  if (!canvas) return POSE_FALLBACK[pose];
+  canvas.getContext().drawImage(off, 0, 0);
   canvas.refresh();
   return key;
 }
