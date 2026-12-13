@@ -253,9 +253,11 @@ export function chefPortrait(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPos
   const ctx = canvas.getContext();
   const a = HEAD_ANCHOR[pose];
   const headW = a.w * src.w;
-  const side = headW * 1.7;
+  // tight face crop: side 1.4x head width centred just below eye level, so the portrait
+  // shows face and neck only (the 1.7x crop showed shoulders and chest too)
+  const side = headW * 1.4;
   const cx = a.cx * src.w;
-  const cy = a.top * src.h + headW * 1.18 * 0.42;
+  const cy = a.top * src.h + headW * 1.18 * 0.47;
   ctx.save();
   ctx.beginPath();
   ctx.arc(TEX / 2, TEX / 2, TEX / 2, 0, Math.PI * 2);
