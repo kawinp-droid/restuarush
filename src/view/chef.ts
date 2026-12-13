@@ -101,8 +101,10 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
   }
   if (hx1 >= 0) {
     const hw = hx1 - hx0, hh = hy1 - hy0, hcx = (hx0 + hx1) / 2;
-    // a narrow eye band only: the fringe hangs into the top of a wide box and would take the eye colour
-    const eye = { x0: hcx - hw * 0.24, x1: hcx + hw * 0.24, y0: hy0 + hh * 0.48, y1: hy0 + hh * 0.62 };
+    // the eye band of the finished sheets: irises sit at roughly 24% of the picture height,
+    // spanning the middle of the face width (measured on the cut finished pictures)
+    const eyeBand = (x: number, y: number): boolean =>
+      x >= src.w * 0.28 && x <= src.w * 0.72 && y >= src.h * 0.18 && y <= src.h * 0.32;
     const [hr, hg, hb] = hexRgb(cfg.hairColor);
     const [er, eg, eb] = hexRgb(cfg.eyeColor);
     const allowed = (x: number, y: number) => {
@@ -157,14 +159,13 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
         const r = d[i], g = d[i + 1], b = d[i + 2];
         const lum = (r + g + b) / 3;
         const sat = Math.max(r, g, b) - Math.min(r, g, b);
-        if (x >= eye.x0 && x <= eye.x1 && y >= eye.y0 && y <= eye.y1 && y > firstSkin[x >> 1]) {
-          // below this column's first skin (under the fringe): irises are mid-grey (any hue, incl.
-          // blue-grey) well below sclera-bright, so lum < 215 keeps the whites out and black goes black
-          if (sat < 70 && lum > 70 && lum < 200 && r - b < 45) {
-            const f = Math.min(1.2, Math.max(0.35, lum / 200));
-            d[i] = Math.min(255, er * f); d[i + 1] = Math.min(255, eg * f); d[i + 2] = Math.min(255, eb * f);
-          }
+        // irises are the dark mid-grey pixels of the eye band (darker than the silver fringe,
+        // warmer sclera/skin excluded by luminance and r-b): the eye colour wins over the hair tint
+        if (eyeBand(x, y) && lum > 50 && lum < 190 && sat < 80 && r - b < 50 && y > firstSkin[x >> 1]) {
+          const f = Math.min(1.2, Math.max(0.35, lum / 200));
+          d[i] = Math.min(255, er * f); d[i + 1] = Math.min(255, eg * f); d[i + 2] = Math.min(255, eb * f);
         } else if (seen[p]) {
+          // connected to the crown: it is hair, even where the fringe hangs into the eye band
           const f = Math.min(1.2, Math.max(0.35, lum / 205));
           d[i] = Math.min(255, hr * f); d[i + 1] = Math.min(255, hg * f); d[i + 2] = Math.min(255, hb * f);
         }
