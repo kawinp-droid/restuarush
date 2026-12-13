@@ -110,6 +110,7 @@ export class BranchScene extends Phaser.Scene {
   private slots: SlotView[] = [];
   private plates: PlateView[] = [];
   private orders = new Map<number, OrderView>();
+  private boatHull: Phaser.GameObjects.Image | null = null;
   private hud!: { coins: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics };
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private tipLayer: Phaser.GameObjects.GameObject[] | null = null;
@@ -131,6 +132,7 @@ export class BranchScene extends Phaser.Scene {
     this.slots = [];
     this.plates = [];
     this.orders = new Map();
+    this.boatHull = null;
     this.pauseLayer = null;
     this.tipLayer = null;
     this.guide = null;
@@ -180,9 +182,9 @@ export class BranchScene extends Phaser.Scene {
   private buildRoom(): void {
     const bg = branchImage(this, W / 2, this.g.counterY / 2 + 20, `br_${this.b}_bg`, FULL.w, this.g.counterY + 40);
     if (this.b === 'amphawa' && bg instanceof Phaser.GameObjects.Image) {
-      // Show the top of the river picture (stilt houses + string lights) with the water below:
-      // the cover-centred crop otherwise shows only mid-water and the houses are lost.
-      const ty = 40, wy = HUD_H + 6;
+      // Show the top of the river picture (stilt houses + string lights) with plenty of water
+      // below: the cover-centred crop otherwise shows only mid-water and the houses are lost.
+      const ty = 110, wy = HUD_H + 6;
       bg.y = wy - (ty - bg.height / 2) * bg.scaleY;
     }
     const strip = (key: string, y: number, h: number, depth: number): Phaser.GameObjects.Image[] => {
@@ -830,6 +832,27 @@ export class BranchScene extends Phaser.Scene {
     for (const v of this.slots) this.drawSlot(v);
     this.plates.forEach((v, i) => this.drawPlate(v, i));
     for (const v of this.orders.values()) this.drawOrder(v);
+    this.syncBoatHull();
+  }
+
+  /** Amphawa drift customers all ride in one long boat: a single hull stretched under everyone
+   *  waiting, growing/shrinking as passengers board and leave (gameplay positions unchanged). */
+  private syncBoatHull(): void {
+    if (this.k.gimmick.kind !== 'drift') return;
+    const xs = [...this.orders.values()].filter((v) => !v.leaving && v.o.kind !== 'boss').map((v) => this.orderX(v.o));
+    if (!this.boatHull) {
+      if (!xs.length) return;
+      const hull = branchImage(this, 0, this.boatY(), 'br_amphawa_boat_classic', 330 * this.g.boatScale, 132 * this.g.boatScale);
+      if (!(hull instanceof Phaser.GameObjects.Image)) return;
+      this.boatHull = hull.setDepth(9);
+    }
+    if (!xs.length) {
+      this.boatHull.setVisible(false);
+      return;
+    }
+    const lo = Math.min(...xs), hi = Math.max(...xs);
+    this.boatHull.setVisible(true).setPosition((lo + hi) / 2, this.boatY())
+      .setDisplaySize(hi - lo + 300 * this.g.boatScale, 132 * this.g.boatScale);
   }
 
   private drawSlot(v: SlotView): void {
@@ -960,7 +983,8 @@ export class BranchScene extends Phaser.Scene {
     const drift = this.k.gimmick.kind === 'drift';
     const c = this.add.container(drift && o.kind !== 'boss' ? DRIFT_START_X : this.orderX(o), 0).setDepth(10);
     let boat: Obj | null = null;
-    if (drift) {
+    // regular drift customers share one long boat (syncBoatHull); only the boss keeps a boat of their own
+    if (drift && o.kind === 'boss') {
       boat = branchImage(this, 0, this.boatY(), `br_amphawa_boat_${o.id % 2 ? 'classic' : 'awning'}`, 330 * this.g.boatScale, 132 * this.g.boatScale) as Obj;
       c.add(boat);
     }
@@ -978,18 +1002,21 @@ export class BranchScene extends Phaser.Scene {
 
   /** The customer's picture; in a boat they sit behind its hull, low enough that it hides their legs. */
   private person(v: OrderView, mood: 'happy' | 'wait1' | 'wait2' | 'angry'): Obj {
-    const tall = v.boat ? 240 * this.g.boatScale : 205;
+    const seated = !!v.boat || (this.k.gimmick.kind === 'drift' && v.o.kind !== 'boss');
+    const tall = seated ? 240 * this.g.boatScale : 205;
     const who = branchImage(this, 0, this.g.custY, this.moodKey(v.o, mood), 260, tall) as Obj;
     // every picture is drawn at the same height; fitting a box would shrink the wide ones
     if (who instanceof Phaser.GameObjects.Image) who.setScale(tall / who.height);
     // in a boat they sit down in it: the waist (about 60% down a seated picture) at the hull's rim,
     // and the picture is cut off inside the hull so no leg pokes out under the boat
-    if (v.boat && who instanceof Phaser.GameObjects.Image) {
-      // the awning boat's hull sits lower in its picture than the classic one's
-      const rim = this.boatY() + (v.o.id % 2 ? -26 : 12) * this.g.boatScale;
+    if (seated && who instanceof Phaser.GameObjects.Image) {
+      // the boss's own boat is drawn over the person; the shared hull sits behind, so crop at its gunwale.
+      // (the awning boat's hull sits lower in its picture than the classic one's)
+      const rim = v.boat ? this.boatY() + (v.o.id % 2 ? -26 : 12) * this.g.boatScale : this.boatY() - 26 * this.g.boatScale;
+      const bottom = v.boat ? rim + 36 : this.boatY() - 44 * this.g.boatScale;
       const top = rim - who.displayHeight * 0.6;
       who.setY(top + who.displayHeight / 2);
-      who.setCrop(0, 0, who.frame.width, Math.max(1, (rim + 36 - top) / who.scaleY));
+      who.setCrop(0, 0, who.frame.width, Math.max(1, (bottom - top) / who.scaleY));
     }
     v.c.addAt(who, 0);
     return who;
