@@ -297,7 +297,7 @@ export class BranchScene extends Phaser.Scene {
     // Amphawa's top sauce row (190 tall) spills down behind the bottom row: its labels sit at
     // the top of their own pots instead of the foot, where the bottom row would cover them.
     const labelY = this.b === 'amphawa' && bin.h === 190 ? bin.y - bin.h / 2 + 20 : Math.min(bin.y + bin.h / 2 - (small ? 7 : 12), H - 16);
-    const label = text(this, bin.x, labelY, name, this.b === 'amphawa' ? (small ? 15 : 17) : (small ? 12 : 13), '#ffffff', true)
+    const label = text(this, bin.x, labelY, name, this.b === 'beach' ? (small ? 12 : 13) : (small ? 15 : 17), '#ffffff', true)
       .setStroke('#2a1430', 4).setWordWrapWidth(w + 6).setAlign('center').setDepth(27);
     if (!on) {
       (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);

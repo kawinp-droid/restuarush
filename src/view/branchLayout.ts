@@ -72,7 +72,8 @@ const AMPHAWA_GEO: BranchGeo = {
   sauceH: 132, slotR: 58, label: 25, custY: 216, bubbleY: 104, boatScale: 0.85,
 };
 
-export const branchGeo = (b: BranchId): BranchGeo => (b === 'amphawa' ? AMPHAWA_GEO : BASE_GEO);
+export const branchGeo = (b: BranchId): BranchGeo =>
+  b === 'amphawa' ? AMPHAWA_GEO : b === 'rooftop' ? { ...BASE_GEO, slotR: 38 } : BASE_GEO;
 
 const BIN_STEP = 104;
 /** A tray is never wider than this, however wide its counter. */
@@ -116,7 +117,7 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   const extra = trashInBox ? 0 : 1;
   // Amphawa's sauce pots are hard to tap on a phone: its sauce box claims a wider share of the counter
   // and its pots may grow fatter, crowding the neighbouring stands a little.
-  const sauceStep = b === 'amphawa' ? 145 : BIN_STEP;
+  const sauceStep = b === 'amphawa' ? 145 : b === 'rooftop' ? 128 : BIN_STEP;
   const tableW = Math.max(grid.cols * (b === 'amphawa' ? 150 : PLATE_STEP) + PAD * 2, (binCols + extra) * sauceStep + PAD * 2);
   const station = (id: string): StationDef => def.stations.find((s) => s.id === id)!;
   const natural = (id: string): number => {

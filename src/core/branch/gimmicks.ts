@@ -24,11 +24,11 @@ export const WAVE_WARN_SEC = 2;
 /** The wave can stand at two extra spots beside the usual four. */
 export const WAVE_SPOTS = SPOTS + 2;
 
-export const HOT_SEC = 6;
+export const HOT_SEC = 8;
 export const HOT_TIP = 0.5;
 
 export const VIP_PRICE = 1.5;
-export const VIP_PATIENCE = 0.9;
+export const VIP_PATIENCE = 0.95;
 export const VIP_CRITIC = 2;
 /** Coins lost on a wrong serve or a burnt part thrown away. */
 export const VIP_FINE = 10;

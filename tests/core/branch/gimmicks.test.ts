@@ -40,12 +40,12 @@ describe('beach wave', () => {
 });
 
 describe('kyoto hot', () => {
-  it('served within 6 s: +50% tip and a hotTip event; at 6.1 s nothing', () => {
+  it(`served within ${HOT_SEC} s: +50% tip and a hotTip event; after it, nothing`, () => {
     const k = quiet('kyoto', 3);
     const o = newOrder(k, 0, 'normal', ['shoyu_ramen']);
     plate(k, 0, 'shoyu_ramen');
     expect(k.plates[0].hotLeft).toBeCloseTo(HOT_SEC);
-    run(k, 5.9);
+    run(k, HOT_SEC - 0.1);
     const ev = serve(k, 0, o.id);
     const tip = ev.find((e) => e.type === 'hotTip');
     expect(tip).toMatchObject({ coins: Math.round(branchDish('kyoto', 'shoyu_ramen').price * HOT_TIP) });
@@ -53,7 +53,7 @@ describe('kyoto hot', () => {
     const k2 = quiet('kyoto', 3);
     const o2 = newOrder(k2, 0, 'normal', ['shoyu_ramen']);
     plate(k2, 0, 'shoyu_ramen');
-    run(k2, 6.1);
+    run(k2, HOT_SEC + 0.1);
     expect(k2.plates[0].hotLeft).toBeNull();
     expect(serve(k2, 0, o2.id).some((e) => e.type === 'hotTip')).toBe(false);
   });
