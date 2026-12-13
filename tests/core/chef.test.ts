@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHEF_POSES, chefKey, DEFAULT_CHEF, EYE_COLORS, HAIR_COLORS, parseChef, PLAYER_POSE, POSE_FALLBACK,
+  CHEF_POSES, chefKey, DEFAULT_CHEF, EYE_COLORS, FIN_KEYS, finKey, HAIR_COLORS, parseChef, PLAYER_POSE, POSE_FALLBACK,
 } from '../../src/core/chef';
 import { SAVE_KEY, defaultSave, loadSave } from '../../src/core/save';
 
@@ -42,6 +42,14 @@ describe('modular chef config', () => {
       expect(POSE_FALLBACK[pose]).toBeTruthy();
       expect(PLAYER_POSE[POSE_FALLBACK[pose]]).toBe(pose);
     }
+  });
+
+  it('finished sheets cover two hairstyles per gender, every pose', () => {
+    expect(finKey(DEFAULT_CHEF, 'stand')).toBe('fin_f_stand_ponytail');
+    expect(finKey(DEFAULT_CHEF, 'as_shock')).toBe('fin_f_as_shock_ponytail');
+    expect(finKey({ gender: 'm', hairStyle: 4, hairColor: '#232323', eyeColor: '#1c1c22' }, 'cook')).toBe('fin_m_cook_spiky');
+    expect(finKey({ gender: 'm', hairStyle: 0, hairColor: '#232323', eyeColor: '#1c1c22' }, 'cook')).toBeNull();
+    expect(FIN_KEYS).toHaveLength(48);
   });
 
   it('the save carries the chef and whether the invitation was seen', () => {

@@ -134,10 +134,26 @@ export const HAIR_ANCHOR: readonly { x: number; y: number }[] = [
   { x: 0.5, y: 0.18 }, // crew cut
 ];
 
-/** Every modular-chef picture file (bodies, hair parts, empty frames). */
+/** Finished-image sheets (owner-generated, docs/modular-prompts.md): two hairstyles per gender
+ *  drawn complete per pose, silver hair + grey irises for the runtime tint. */
+export const FIN_STYLE: Record<ChefConfig['gender'], Partial<Record<number, string>>> = {
+  f: { 0: 'ponytail', 1: 'bob' },
+  m: { 4: 'spiky', 7: 'crew' },
+};
+export const FIN_POSES: readonly ChefPose[] = CHEF_POSES;
+export const finKey = (cfg: ChefConfig, pose: ChefPose): string | null => {
+  const slug = FIN_STYLE[cfg.gender][cfg.hairStyle];
+  return slug && FIN_POSES.includes(pose) ? `fin_${cfg.gender}_${pose}_${slug}` : null;
+};
+export const FIN_KEYS: readonly string[] = (['f', 'm'] as const).flatMap((g) =>
+  Object.entries(FIN_STYLE[g]).flatMap(([, slug]) => FIN_POSES.map((p) => `fin_${g}_${p}_${slug}`)),
+);
+
+/** Every modular-chef picture file (bodies, hair parts, finished sheets, empty frames). */
 export const MC_ART_KEYS: readonly string[] = [
   ...(Object.keys(POSE_FALLBACK) as ChefPose[]).flatMap((p) => [`mc_f_${p}`, `mc_m_${p}`] as const),
   ...([0, 1, 2, 3, 4, 5, 6, 7] as const).flatMap((i) => [`mc_hair_f_${i}`, `mc_hair_m_${i}`] as const),
+  ...FIN_KEYS,
   'champion_frame_empty', 'as_champion_frame_empty',
 ];
 
@@ -145,6 +161,7 @@ export const MC_ART_KEYS: readonly string[] = [
  *  Hair parts ride along: a composite made before its hair part loads would cache a bald chef. */
 export const MC_BOOT_KEYS: readonly string[] = [
   'mc_f_stand', 'mc_m_stand', 'mc_f_trophy', 'mc_m_trophy', 'mc_f_as_trophy', 'mc_m_as_trophy',
+  'fin_f_stand_ponytail', 'fin_f_stand_bob', 'fin_m_stand_spiky', 'fin_m_stand_crew',
   'champion_frame_empty', 'as_champion_frame_empty',
   ...([0, 1, 2, 3, 4, 5, 6, 7] as const).flatMap((i) => [`mc_hair_f_${i}`, `mc_hair_m_${i}`] as const),
 ];

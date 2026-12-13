@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  chefBodyKey, chefKey, HAIR_ANCHOR, HEAD_ANCHOR, MC_ART_KEYS, PLAYER_POSE, STAND_HEAD_W,
+  chefBodyKey, chefKey, finKey, HAIR_ANCHOR, HEAD_ANCHOR, MC_ART_KEYS, PLAYER_POSE, STAND_HEAD_W,
   type ChefConfig, type ChefPose,
 } from '../core/chef';
 import { POSE_FALLBACK } from '../core/chef';
@@ -61,7 +61,65 @@ function tintedHair(scene: Phaser.Scene, cfg: ChefConfig): HTMLCanvasElement | n
  * The composite texture key for `cfg` in `pose` (created once per config+pose), or the pose's
  * original picture key while its mc_* body is not loaded.
  */
+/** A finished sheet picture (hair drawn on, silver) recoloured in place: grey irises take the
+ *  eye colour and silver hair pixels in the head/side regions take the hair colour. */
+function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, fin: string): string {
+  const key = `chef_${chefKey(cfg)}_${pose}`;
+  if (scene.textures.exists(key)) return key;
+  const src = sourceImage(scene, fin);
+  if (!src) return POSE_FALLBACK[pose];
+  const canvas = scene.textures.createCanvas(key, src.w, src.h);
+  if (!canvas) return POSE_FALLBACK[pose];
+  const ctx = canvas.getContext();
+  ctx.drawImage(src.img, 0, 0, src.w, src.h);
+  const img = ctx.getImageData(0, 0, src.w, src.h);
+  const d = img.data;
+  // head box from skin pixels in the top 45% (stride 2), like the cut script's estimate
+  let hx0 = Infinity, hy0 = Infinity, hx1 = -1, hy1 = -1;
+  for (let y = 0; y < src.h * 0.45; y += 2) {
+    for (let x = 0; x < src.w; x += 2) {
+      const i = (y * src.w + x) * 4;
+      if (d[i + 3] < 128) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (r > 150 && g > 90 && b > 60 && r > g + 25 && g > b + 5) {
+        hx0 = Math.min(hx0, x); hx1 = Math.max(hx1, x); hy0 = Math.min(hy0, y); hy1 = Math.max(hy1, y);
+      }
+    }
+  }
+  if (hx1 >= 0) {
+    const hw = hx1 - hx0, hh = hy1 - hy0, hcx = (hx0 + hx1) / 2;
+    const eye = { x0: hcx - hw * 0.3, x1: hcx + hw * 0.3, y0: hy0 + hh * 0.3, y1: hy0 + hh * 0.58 };
+    const [hr, hg, hb] = hexRgb(cfg.hairColor);
+    const [er, eg, eb] = hexRgb(cfg.eyeColor);
+    const allowed = (x: number, y: number) =>
+      y < hy0 + hh * 0.3 || (y < src.h * 0.62 && (x < hx0 + hw * 0.12 || x > hx1 - hw * 0.12));
+    for (let y = 0; y < src.h; y++) {
+      for (let x = 0; x < src.w; x++) {
+        const i = (y * src.w + x) * 4;
+        if (d[i + 3] < 200) continue;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lum = (r + g + b) / 3;
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        if (x >= eye.x0 && x <= eye.x1 && y >= eye.y0 && y <= eye.y1) {
+          if (sat < 38 && lum > 70 && lum < 235) {
+            const f = Math.min(1.2, Math.max(0.35, lum / 200));
+            d[i] = Math.min(255, er * f); d[i + 1] = Math.min(255, eg * f); d[i + 2] = Math.min(255, eb * f);
+          }
+        } else if (allowed(x, y) && sat < 45 && lum > 90 && lum < 242) {
+          const f = Math.min(1.2, Math.max(0.35, lum / 205));
+          d[i] = Math.min(255, hr * f); d[i + 1] = Math.min(255, hg * f); d[i + 2] = Math.min(255, hb * f);
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  canvas.refresh();
+  return key;
+}
+
 export function chefTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose): string {
+  const fin = finKey(cfg, pose);
+  if (fin && scene.textures.exists(fin)) return finishedTexture(scene, cfg, pose, fin);
   const bodyKey = chefBodyKey(cfg, pose);
   const body = scene.textures.exists(bodyKey) ? sourceImage(scene, bodyKey) : null;
   if (!body) return POSE_FALLBACK[pose];
