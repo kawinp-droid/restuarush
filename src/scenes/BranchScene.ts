@@ -111,6 +111,7 @@ export class BranchScene extends Phaser.Scene {
   private plates: PlateView[] = [];
   private orders = new Map<number, OrderView>();
   private boatHulls: Phaser.GameObjects.Image[] = [];
+  private boatDrivers: Phaser.GameObjects.Image[] = [];
   private seats = new Map<number, { x: number; seat: number }>();
   private boatGroups: { centerX: number; w: number }[] = [];
   private hud!: { coins: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics };
@@ -135,6 +136,7 @@ export class BranchScene extends Phaser.Scene {
     this.plates = [];
     this.orders = new Map();
     this.boatHulls = [];
+    this.boatDrivers = [];
     this.seats = new Map();
     this.boatGroups = [];
     this.pauseLayer = null;
@@ -868,17 +870,37 @@ export class BranchScene extends Phaser.Scene {
   private syncBoatHull(): void {
     if (this.k.gimmick.kind !== 'drift') return;
     const key = this.textures.exists('br_amphawa_boat_tour') ? 'br_amphawa_boat_tour' : 'br_amphawa_boat_classic';
+    // the tour hull picture is mostly benches above the gunwale, so it sits higher than the classic hull
+    const hullY = key === 'br_amphawa_boat_tour' ? this.boatY() - 24 : this.boatY();
     this.boatGroups.forEach((g, i) => {
       let hull = this.boatHulls[i];
       if (!hull) {
-        const img = branchImage(this, g.centerX, this.boatY(), key, g.w, 132 * this.g.boatScale);
+        const img = branchImage(this, g.centerX, hullY, key, g.w, 132 * this.g.boatScale);
         if (!(img instanceof Phaser.GameObjects.Image)) return;
         hull = img.setDepth(9);
         this.boatHulls[i] = hull;
       }
-      hull.setVisible(true).setPosition(g.centerX, this.boatY()).setDisplaySize(g.w, 132 * this.g.boatScale);
+      hull.setVisible(true).setPosition(g.centerX, hullY).setDisplaySize(g.w, 132 * this.g.boatScale);
+      // the boatman on the raised stern chair (about 14% along the tour hull), behind the hull rim
+      if (key === 'br_amphawa_boat_tour' && this.textures.exists('br_amphawa_driver')) {
+        let drv = this.boatDrivers[i];
+        if (!drv) {
+          const dimg = branchImage(this, 0, 0, 'br_amphawa_driver', 150, 200);
+          if (dimg instanceof Phaser.GameObjects.Image) {
+            drv = dimg.setOrigin(0.5, 1).setDepth(8);
+            this.boatDrivers[i] = drv;
+          }
+        }
+        if (drv) {
+          const dh = 210 * this.g.boatScale;
+          drv.setVisible(true)
+            .setPosition(g.centerX - g.w / 2 + g.w * 0.14, this.boatY() - 8)
+            .setDisplaySize(dh * (drv.frame.width / drv.frame.height), dh);
+        }
+      }
     });
     for (let i = this.boatGroups.length; i < this.boatHulls.length; i++) this.boatHulls[i].setVisible(false);
+    for (let i = this.boatGroups.length; i < this.boatDrivers.length; i++) this.boatDrivers[i].setVisible(false);
   }
 
   private drawSlot(v: SlotView): void {
@@ -1039,7 +1061,7 @@ export class BranchScene extends Phaser.Scene {
       // the boss's own boat is drawn over the person; the shared hull sits behind, so crop at its gunwale.
       // (the awning boat's hull sits lower in its picture than the classic one's)
       const rim = v.boat ? this.boatY() + (v.o.id % 2 ? -26 : 12) * this.g.boatScale : this.boatY() - 26 * this.g.boatScale;
-      const bottom = v.boat ? rim + 36 : this.boatY() - 44 * this.g.boatScale;
+      const bottom = v.boat ? rim + 36 : this.boatY() - 26 * this.g.boatScale;
       const top = rim - who.displayHeight * 0.6;
       who.setY(top + who.displayHeight / 2);
       who.setCrop(0, 0, who.frame.width, Math.max(1, (bottom - top) / who.scaleY));
