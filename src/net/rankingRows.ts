@@ -35,7 +35,7 @@ function timeOf(c: { wins: number; bestMs: number | null }): number | null {
 const contestMs = (save: SaveData): number | null => timeOf(save.contest.allStar);
 
 /** PostgREST `or` filter matching every shop ranked strictly ahead of `me` on a board. */
-export function myRankFilter(board: Board, me: Omit<ShopRow, 'name' | 'avatar'>): string {
+export function myRankFilter(board: Board, me: Omit<ShopRow, 'name' | 'avatar' | 'avatar_config'>): string {
   if (board === 'contest') return `contest_ms.lt.${me.contest_ms ?? 0}`;
   if (board === 'contestNormal') return `contest_normal_ms.lt.${me.contest_normal_ms ?? 0}`;
   if (board === 'endless') return `endless_total.gt.${me.endless_total}`;
