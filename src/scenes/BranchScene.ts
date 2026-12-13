@@ -855,13 +855,13 @@ export class BranchScene extends Phaser.Scene {
     const act = [...this.orders.values()]
       .filter((v) => !v.leaving && v.o.kind !== 'boss')
       .sort((a, b) => this.orderX(b.o) - this.orderX(a.o));
-    const DX = 95;
+    const DX = 110;
     for (let g = 0; g * 3 < act.length; g++) {
       const members = act.slice(g * 3, g * 3 + 3);
       const anchor = this.orderX(members[0].o);
       members.forEach((v, i) => this.seats.set(v.o.id, { x: anchor - i * DX, seat: i }));
-      const driverX = anchor - (members.length - 1) * DX - 78;
-      const lo = driverX - 64, hi = anchor + 82;
+      const driverX = anchor - (members.length - 1) * DX - 85;
+      const lo = driverX - 75, hi = anchor + 95;
       this.boatGroups.push({ centerX: (lo + hi) / 2, w: hi - lo });
     }
   }
@@ -870,17 +870,20 @@ export class BranchScene extends Phaser.Scene {
   private syncBoatHull(): void {
     if (this.k.gimmick.kind !== 'drift') return;
     const key = this.textures.exists('br_amphawa_boat_tour') ? 'br_amphawa_boat_tour' : 'br_amphawa_boat_classic';
-    // the tour hull picture is mostly benches above the gunwale, so it sits higher than the classic hull
-    const hullY = key === 'br_amphawa_boat_tour' ? this.boatY() - 24 : this.boatY();
+    // the tour hull picture is mostly benches above the gunwale, so it sits higher than the classic hull;
+    // its height follows the picture's own aspect so three seated passengers stay in proportion
+    const tour = key === 'br_amphawa_boat_tour';
+    const hullY = tour ? this.boatY() - 24 : this.boatY();
+    const hullH = tour ? 150 * this.g.boatScale : 132 * this.g.boatScale;
     this.boatGroups.forEach((g, i) => {
       let hull = this.boatHulls[i];
       if (!hull) {
-        const img = branchImage(this, g.centerX, hullY, key, g.w, 132 * this.g.boatScale);
+        const img = branchImage(this, g.centerX, hullY, key, g.w, hullH);
         if (!(img instanceof Phaser.GameObjects.Image)) return;
         hull = img.setDepth(9);
         this.boatHulls[i] = hull;
       }
-      hull.setVisible(true).setPosition(g.centerX, hullY).setDisplaySize(g.w, 132 * this.g.boatScale);
+      hull.setVisible(true).setPosition(g.centerX, hullY).setDisplaySize(g.w, hullH);
       // the boatman on the raised stern chair (about 14% along the tour hull), behind the hull rim
       if (key === 'br_amphawa_boat_tour' && this.textures.exists('br_amphawa_driver')) {
         let drv = this.boatDrivers[i];
@@ -892,7 +895,7 @@ export class BranchScene extends Phaser.Scene {
           }
         }
         if (drv) {
-          const dh = 210 * this.g.boatScale;
+          const dh = 195 * this.g.boatScale;
           drv.setVisible(true)
             .setPosition(g.centerX - g.w / 2 + g.w * 0.14, this.boatY() - 8)
             .setDisplaySize(dh * (drv.frame.width / drv.frame.height), dh);
@@ -1051,7 +1054,7 @@ export class BranchScene extends Phaser.Scene {
   /** The customer's picture; in a boat they sit behind its hull, low enough that it hides their legs. */
   private person(v: OrderView, mood: 'happy' | 'wait1' | 'wait2' | 'angry'): Obj {
     const seated = !!v.boat || (this.k.gimmick.kind === 'drift' && v.o.kind !== 'boss');
-    const tall = seated ? 240 * this.g.boatScale : 205;
+    const tall = seated ? (v.boat ? 240 : 218) * this.g.boatScale : 205;
     const who = branchImage(this, 0, this.g.custY, this.moodKey(v.o, mood), 260, tall) as Obj;
     // every picture is drawn at the same height; fitting a box would shrink the wide ones
     if (who instanceof Phaser.GameObjects.Image) who.setScale(tall / who.height);
