@@ -88,24 +88,65 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
   }
   if (hx1 >= 0) {
     const hw = hx1 - hx0, hh = hy1 - hy0, hcx = (hx0 + hx1) / 2;
-    const eye = { x0: hcx - hw * 0.3, x1: hcx + hw * 0.3, y0: hy0 + hh * 0.3, y1: hy0 + hh * 0.58 };
+    // a narrow eye band only: the fringe hangs into the top of a wide box and would take the eye colour
+    const eye = { x0: hcx - hw * 0.22, x1: hcx + hw * 0.22, y0: hy0 + hh * 0.44, y1: hy0 + hh * 0.58 };
     const [hr, hg, hb] = hexRgb(cfg.hairColor);
     const [er, eg, eb] = hexRgb(cfg.eyeColor);
     const allowed = (x: number, y: number) =>
       y < hy0 + hh * 0.3 || (y < src.h * 0.62 && (x < hx0 + hw * 0.12 || x > hx1 - hw * 0.12));
+    // hair tint reaches only silver pixels connected to the crown (flood from the top band):
+    // shaded sleeves below the bright collar would otherwise take the hair colour too
+    const passable = new Uint8Array(src.w * src.h);
     for (let y = 0; y < src.h; y++) {
       for (let x = 0; x < src.w; x++) {
-        const i = (y * src.w + x) * 4;
+        const p = y * src.w + x;
+        const i = p * 4;
+        if (d[i + 3] < 200 || !allowed(x, y)) continue;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lum = (r + g + b) / 3;
+        if (Math.max(r, g, b) - Math.min(r, g, b) < 45 && lum > 90 && lum < 242) passable[p] = 1;
+      }
+    }
+    const seen = new Uint8Array(src.w * src.h);
+    const stack: number[] = [];
+    for (let y = 0; y < hy0 + hh * 0.3; y++) {
+      for (let x = 0; x < src.w; x++) {
+        const p = y * src.w + x;
+        if (passable[p] && !seen[p]) {
+          seen[p] = 1;
+          stack.push(p);
+        }
+      }
+    }
+    while (stack.length) {
+      const p = stack.pop()!;
+      const x = p % src.w, y = (p / src.w) | 0;
+      const push = (q: number) => {
+        if (passable[q] && !seen[q]) {
+          seen[q] = 1;
+          stack.push(q);
+        }
+      };
+      if (x > 0) push(p - 1);
+      if (x < src.w - 1) push(p + 1);
+      if (y > 0) push(p - src.w);
+      if (y < src.h - 1) push(p + src.w);
+    }
+    for (let y = 0; y < src.h; y++) {
+      for (let x = 0; x < src.w; x++) {
+        const p = y * src.w + x;
+        const i = p * 4;
         if (d[i + 3] < 200) continue;
         const r = d[i], g = d[i + 1], b = d[i + 2];
         const lum = (r + g + b) / 3;
         const sat = Math.max(r, g, b) - Math.min(r, g, b);
         if (x >= eye.x0 && x <= eye.x1 && y >= eye.y0 && y <= eye.y1) {
-          if (sat < 38 && lum > 70 && lum < 235) {
+          // irises are a darker grey than the silver fringe above them: lum < 185 keeps the fringe out
+          if (sat < 38 && lum > 70 && lum < 185) {
             const f = Math.min(1.2, Math.max(0.35, lum / 200));
             d[i] = Math.min(255, er * f); d[i + 1] = Math.min(255, eg * f); d[i + 2] = Math.min(255, eb * f);
           }
-        } else if (allowed(x, y) && sat < 45 && lum > 90 && lum < 242) {
+        } else if (seen[p]) {
           const f = Math.min(1.2, Math.max(0.35, lum / 205));
           d[i] = Math.min(255, hr * f); d[i + 1] = Math.min(255, hg * f); d[i + 2] = Math.min(255, hb * f);
         }

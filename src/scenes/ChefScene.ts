@@ -70,7 +70,10 @@ export class ChefScene extends Phaser.Scene {
   init(data: ChefData): void {
     this.cfg = { ...(data.cfg ?? getSave().chef) };
     this.pose = data.pose ?? 'stand';
-    this.tutStep = data.tutStep ?? -1;
+    // Phaser keeps the last init data when a scene is started without data: clearing it stops a
+    // fresh visit (Profile button) from resurrecting the tutorial (or unsaved edits) from last time.
+    (this.sys.settings as { data: unknown }).data = {};
+    this.tutStep = data.tutStep ?? (getSave().chefSeen ? -1 : 0);
     this.tutHand = null;
     this.tutRing = null;
     this.tutHint = null;
