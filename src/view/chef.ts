@@ -104,7 +104,9 @@ function finishedTexture(scene: Phaser.Scene, cfg: ChefConfig, pose: ChefPose, f
       }
     }
   }
-  if (hx1 >= 0) {
+  // white/white is the untinted sentinel (colours locked off): show the sheet exactly as drawn
+  const untinted = cfg.hairColor === '#ffffff' && cfg.eyeColor === '#ffffff';
+  if (hx1 >= 0 && !untinted) {
     const hw = hx1 - hx0, hh = hy1 - hy0, hcx = (hx0 + hx1) / 2;
     // a narrow eye band only: the fringe hangs into the top of a wide box and would take the eye colour
     const eye = { x0: hcx - hw * 0.22, x1: hcx + hw * 0.22, y0: hy0 + hh * 0.48, y1: hy0 + hh * 0.62 };

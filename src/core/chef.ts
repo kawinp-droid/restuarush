@@ -21,8 +21,8 @@ export const EYE_COLORS = [
   '#6b4026', '#1c1c22', '#3f6fd8', '#3f9e63', '#8a4fd3', '#d64541', '#e0a83c', '#9aa0a8',
 ] as const;
 
-/** Matches today's pink-haired girl. */
-export const DEFAULT_CHEF: ChefConfig = { gender: 'f', hairStyle: 0, hairColor: '#ff7fb2', eyeColor: '#8a4fd3' };
+/** Colours locked to the untinted original sheet look (white = no tint: silver hair, grey eyes as drawn). */
+export const DEFAULT_CHEF: ChefConfig = { gender: 'f', hairStyle: 0, hairColor: '#ffffff', eyeColor: '#ffffff' };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 

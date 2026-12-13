@@ -27,7 +27,7 @@ test('a failing client resolves false and keeps the sync pending', async () => {
   expect(store.getSave().syncPending).toBe(true);
 });
 
-const CHEF = { gender: 'f', hairStyle: 0, hairColor: '#ff7fb2', eyeColor: '#8a4fd3' };
+const CHEF = { gender: 'f', hairStyle: 0, hairColor: '#ffffff', eyeColor: '#ffffff' };
 
 const online = () => {
   vi.doMock('../../src/net/config', () => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' }));

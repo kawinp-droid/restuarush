@@ -24,12 +24,12 @@ describe('modular chef config', () => {
     expect(parseChef({ hairStyle: 2.5, eyeColor: EYE_COLORS[0] })).toEqual(DEFAULT_CHEF);
   });
 
-  it('palettes are the swatches the editor offers', () => {
+  it('palettes kept for legacy saves; the default is the untinted white sentinel', () => {
     expect(HAIR_COLORS).toHaveLength(8);
     expect(HAIR_COLORS).toHaveLength(EYE_COLORS.length);
     expect(EYE_COLORS).toHaveLength(8);
-    expect(HAIR_COLORS).toContain(DEFAULT_CHEF.hairColor);
-    expect(EYE_COLORS).toContain(DEFAULT_CHEF.eyeColor);
+    expect(DEFAULT_CHEF.hairColor).toBe('#ffffff');
+    expect(DEFAULT_CHEF.eyeColor).toBe('#ffffff');
   });
 
   it('chefKey is stable per config and differs when a colour changes', () => {
