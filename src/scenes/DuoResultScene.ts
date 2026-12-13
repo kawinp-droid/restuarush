@@ -17,6 +17,7 @@ const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey
 export class DuoResultScene extends Phaser.Scene {
   private c!: DuoCarry & { prize: number };
   private status!: Phaser.GameObjects.Text;
+  private startBtn: Phaser.GameObjects.Container | null = null;
   private shownVersion = false;
 
   constructor() {
@@ -25,6 +26,7 @@ export class DuoResultScene extends Phaser.Scene {
 
   init(c: DuoCarry & { prize: number }): void {
     this.c = c;
+    this.startBtn = null;
     this.shownVersion = false;
   }
 
@@ -104,6 +106,14 @@ export class DuoResultScene extends Phaser.Scene {
     if (s.phase === 'versionMismatch' && !this.shownVersion) {
       this.shownVersion = true;
       versionOverlay(this);
+    }
+    // both ready for the next round: the host presses start here too (the guest waits above)
+    if (s.canStart && !this.startBtn) {
+      this.startBtn = button(this, W / 2 + 390, 600, tx('duo.startGame'), () => {
+        sfx('tap');
+        s.startMatch();
+      }, { w: 340, h: 92, size: 38, fill: COLORS.lettuce });
+      this.status.setText('');
     }
   }
 }

@@ -24,6 +24,8 @@ function playing() {
   run(0.5);
   p1.ready();
   p2.ready();
+  run(0.5);
+  p1.startMatch();
   run(4);
   run(10);
   return { pair, p1, p2, run };
@@ -82,6 +84,7 @@ describe('duo session drops', () => {
     const s = new DuoSession({ seat: 'p1', link: null, profile: { name: 'me', avatar: null }, version: '0.8.0', botSpeed: 1.2, seed: 3 });
     expect(s.withBot).toBe(true);
     s.ready();
+    expect(s.startMatch()).toBe(true);
     const mem = newBotMemory();
     for (let t = 0; t < 190; t += 0.05) {
       s.tick(0.05);

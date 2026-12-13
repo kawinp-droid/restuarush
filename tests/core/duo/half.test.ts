@@ -86,5 +86,13 @@ describe('duo half kitchen', () => {
     expect(animOf(a)).toBe('COOKING');
     run(a, 6 + 3.5);
     expect(animOf(a)).toBe('BURN_WARN');
+    run(a, 2);
+    expect(animOf(a)).toBe('SHOCK');
+  });
+
+  it('a ruined plate shows shock', () => {
+    const b = createHalf('B', 2);
+    b.plate = ['bogus'];
+    expect(animOf(b)).toBe('SHOCK');
   });
 });

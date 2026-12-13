@@ -18,7 +18,7 @@ export interface HalfState {
 }
 
 export type HalfEvent = { type: 'cookDone' | 'burnt'; station: CookStation; slot: number };
-export type PartnerAnim = 'IDLE' | 'COOKING' | 'BURN_WARN';
+export type PartnerAnim = 'IDLE' | 'COOKING' | 'BURN_WARN' | 'SHOCK';
 
 /** A ready part this close to burning shows the partner's burn warning. */
 const WARN_SEC = 2;
@@ -121,12 +121,17 @@ export function takePlate(h: HalfState): string | null {
 }
 
 export function animOf(h: HalfState): PartnerAnim {
+  // a burnt part or a ruined plate is a mistake to react to, ahead of everything else
+  if (halfPlateRuined(h)) return 'SHOCK';
   let anim: PartnerAnim = 'IDLE';
   eachSlot(h, (_st, slot) => {
-    if (slot.phase === 'empty' || slot.phase === 'burnt') return;
-    const burn = component(slot.comp!).burnSec;
-    if (slot.phase === 'ready' && burn !== null && burn - slot.t <= WARN_SEC) anim = 'BURN_WARN';
-    else if (anim === 'IDLE') anim = 'COOKING';
+    if (slot.phase === 'burnt') anim = 'SHOCK';
+    else if (slot.phase === 'empty') return;
+    else if (anim !== 'SHOCK') {
+      const burn = component(slot.comp!).burnSec;
+      if (slot.phase === 'ready' && burn !== null && burn - slot.t <= WARN_SEC) anim = 'BURN_WARN';
+      else if (anim === 'IDLE') anim = 'COOKING';
+    }
   });
   return anim;
 }

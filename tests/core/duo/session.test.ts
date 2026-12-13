@@ -24,11 +24,28 @@ function playing() {
   s.run(0.5);
   s.p1.ready();
   s.p2.ready();
+  s.run(0.5);
+  s.p1.startMatch();
   s.run(4);
   return s;
 }
 
 describe('duo session sync', () => {
+  it('both ready does not start: only the host pressing start begins the round', () => {
+    const s = setup();
+    s.run(0.5);
+    s.p1.ready();
+    s.p2.ready();
+    s.run(0.5);
+    expect([s.p1.phase, s.p2.phase]).toEqual(['lobby', 'lobby']);
+    expect(s.p1.canStart).toBe(true);
+    expect(s.p2.canStart).toBe(false);
+    expect(s.p2.startMatch()).toBe(false);
+    expect(s.p1.startMatch()).toBe(true);
+    s.run(0.5);
+    expect([s.p1.phase, s.p2.phase]).toEqual(['countdown', 'countdown']);
+  });
+
   it('meets in the lobby and starts with opposite roles', () => {
     const { p1, p2 } = playing();
     expect(p1.partner.name).toBe('สอง');

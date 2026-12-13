@@ -8,6 +8,7 @@ import { defaultDuo, finishDuoRound, startDuoRun, type DuoRun, type DuoSave } fr
 import { olderVersion, type DuoLink, type DuoMsg } from './protocol';
 import { createShared, serveOrder, tickShared, trayPop, trayPush, type SharedState } from './round';
 import { AI_TEAMS, aiRoundScore, qualifies, standings, type Standing } from './tournament';
+import { DEFAULT_CHEF, parseChef, type ChefConfig } from '../chef';
 
 /** 'replaced': this phone came back after the partner's bot took its seat; it only shows a way home. */
 export type DuoPhase = 'lobby' | 'countdown' | 'playing' | 'paused' | 'roundEnd' | 'champion' | 'versionMismatch' | 'replaced';
@@ -16,7 +17,7 @@ export interface DuoSessionOpts {
   seat: Seat;
   /** null: no partner phone, the bot plays the other half from the start (solo), and this phone hosts. */
   link: DuoLink | null;
-  profile: { name: string; avatar: string | null };
+  profile: { name: string; avatar: string | null; chef?: ChefConfig };
   version: string;
   botSpeed: number;
   /** The tournament seed for a new run (random when left out). */
@@ -42,7 +43,7 @@ export class DuoSession {
   phase: DuoPhase = 'lobby';
   isHost: boolean;
   withBot: boolean;
-  partner: { name: string; avatar: string | null; anim: PartnerAnim } = { name: '', avatar: null, anim: 'IDLE' };
+  partner: { name: string; avatar: string | null; anim: PartnerAnim; chef: ChefConfig } = { name: '', avatar: null, anim: 'IDLE', chef: { ...DEFAULT_CHEF } };
   half: HalfState;
   /** The host's shared round, or the guest's mirror of it. */
   shared: SharedState;
@@ -108,12 +109,37 @@ export class DuoSession {
     return { orders: s.orders, tray: s.tray, score: s.score, timeLeft: s.timeLeft };
   }
 
-  /** The พร้อม button, in the lobby and on the round result. */
+  /** The พร้อม button, in the lobby and on the round result. Both readied does not start yet:
+   *  the host gets a start button and the game begins only when they press it (`startMatch`). */
   ready(): void {
     if (this.phase !== 'lobby' && this.phase !== 'roundEnd') return;
     this.readyMe = true;
     this.send({ type: 'READY' });
-    this.maybeStart();
+  }
+
+  /** Both phones are ready (a solo bot partner counts as ready). */
+  get bothReady(): boolean {
+    return this.readyMe && (this.readyPeer || this.alone || this.link === null);
+  }
+
+  /** The host may start the round: both ready, still in the lobby or on the result screen. */
+  get canStart(): boolean {
+    return this.isHost && this.bothReady && (this.phase === 'lobby' || this.phase === 'roundEnd');
+  }
+
+  /** The host's start button: begins the round for both phones. False when it may not start yet. */
+  startMatch(): boolean {
+    if (!this.canStart) return false;
+    if (!this.run) {
+      this.run = this.opts.run ?? startDuoRun(this.opts.seed ?? Math.floor(Math.random() * 1e9), this.link === null);
+      this.opts.onRun?.(this.run);
+    }
+    // The run's seed changes on each failed attempt, so a replay gets new orders and AI scores.
+    const seed = Math.floor(createRng(this.run.seed * 7 + this.run.round)() * 1e9);
+    this.send({ type: 'TOURNAMENT_INIT', run: this.run! });
+    this.send({ type: 'ROUND_START', round: this.run!.round, seed });
+    this.beginRound(this.run!.round, seed);
+    return true;
   }
 
   act(a: DuoAction): boolean {
@@ -180,7 +206,7 @@ export class DuoSession {
   }
 
   private hello(): void {
-    this.send({ type: 'HELLO', name: this.opts.profile.name, avatar: this.opts.profile.avatar, version: this.opts.version });
+    this.send({ type: 'HELLO', name: this.opts.profile.name, avatar: this.opts.profile.avatar, chef: this.opts.profile.chef ?? DEFAULT_CHEF, version: this.opts.version });
   }
 
   private intent(p: Pending, m: DuoMsg): void {
@@ -241,7 +267,7 @@ export class DuoSession {
     }
     switch (m.type) {
       case 'HELLO':
-        this.partner = { ...this.partner, name: m.name, avatar: m.avatar };
+        this.partner = { ...this.partner, name: m.name, avatar: m.avatar, chef: parseChef(m.chef) };
         if (!this.gotHello) {
           this.gotHello = true;
           this.hello();
@@ -250,7 +276,6 @@ export class DuoSession {
         return;
       case 'READY':
         this.readyPeer = true;
-        this.maybeStart();
         return;
       case 'TOURNAMENT_INIT':
         if (!this.isHost) this.run = m.run;
@@ -301,20 +326,6 @@ export class DuoSession {
   private sendState(): void {
     const s = this.shared;
     this.send({ type: 'STATE', seq: ++this.seq, ack: this.ack, orders: s.orders, tray: s.tray, score: s.score, timeLeft: s.timeLeft, ended: s.ended });
-  }
-
-  private maybeStart(): void {
-    if (!this.isHost || !this.readyMe || (!this.readyPeer && this.link && !this.alone)) return;
-    if (this.phase !== 'lobby' && this.phase !== 'roundEnd') return;
-    if (!this.run) {
-      this.run = this.opts.run ?? startDuoRun(this.opts.seed ?? Math.floor(Math.random() * 1e9), this.link === null);
-      this.opts.onRun?.(this.run);
-    }
-    // The run's seed changes on each failed attempt, so a replay gets new orders and AI scores.
-    const seed = Math.floor(createRng(this.run.seed * 7 + this.run.round)() * 1e9);
-    this.send({ type: 'TOURNAMENT_INIT', run: this.run! });
-    this.send({ type: 'ROUND_START', round: this.run!.round, seed });
-    this.beginRound(this.run!.round, seed);
   }
 
   private beginRound(round: DuoRound, seed: number): void {

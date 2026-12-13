@@ -7,4 +7,5 @@ export const PARTNER_MOTION: Record<PartnerAnim, PartnerMotion> = {
   IDLE: { bob: 0, shake: false, tint: null },
   COOKING: { bob: 4, shake: false, tint: null },
   BURN_WARN: { bob: 0, shake: true, tint: 0xff4d4d },
+  SHOCK: { bob: 0, shake: true, tint: 0xff4d4d },
 };

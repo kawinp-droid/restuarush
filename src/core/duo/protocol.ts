@@ -1,4 +1,5 @@
 import type { PartnerAnim } from './half';
+import type { ChefConfig } from '../chef';
 import type { DuoRound } from './menu';
 import type { DuoRun } from './progress';
 import type { DuoOrder } from './round';
@@ -9,7 +10,7 @@ import type { Standing } from './tournament';
  * count; the host's STATE carries `ack`, the last guest `n` it has applied.
  */
 export type DuoMsg =
-  | { type: 'HELLO'; name: string; avatar: string | null; version: string }
+  | { type: 'HELLO'; name: string; avatar: string | null; chef: ChefConfig; version: string }
   | { type: 'READY' }
   /** Heartbeat, so a quiet partner is not taken for a dropped one. */
   | { type: 'PING' }

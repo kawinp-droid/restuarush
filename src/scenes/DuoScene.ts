@@ -12,7 +12,10 @@ import { t, type TextKey } from '../i18n';
 import { contestImage, queueContestArt } from '../view/contestArt';
 import { partCells } from '../view/contestLayout';
 import { H, W } from '../view/layout';
-import { createProfileFigure, type PartnerFigure } from '../view/PartnerFigure';
+import type { PartnerFigure } from '../view/PartnerFigure';
+import { createChefFigure } from '../view/chefFigure';
+import { partnerChefCfg } from '../view/chef';
+import { getSave } from '../saveStore';
 import { recipeCard } from '../view/recipeCard';
 import { centerView, FULL } from '../view/screen';
 import { bar, button, COLORS, panel, text, TXT } from '../view/ui';
@@ -45,7 +48,6 @@ const TOOL_Y = 672;
 const TRAY_W = 112;
 const TRAY_X = W / 2;
 const PARTNER_X = 1130;
-const PARTNER_Y = 268;
 
 type Obj = Phaser.GameObjects.GameObject & { destroy(): void };
 type Pic = Obj & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth & Phaser.GameObjects.Components.Visible;
@@ -137,7 +139,10 @@ export class DuoScene extends Phaser.Scene {
       target: text(this, 1120, 32, '', 24, TXT.soft, true),
     };
 
-    this.partner = createProfileFigure(this, PARTNER_X, PARTNER_Y);
+    this.partner = createChefFigure(this, PARTNER_X, COUNTER_TOP + 45, {
+      cfg: this.c.session.withBot ? partnerChefCfg(getSave().chef) : this.c.session.partner.chef,
+      mode: this.round === 3 ? 'allStar' : 'normal',
+    });
     this.buildCounter();
     const mine = s.half.role === 'A' ? (['protein', 'sauce'] as const) : (['veg', 'pastry'] as const);
     const right = s.half.role === 'A' ? RIGHT_X : PLATE_L - 14;
@@ -313,7 +318,7 @@ export class DuoScene extends Phaser.Scene {
       sfx(d > 0 ? 'coin' : 'angry');
       this.lastScore = v.score;
     }
-    this.partner.setProfile(s.withBot ? { name: tx('duo.botName'), avatar: null } : s.partner);
+    this.partner.setProfile(s.withBot ? { name: tx('duo.botName'), avatar: null, chef: partnerChefCfg(getSave().chef) } : s.partner);
     this.partner.setState(s.partner.anim);
     this.syncOrders(v.orders);
     this.syncTray(v.tray);

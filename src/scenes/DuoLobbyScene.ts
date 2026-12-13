@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { sfx } from '../audio';
 import { t } from '../i18n';
 import { getSave } from '../saveStore';
-import { avatarFace, defaultAvatar } from '../view/avatar';
+import { chefKey, type ChefPose } from '../core/chef';
+import { chefTexture, queueChefArt } from '../view/chef';
+import { fit } from '../view/art';
 import { partnerChefCfg } from '../view/chef';
 import { H, W } from '../view/layout';
 import { centerView } from '../view/screen';
@@ -17,6 +19,10 @@ export class DuoLobbyScene extends Phaser.Scene {
   private partnerKey = '';
   private status!: Phaser.GameObjects.Text;
   private readyBtn!: Phaser.GameObjects.Container;
+  private ownPic: Phaser.GameObjects.Image | null = null;
+  private partnerPic: Phaser.GameObjects.Image | null = null;
+  private partnerCooked = false;
+  private startBtn: Phaser.GameObjects.Container | null = null;
   private shownVersion = false;
 
   constructor() {
@@ -26,7 +32,14 @@ export class DuoLobbyScene extends Phaser.Scene {
   init(c: DuoCarry): void {
     this.c = c;
     this.partnerKey = '';
+    this.partnerPic = null;
+    this.partnerCooked = false;
+    this.startBtn = null;
     this.shownVersion = false;
+  }
+
+  preload(): void {
+    queueChefArt(this);
   }
 
   create(): void {
@@ -40,8 +53,10 @@ export class DuoLobbyScene extends Phaser.Scene {
       if (session.seat === 'p1') text(this, W / 2, 285, t('duo.codeHint'), 24, TXT.soft);
     }
     const save = getSave();
-    this.add.existing(avatarFace(this, save.avatar ?? 'chef', W / 2 - 260, 420, 70, 0xffffff, save.chef));
-    text(this, W / 2 - 260, 520, save.shopName ?? t('duo.us'), 26, TXT.main, true);
+    const poseOf = (p: 'stand' | 'cook'): ChefPose => (session.round === 3 ? (`as_${p}` as ChefPose) : p);
+    this.ownPic = this.add.image(W / 2 - 260, 560, chefTexture(this, save.chef, poseOf('stand'))).setOrigin(0.5, 1);
+    fit(this.ownPic, 240, 320);
+    text(this, W / 2 - 260, 592, save.shopName ?? t('duo.us'), 26, TXT.main, true);
     text(this, W / 2, 420, '+', 80, TXT.gold, true);
     this.partner = this.add.container(W / 2 + 260, 420);
     this.status = text(this, W / 2, 590, t('duo.waiting'), 28, TXT.gold, true);
@@ -50,6 +65,10 @@ export class DuoLobbyScene extends Phaser.Scene {
       session.ready();
       setButtonEnabled(this.readyBtn, false, COLORS.grey);
       this.status.setText(t('duo.readyWait'));
+      if (this.ownPic) {
+        this.ownPic.setTexture(chefTexture(this, save.chef, poseOf('cook')));
+        fit(this.ownPic, 240, 320);
+      }
     }, { w: 300, h: 84, size: 40, fill: COLORS.lettuce });
     setButtonEnabled(this.readyBtn, false, COLORS.grey);
     button(this, 120, H - 60, t('common.back'), () => {
@@ -71,14 +90,35 @@ export class DuoLobbyScene extends Phaser.Scene {
       versionOverlay(this);
     }
     const p = s.partner;
-    const key = `${p.name}|${p.avatar}`;
+    const key = `${p.name}|${p.avatar}|${chefKey(p.chef)}`;
     if (p.name && key !== this.partnerKey) {
       this.partnerKey = key;
+      this.partnerCooked = false;
       this.partner.removeAll(true);
-      this.partner.add([avatarFace(this, p.avatar ?? defaultAvatar(p.name), 0, 0, 70, 0xffffff), text(this, 0, 100, p.name, 26, TXT.main, true)]);
+      const pic = this.add.image(0, 140, chefTexture(this, p.chef, s.round === 3 ? 'as_stand' : 'stand')).setOrigin(0.5, 1);
+      fit(pic, 240, 320);
+      this.partnerPic = pic;
+      this.partner.add([pic, text(this, 0, 172, p.name, 26, TXT.main, true)]);
       sfx('ring');
       if (this.status.text === t('duo.waiting')) this.status.setText('');
       setButtonEnabled(this.readyBtn, true, COLORS.lettuce);
+    }
+    // both ready: the partner takes their cooking pose, and the host gets the start button
+    // (the game begins only when the host presses it; the guest waits here)
+    if (s.bothReady && this.partnerPic && !this.partnerCooked) {
+      this.partnerCooked = true;
+      this.partnerPic.setTexture(chefTexture(this, p.chef, s.round === 3 ? 'as_cook' : 'cook'));
+      fit(this.partnerPic, 240, 320);
+    }
+    if (!s.isHost && s.bothReady && this.status.text === t('duo.readyWait')) {
+      this.status.setText(t('duo.hostStarting'));
+    }
+    if (s.canStart && !this.startBtn) {
+      this.startBtn = button(this, W / 2, 660, t('duo.startGame'), () => {
+        sfx('tap');
+        s.startMatch();
+      }, { w: 340, h: 84, size: 40, fill: COLORS.lettuce });
+      this.status.setVisible(false);
     }
   }
 }

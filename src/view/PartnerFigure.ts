@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { PartnerAnim } from '../core/duo/half';
+import type { ChefConfig } from '../core/chef';
 import { avatarFace, defaultAvatar } from './avatar';
 import { PARTNER_MOTION } from './partnerMotion';
 import { text, TXT } from './ui';
@@ -9,7 +10,7 @@ import { text, TXT } from './ui';
  * the modular chef avatar will be another `PartnerFigure` with the same three calls.
  */
 export interface PartnerFigure {
-  setProfile(p: { name: string; avatar: string | null }): void;
+  setProfile(p: { name: string; avatar: string | null; chef?: ChefConfig }): void;
   setState(s: PartnerAnim): void;
   destroy(): void;
 }

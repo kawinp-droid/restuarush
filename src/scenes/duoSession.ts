@@ -22,7 +22,7 @@ export function newDuoSession(link: DuoLink | null, seat: Seat, testRound?: DuoR
   return new DuoSession({
     seat,
     link,
-    profile: { name: save.shopName ?? t('duo.us'), avatar: save.avatar },
+    profile: { name: save.shopName ?? t('duo.us'), avatar: save.avatar, chef: save.chef },
     version: __VERSION__,
     botSpeed: DUO_BOT_SPEED,
     run: test ? testRun(testRound, solo) : saved,
