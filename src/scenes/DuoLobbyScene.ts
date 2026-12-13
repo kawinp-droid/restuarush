@@ -5,7 +5,6 @@ import { getSave } from '../saveStore';
 import { chefKey, type ChefPose } from '../core/chef';
 import { chefTexture, queueChefArt } from '../view/chef';
 import { fit } from '../view/art';
-import { partnerChefCfg } from '../view/chef';
 import { H, W } from '../view/layout';
 import { centerView } from '../view/screen';
 import { button, COLORS, nightBg, setButtonEnabled, text, TXT } from '../view/ui';
@@ -90,14 +89,15 @@ export class DuoLobbyScene extends Phaser.Scene {
     s.tick(Math.min(deltaMs, 100) / 1000);
     if (s.phase === 'countdown' || s.phase === 'playing') {
       // the pair walk in as a team (All Star arena pictures, both chefs in their All Star outfits)
-      this.scene.start('Cutscene', { id: 'duo_opening', chefPartner: partnerChefCfg(getSave().chef), next: { scene: 'Duo', data: this.c } });
+      this.scene.start('Cutscene', { id: 'duo_opening', chefPartner: s.partner.chef, next: { scene: 'Duo', data: this.c } });
       return;
     }
     if (s.phase === 'versionMismatch' && !this.shownVersion) {
       this.shownVersion = true;
       versionOverlay(this);
     }
-    const p = s.partner;
+    // a bot partner never sends HELLO, so it has no name yet: show the bot profile instead
+    const p = s.withBot && !s.partner.name ? { ...s.partner, name: t('duo.botName') } : s.partner;
     const key = `${p.name}|${p.avatar}|${chefKey(p.chef)}`;
     if (p.name && key !== this.partnerKey) {
       this.partnerKey = key;

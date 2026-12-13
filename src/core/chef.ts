@@ -30,6 +30,14 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
  *  in the build as fallback, but are no longer selectable). */
 export const STYLE_OPTIONS: Record<ChefConfig['gender'], readonly number[]> = { f: [0, 1], m: [4, 7] };
 
+/** A random offered chef (the four finished styles), colours locked to the default untinted look.
+ *  Used for the solo duo bot partner, drawn from the All Star cast of looks. */
+export function randomChefCfg(rng: () => number = Math.random): ChefConfig {
+  const option = (['f', 'm'] as const).flatMap((g) => STYLE_OPTIONS[g].map((s) => ({ gender: g, hairStyle: s })));
+  const pick = option[Math.min(option.length - 1, Math.max(0, Math.floor(rng() * option.length)))];
+  return { ...pick, hairColor: DEFAULT_CHEF.hairColor, eyeColor: DEFAULT_CHEF.eyeColor };
+}
+
 /** A shop's chef config, field by field (other shops' rows are untrusted: colours must be palette swatches). */
 export function parseChef(raw: unknown): ChefConfig {
   const out: ChefConfig = { ...DEFAULT_CHEF };

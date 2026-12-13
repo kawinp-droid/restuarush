@@ -59,6 +59,8 @@ export class DuoSession {
   private readonly opts: DuoSessionOpts;
   private readyMe = false;
   private readyPeer = false;
+  private surrenderMeFlag = false;
+  private surrenderPeerFlag = false;
   private gotHello = false;
   private seq = 0;
   private lastSeq = 0;
@@ -117,6 +119,24 @@ export class DuoSession {
     this.send({ type: 'READY' });
   }
 
+  /** This phone has pressed surrender (the round ends once the partner has pressed too). */
+  get surrenderMe(): boolean {
+    return this.surrenderMeFlag;
+  }
+
+  /** The partner phone has pressed surrender. */
+  get surrenderPeer(): boolean {
+    return this.surrenderPeerFlag;
+  }
+
+  /** Press surrender: tell the partner. The host ends the round when both have pressed. */
+  surrender(): void {
+    if (this.phase !== 'playing' && this.phase !== 'countdown') return;
+    if (this.surrenderMeFlag) return;
+    this.surrenderMeFlag = true;
+    this.send({ type: 'SURRENDER' });
+  }
+
   /** Both phones are ready (a solo bot partner counts as ready). */
   get bothReady(): boolean {
     return this.readyMe && (this.readyPeer || this.alone || this.link === null);
@@ -168,6 +188,11 @@ export class DuoSession {
 
   tick(dt: number): void {
     if (this.phase === 'replaced') return;
+    // both phones surrendered: the host ends the round now (the guest follows via ROUND_END)
+    if (this.isHost && this.surrenderMeFlag && this.surrenderPeerFlag && (this.phase === 'playing' || this.phase === 'countdown')) {
+      this.finishRound();
+      return;
+    }
     if (this.link && !this.alone) {
       this.pingAcc += dt;
       if (this.pingAcc >= 0.25) {
@@ -277,6 +302,9 @@ export class DuoSession {
       case 'READY':
         this.readyPeer = true;
         return;
+      case 'SURRENDER':
+        this.surrenderPeerFlag = true;
+        return;
       case 'TOURNAMENT_INIT':
         if (!this.isHost) this.run = m.run;
         return;
@@ -335,6 +363,8 @@ export class DuoSession {
     this.pending = [];
     this.readyMe = false;
     this.readyPeer = false;
+    this.surrenderMeFlag = false;
+    this.surrenderPeerFlag = false;
     this.table = [];
     this.lastAnim = 'IDLE';
     this.partner = { ...this.partner, anim: 'IDLE' };

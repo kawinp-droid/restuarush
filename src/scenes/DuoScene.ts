@@ -14,11 +14,9 @@ import { partCells } from '../view/contestLayout';
 import { H, W } from '../view/layout';
 import type { PartnerFigure } from '../view/PartnerFigure';
 import { createChefFigure } from '../view/chefFigure';
-import { partnerChefCfg } from '../view/chef';
-import { getSave } from '../saveStore';
 import { recipeCard } from '../view/recipeCard';
 import { centerView, FULL } from '../view/screen';
-import { bar, button, COLORS, panel, text, TXT } from '../view/ui';
+import { bar, button, COLORS, panel, setButtonEnabled, text, TXT } from '../view/ui';
 import { clock } from './ContestScene';
 import { versionOverlay } from './duoOverlays';
 import { keepDuoRound, type DuoCarry } from './duoSession';
@@ -79,6 +77,9 @@ export class DuoScene extends Phaser.Scene {
   private lastScore = 0;
   private hadBot = false;
   private left = false;
+  private surrenderBtn: Phaser.GameObjects.Container | null = null;
+  private surrenderText: Phaser.GameObjects.Text | null = null;
+  private surrenderKey = '';
 
   constructor() {
     super('Duo');
@@ -101,6 +102,9 @@ export class DuoScene extends Phaser.Scene {
     this.lastScore = 0;
     this.hadBot = c.session.withBot;
     this.left = false;
+    this.surrenderBtn = null;
+    this.surrenderText = null;
+    this.surrenderKey = '';
   }
 
   preload(): void {
@@ -136,11 +140,21 @@ export class DuoScene extends Phaser.Scene {
     this.hud = {
       time: text(this, W / 2, 32, '', 36, '#ffffff', true),
       score: text(this, 870, 32, '', 30, TXT.good, true),
-      target: text(this, 1120, 32, '', 24, TXT.soft, true),
+      target: text(this, 1065, 32, '', 24, TXT.soft, true),
     };
 
+    // online only: surrender ends the round once BOTH phones have pressed it (see DuoSession.surrender)
+    if (this.c.link && !s.withBot) {
+      this.surrenderBtn = button(this, 1210, 32, tx('duo.surrender'), () => {
+        sfx('tap');
+        s.surrender();
+        if (this.surrenderBtn) setButtonEnabled(this.surrenderBtn, false, COLORS.grey);
+      }, { w: 140, h: 52, size: 24, fill: COLORS.tomato });
+      this.surrenderText = text(this, 1268, 82, '', 20, TXT.gold, true).setOrigin(1, 0).setStroke('#2a1430', 6);
+    }
+
     this.partner = createChefFigure(this, PARTNER_X, COUNTER_TOP + 110, {
-      cfg: this.c.session.withBot ? partnerChefCfg(getSave().chef) : this.c.session.partner.chef,
+      cfg: this.c.session.partner.chef,
       mode: this.round === 3 ? 'allStar' : 'normal',
     });
     this.buildCounter();
@@ -302,6 +316,21 @@ export class DuoScene extends Phaser.Scene {
     }
     if (s.withBot && !this.hadBot && this.c.link) this.toast(tx('duo.botTook'), W / 2, 250, TXT.gold);
     this.hadBot = s.withBot;
+    // once the bot has the partner's seat there is nobody left to surrender with
+    if (s.withBot && this.surrenderBtn) {
+      this.surrenderBtn.destroy();
+      this.surrenderBtn = null;
+      this.surrenderText?.destroy();
+      this.surrenderText = null;
+      this.surrenderKey = '';
+    } else if (this.surrenderBtn && this.surrenderText) {
+      const key = s.surrenderMe && s.surrenderPeer ? 'done' : s.surrenderMe ? 'me' : s.surrenderPeer ? 'peer' : '';
+      if (key !== this.surrenderKey) {
+        this.surrenderKey = key;
+        this.surrenderText.setText(key === 'me' ? tx('duo.surrenderWait') : key === 'peer' ? tx('duo.partnerSurrendered') : '');
+        if (key === 'me' || key === 'done') setButtonEnabled(this.surrenderBtn, false, COLORS.grey);
+      }
+    }
     this.sync();
   }
 
@@ -318,7 +347,7 @@ export class DuoScene extends Phaser.Scene {
       sfx(d > 0 ? 'coin' : 'angry');
       this.lastScore = v.score;
     }
-    this.partner.setProfile(s.withBot ? { name: tx('duo.botName'), avatar: null, chef: partnerChefCfg(getSave().chef) } : s.partner);
+    this.partner.setProfile(s.withBot ? { name: tx('duo.botName'), avatar: null, chef: s.partner.chef } : s.partner);
     this.partner.setState(s.partner.anim);
     this.syncOrders(v.orders);
     this.syncTray(v.tray);

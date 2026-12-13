@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  chefBodyKey, chefKey, finKey, HAIR_ANCHOR, HEAD_ANCHOR, MC_ART_KEYS, PLAYER_POSE, STAND_HEAD_W,
+  chefBodyKey, chefKey, finKey, HAIR_ANCHOR, HEAD_ANCHOR, MC_ART_KEYS, PLAYER_POSE, STAND_HEAD_W, STYLE_OPTIONS,
   type ChefConfig, type ChefPose,
 } from '../core/chef';
 import { POSE_FALLBACK } from '../core/chef';
@@ -28,7 +28,8 @@ function sourceImage(scene: Phaser.Scene, key: string): { img: CanvasImageSource
 /** The partner chef shown beside yours until the duo session carries the partner's own config:
  *  the opposite gender, sharing your hair/eye colours, default hairstyle. */
 export function partnerChefCfg(own: ChefConfig): ChefConfig {
-  return { gender: own.gender === 'f' ? 'm' : 'f', hairStyle: 0, hairColor: own.hairColor, eyeColor: own.eyeColor };
+  const gender: ChefConfig['gender'] = own.gender === 'f' ? 'm' : 'f';
+  return { gender, hairStyle: STYLE_OPTIONS[gender][0], hairColor: own.hairColor, eyeColor: own.eyeColor };
 }
 
 /** The tinted hair part on its own canvas, cached per gender/style/colour. */

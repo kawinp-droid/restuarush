@@ -1,3 +1,4 @@
+import { randomChefCfg } from '../core/chef';
 import { DuoSession } from '../core/duo/session';
 import { QUALIFY } from '../core/duo/config';
 import type { DuoRound, Seat } from '../core/duo/menu';
@@ -17,9 +18,11 @@ export interface DuoCarry { session: DuoSession; link: DuoLink | null; code?: st
 export function newDuoSession(link: DuoLink | null, seat: Seat, testRound?: DuoRound): DuoSession {
   const save = getSave();
   const solo = link === null;
+  // playing with a friend clears any half-finished bot run: the saved solo game is dropped
+  if (!solo) updateSave((s) => ({ ...s, duo: { ...s.duo, soloRun: null } }));
   const saved = (solo ? save.duo.soloRun : save.duo.run) ?? undefined;
   const test = testRound !== undefined;
-  return new DuoSession({
+  const session = new DuoSession({
     seat,
     link,
     profile: { name: save.shopName ?? t('duo.us'), avatar: save.avatar, chef: save.chef },
@@ -30,6 +33,9 @@ export function newDuoSession(link: DuoLink | null, seat: Seat, testRound?: DuoR
     // a test-link run is never saved
     onRun: test ? undefined : (run) => updateSave((s) => ({ ...s, duo: withRun(s.duo, solo, run) })),
   });
+  // solo: the bot partner is a random All Star look, fixed for the whole session
+  if (solo) session.partner = { ...session.partner, chef: randomChefCfg() };
+  return session;
 }
 
 /** `?duo=bot&round=N`: a run starting at round N with the strongest AI teams left. */

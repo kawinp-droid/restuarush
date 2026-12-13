@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHEF_POSES, chefKey, DEFAULT_CHEF, EYE_COLORS, FIN_KEYS, finKey, HAIR_COLORS, parseChef, PLAYER_POSE, POSE_FALLBACK,
+  CHEF_POSES, chefKey, DEFAULT_CHEF, EYE_COLORS, FIN_KEYS, finKey, HAIR_COLORS, parseChef, PLAYER_POSE, POSE_FALLBACK, randomChefCfg, STYLE_OPTIONS,
 } from '../../src/core/chef';
 import { SAVE_KEY, defaultSave, loadSave } from '../../src/core/save';
 
@@ -30,6 +30,15 @@ describe('modular chef config', () => {
     expect(EYE_COLORS).toHaveLength(8);
     expect(DEFAULT_CHEF.hairColor).toBe('#ffffff');
     expect(DEFAULT_CHEF.eyeColor).toBe('#ffffff');
+  });
+
+  it('randomChefCfg draws from the offered styles with the untinted default colours', () => {
+    expect(randomChefCfg(() => 0)).toEqual({ gender: 'f', hairStyle: STYLE_OPTIONS.f[0], hairColor: '#ffffff', eyeColor: '#ffffff' });
+    expect(randomChefCfg(() => 0.999)).toEqual({ gender: 'm', hairStyle: STYLE_OPTIONS.m[STYLE_OPTIONS.m.length - 1], hairColor: '#ffffff', eyeColor: '#ffffff' });
+    for (let i = 0; i < 20; i++) {
+      const cfg = randomChefCfg();
+      expect(STYLE_OPTIONS[cfg.gender]).toContain(cfg.hairStyle);
+    }
   });
 
   it('chefKey is stable per config and differs when a colour changes', () => {

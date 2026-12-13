@@ -12,6 +12,8 @@ import type { Standing } from './tournament';
 export type DuoMsg =
   | { type: 'HELLO'; name: string; avatar: string | null; chef: ChefConfig; version: string }
   | { type: 'READY' }
+  /** This phone surrenders the round (the round ends only once both phones have sent it). */
+  | { type: 'SURRENDER' }
   /** Heartbeat, so a quiet partner is not taken for a dropped one. */
   | { type: 'PING' }
   | { type: 'TOURNAMENT_INIT'; run: DuoRun }

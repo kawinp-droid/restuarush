@@ -31,6 +31,20 @@ function playing() {
 }
 
 describe('duo session sync', () => {
+  it('one surrender does nothing; both surrendered ends the round on both phones', () => {
+    const s = playing();
+    s.p1.surrender();
+    s.run(1);
+    expect(s.p1.surrenderMe).toBe(true);
+    expect(s.p2.surrenderPeer).toBe(true);
+    expect([s.p1.phase, s.p2.phase]).toEqual(['playing', 'playing']);
+    s.p2.surrender();
+    s.run(0.5);
+    expect(s.p1.surrenderPeer).toBe(true);
+    expect([s.p1.phase, s.p2.phase]).toEqual(['roundEnd', 'roundEnd']);
+    expect(s.p2.table).toEqual(s.p1.table);
+  });
+
   it('both ready does not start: only the host pressing start begins the round', () => {
     const s = setup();
     s.run(0.5);

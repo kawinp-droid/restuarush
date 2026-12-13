@@ -86,6 +86,8 @@ export class DuoResultScene extends Phaser.Scene {
       const go = button(this, vx, 600, through ? tx('duo.next') : tx('duo.retry'), () => {
         sfx('tap');
         s.ready();
+        // solo: nobody else to wait for, start the next round straight away
+        if (!this.c.link) s.startMatch();
         setButtonEnabled(go, false, COLORS.grey);
         if (this.c.link) this.status.setText(tx('duo.readyWait'));
       }, { w: 340, h: 92, size: 38, fill: through ? COLORS.lettuce : COLORS.tomato });

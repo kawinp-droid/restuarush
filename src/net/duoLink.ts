@@ -69,11 +69,21 @@ export async function openDuoLink(code: string, creating: boolean): Promise<DuoL
     joined = true;
     peer = others() > 0;
     await withTimeout(ch.track({ at: Date.now() }));
+    // Closing the app removes this phone from the room at once instead of leaving a ghost
+    // presence behind; when both phones do it, the room pool is simply gone.
+    let closed = false;
+    const close = (): void => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('pagehide', close);
+      void sb.removeChannel(ch);
+    };
+    window.addEventListener('pagehide', close);
     return {
       send: (m) => void ch.send({ type: 'broadcast', event: 'm', payload: m }),
       onMessage: (fn) => void msgFns.push(fn),
       onPeer: (fn) => void peerFns.push(fn),
-      close: () => void sb.removeChannel(ch),
+      close,
     };
   } catch {
     return 'offline';
