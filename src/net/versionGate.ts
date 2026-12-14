@@ -103,9 +103,20 @@ export function startVersionGate(): void {
   if (sw) {
     const hadWorker = !!sw.controller;
     let reloading = false;
-    sw.addEventListener('controllerchange', () => {
+    sw.addEventListener('controllerchange', async () => {
       if (!hadWorker || reloading) return;
       reloading = true;
+      // redrawn pictures keep their file names, so the runtime art cache (StaleWhileRevalidate)
+      // would serve the old art on this launch and only refresh it in the background: drop that
+      // cache first, so the reload below fetches the new pictures (they repopulate it as they load)
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.filter((k) => k.includes('art')).map((k) => caches.delete(k)));
+        }
+      } catch {
+        // reload anyway: the new worker is in charge either way
+      }
       location.reload();
     });
   }

@@ -47,7 +47,8 @@ export default defineConfig({
         // leaves the old version running for good (v0.2.9 stuck on the update wall).
         globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*.{png,svg}'],
         // pictures are kept as the game loads them, so play still works offline after one launch;
-        // a redrawn picture (same name) is fetched in the background and shows from the next launch
+        // a redrawn picture (same name) is fetched in the background, and the version gate drops
+        // this cache when a new version takes over so fresh art shows on the very next launch
         runtimeCaching: [{
           urlPattern: /\/assets\/[^/?]+\.(?:webp|png|svg)$/,
           handler: 'StaleWhileRevalidate',
