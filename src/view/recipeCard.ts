@@ -4,14 +4,14 @@ import { panel, text, TXT } from './ui';
 /** One thing in a recipe: its picture key and name. */
 export interface RecipeItem { pic: string; name: string }
 /** "a + b + c = dish". */
-export interface RecipeRow { items: readonly RecipeItem[]; dish: RecipeItem }
+export interface RecipeRow { items: readonly RecipeItem[]; dish: RecipeItem; /** Dish id, for a tappable row (tutorial replay). */ id?: string }
 export type DrawPic = (x: number, y: number, key: string, w: number, h: number) => Phaser.GameObjects.GameObject;
 
 /**
  * The pause screen's recipe list (v0.7.0): one row per dish on the menu, its items joined by "+" and
  * "=" the finished dish. Rows shrink to fit `h`; returns the objects to put in the pause layer.
  */
-export function recipeCard(scene: Phaser.Scene, cx: number, cy: number, w: number, maxH: number, title: string, rows: readonly RecipeRow[], pic: DrawPic): Phaser.GameObjects.GameObject[] {
+export function recipeCard(scene: Phaser.Scene, cx: number, cy: number, w: number, maxH: number, title: string, rows: readonly RecipeRow[], pic: DrawPic, onDish?: (id: string) => void): Phaser.GameObjects.GameObject[] {
   // a short menu gets a short card
   const h = Math.min(maxH, 80 + 84 * rows.length);
   const out: Phaser.GameObjects.GameObject[] = [panel(scene, cx, cy, w, h, 0x2a1d3e)];
@@ -38,6 +38,11 @@ export function recipeCard(scene: Phaser.Scene, cx: number, cy: number, w: numbe
     // Thai names have no spaces to wrap at: shrink one that still does not fit
     if (name.width > room) name.setScale(room / name.width);
     out.push(name);
+    if (onDish && r.id) {
+      const zone = scene.add.zone(cx, y, w - 16, rowH).setInteractive({ useHandCursor: true });
+      zone.on('pointerup', () => onDish(r.id!));
+      out.push(zone);
+    }
   });
   return out;
 }

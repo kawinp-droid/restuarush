@@ -5,7 +5,7 @@ import { DRIFT_DROP_PAD, DRIFT_START_X } from '../core/branch/gimmicks';
 import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
 import {
   abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
-  PLATE_MAX, type Kitchen, type KitchenEvent, type Order,
+  PLATE_MAX, type BranchStats, type Kitchen, type KitchenEvent, type Order,
 } from '../core/branch/kitchen';
 import { branchLevelSpec } from '../core/branch/levels';
 import { seeBranchTip, setBranchStars, touchBranch } from '../core/branch/progress';
@@ -30,6 +30,14 @@ import { bar, burst, button, COLORS, panel, shade, text, TXT } from '../view/ui'
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
 
 export interface BranchSceneData { branch: BranchId; level: number }
+
+/** A round's state before a mid-round tutorial replay, restored when the replay ends. */
+interface KitchenSnap {
+  orders: Order[]; stations: Kitchen['stations']; plates: Kitchen['plates']; stats: BranchStats;
+  coins: number; combo: number; lost: number; time: number; nextSpawnIn: number; nextOrderId: number;
+  criticAt: number | null; boss: Kitchen['boss']; gimmick: Kitchen['gimmick'];
+  fanTarget: string | null; fanBase: Record<string, number>;
+}
 
 type Obj = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
 
@@ -92,7 +100,10 @@ export class BranchScene extends Phaser.Scene {
   /** Hands-on first cook of new dishes, before the round (core/branch/guide). */
   /** Up-and-down positions of this branch (branchLayout). */
   private g!: BranchGeo;
-  private guide: { view: TutorialView; list: string[]; dish: string; orderId: number; done: () => void; ending: boolean } | null = null;
+  private guide: { view: TutorialView; list: string[]; dish: string; orderId: number; done: () => void; ending: boolean; snap: KitchenSnap | null } | null = null;
+  private fanImg: Phaser.GameObjects.Image | null = null;
+  private fanGuide: { snap: KitchenSnap } | null = null;
+  private fanGuideView: TutorialView | null = null;
   private lay!: BranchLayout;
 
   constructor() {
@@ -108,6 +119,9 @@ export class BranchScene extends Phaser.Scene {
     this.boatHulls = [];
     this.fanTarget = null;
     this.fanTween = null;
+    this.fanImg = null;
+    this.fanGuide = null;
+    this.fanGuideView = null;
     this.seats = new Map();
     this.boatGroups = [];
     this.groupAnchors = new Map();
@@ -300,6 +314,7 @@ export class BranchScene extends Phaser.Scene {
     const trash = this.lay.table.trash;
     this.fanHome = { x: trash.x, y: trash.y - trash.h / 2 - 52 };
     const img = this.add.image(this.fanHome.x, this.fanHome.y, 'br_amphawa_fan').setDepth(40);
+    this.fanImg = img;
     fit(img, 86, 102);
     img.setInteractive({ draggable: true, useHandCursor: true });
     this.input.setDraggable(img);
@@ -329,6 +344,7 @@ export class BranchScene extends Phaser.Scene {
       img.setPosition(this.fanHome.x, this.fanHome.y);
     }
     img.setDepth(40);
+    if (this.fanGuide && this.fanTarget) this.finishFanGuide(false);
   }
 
   private buildPlates(): void {
@@ -743,14 +759,14 @@ export class BranchScene extends Phaser.Scene {
 
   // ---------------- first cook of a new dish ----------------
 
-  private startGuides(done: () => void): void {
-    const list = dishesToGuide(this.k.spec.menu, getSave().branches[this.b].tips);
+  private startGuides(done: () => void, onlyDish?: string, snap?: KitchenSnap): void {
+    const list = onlyDish ? [onlyDish] : dishesToGuide(this.k.spec.menu, getSave().branches[this.b].tips);
     if (list.length === 0) {
       done();
       return;
     }
     const view = new TutorialView(this, () => this.skipGuides(), () => undefined);
-    this.guide = { view, list, dish: '', orderId: -1, done, ending: false };
+    this.guide = { view, list, dish: '', orderId: -1, done, ending: false, snap: snap ?? null };
     this.nextGuide();
   }
 
@@ -759,8 +775,10 @@ export class BranchScene extends Phaser.Scene {
     const dish = g.list.shift();
     if (!dish) {
       g.view.destroy();
+      const snap = g.snap;
       this.guide = null;
-      endPractice(this.k);
+      if (snap) this.restoreKitchen(snap);
+      else endPractice(this.k);
       this.draw();
       g.done();
       return;
@@ -770,15 +788,109 @@ export class BranchScene extends Phaser.Scene {
     this.addOrder(o.id);
   }
 
-  /** Skip: every dish on this menu counts as learnt. */
+  /** Skip: every dish on this menu counts as learnt (a replay teaches nothing new to save). */
   private skipGuides(): void {
     const g = this.guide;
     if (!g || g.ending) return;
-    updateSave((sv) => this.k.spec.menu.reduce((acc, d) => seeBranchTip(acc, this.b, guideTipId(d)), sv));
+    if (!g.snap) updateSave((sv) => this.k.spec.menu.reduce((acc, d) => seeBranchTip(acc, this.b, guideTipId(d)), sv));
     this.leave(g.orderId, false);
     g.list = [];
     g.view.hide();
     this.nextGuide();
+  }
+
+  /** The round as it is now, to put back after a mid-round tutorial replay (the rng sequence is not rewound). */
+  private snapshotKitchen(): KitchenSnap {
+    const k = this.k;
+    const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+    return {
+      orders: clone(k.orders), stations: clone(k.stations), plates: clone(k.plates), stats: clone(k.stats),
+      coins: k.coins, combo: k.combo, lost: k.lost, time: k.time, nextSpawnIn: k.nextSpawnIn,
+      nextOrderId: k.nextOrderId, criticAt: k.criticAt, boss: clone(k.boss), gimmick: clone(k.gimmick),
+      fanTarget: this.fanTarget, fanBase: { ...this.fanBase },
+    };
+  }
+
+  /** Put the snapshotted round back and rebuild its order views where they were left. */
+  private restoreKitchen(s: KitchenSnap): void {
+    const k = this.k;
+    Object.assign(k, {
+      orders: s.orders, stations: s.stations, plates: s.plates, stats: s.stats,
+      coins: s.coins, combo: s.combo, lost: s.lost, time: s.time, nextSpawnIn: s.nextSpawnIn,
+      nextOrderId: s.nextOrderId, criticAt: s.criticAt, boss: s.boss, gimmick: s.gimmick,
+    });
+    const at = new Map([...this.orders.values()].filter((v) => !v.leaving).map((v) => [v.o.id, v.c.x]));
+    for (const v of this.orders.values()) v.c.destroy();
+    this.orders.clear();
+    for (const o of k.orders) {
+      this.addOrder(o.id);
+      const v = this.orders.get(o.id);
+      const x = at.get(o.id);
+      if (v && x !== undefined) v.c.x = x;
+    }
+    this.fanBase = { ...s.fanBase };
+    this.fanTarget = s.fanTarget;
+    if (this.fanImg) {
+      this.fanTween?.stop();
+      this.fanTween = null;
+      if (s.fanTarget) {
+        const stand = this.lay.stations.find((x) => x.st.id === s.fanTarget);
+        if (stand) {
+          this.fanImg.setPosition(stand.x + stand.w / 2, (this.g.machineTop + this.g.machineBottom) / 2);
+          this.dropFan(this.fanImg);
+        } else this.fanImg.setPosition(this.fanHome.x, this.fanHome.y);
+      } else this.fanImg.setPosition(this.fanHome.x, this.fanHome.y);
+      this.fanImg.setAngle(0).setDepth(40);
+    }
+  }
+
+  /** Pause-menu replay: teach one dish hands-on, then put the round back exactly as it was. */
+  private replayDish(dish: string): void {
+    if (this.guide || this.fanGuide || this.finished || this.tipLayer) return;
+    const snap = this.snapshotKitchen();
+    this.pauseLayer?.destroy();
+    this.pauseLayer = null;
+    this.startGuides(() => this.pause(t('game.paused')), dish, snap);
+  }
+
+  /** Pause-menu fan replay (fan owned only): show dragging the fan onto a stove, then put the round back. */
+  private replayFan(): void {
+    if (this.guide || this.fanGuide || this.finished || this.tipLayer || !this.fanImg) return;
+    const snap = this.snapshotKitchen();
+    this.pauseLayer?.destroy();
+    this.pauseLayer = null;
+    this.fanGuide = { snap };
+    const view = new TutorialView(this, () => this.finishFanGuide(true), () => undefined);
+    this.fanGuideView = view;
+    const stand = this.lay.stations.find((s) => s.st.id === 'griddle')!;
+    view.show({
+      title: tx('branch.upg.fan'),
+      text: tx('branch.tip.fan'),
+      at: { x: this.fanImg.x, y: this.fanImg.y },
+      to: { x: stand.x + stand.w / 2, y: (this.g.machineTop + this.g.machineBottom) / 2 },
+      waiting: false,
+      info: false,
+      bubbleX: W - 340,
+      bubbleW: 600,
+    });
+  }
+
+  private finishFanGuide(skipped: boolean): void {
+    const fg = this.fanGuide;
+    if (!fg) return;
+    this.fanGuide = null;
+    this.fanGuideView?.destroy();
+    this.fanGuideView = null;
+    const reopen = (): void => {
+      this.restoreKitchen(fg.snap);
+      this.draw();
+      this.pause(t('game.paused'));
+    };
+    if (skipped) reopen();
+    else {
+      this.toast(tx('branch.pause.fanDone'), TXT.good, 330);
+      this.time.delayedCall(900, reopen);
+    }
   }
 
   private stepGuide(): void {
@@ -797,7 +909,7 @@ export class BranchScene extends Phaser.Scene {
     // a whole drink out of a blender has its dish's name
     const name = (it?: string) => (!it ? '' : it === ICE ? tx('branch.part.ice') : isPart(this.b, it) && branchPart(this.b, it).dishPic ? tx(`branch.dish.${BRANCHES[this.b].dishes.find((d) => d.parts.includes(it))!.id}`) : tx(`branch.part.${it}`));
     g.view.show({
-      title: tx('branch.guide.title', { dish: dishName }),
+      title: g.snap ? dishName : tx('branch.guide.title', { dish: dishName }),
       text: tx(s.text, { item: name(s.item), station: s.station ? tx(`branch.station.${s.station}`) : '' }),
       at: this.guidePoint(s.at),
       to: s.to ? this.guidePoint(s.to) : undefined,
@@ -841,9 +953,11 @@ export class BranchScene extends Phaser.Scene {
   update(_t: number, dms: number): void {
     if (this.finished || this.pauseLayer || this.tipLayer) return;
     const dt = dms / 1000;
-    if (this.guide) {
-      practiceTick(this.k, dt);
-      this.stepGuide();
+    if (this.guide || this.fanGuide) {
+      if (this.guide) {
+        practiceTick(this.k, dt);
+        this.stepGuide();
+      }
       this.draw(dms);
       return;
     }
@@ -913,7 +1027,8 @@ export class BranchScene extends Phaser.Scene {
     this.seats.clear();
     this.boatGroups = [];
     if (this.k.gimmick.kind !== 'drift') return;
-    const act = [...this.orders.values()].filter((v) => !v.leaving && v.o.kind !== 'boss');
+    // a tutorial practice boat rides solo: never seat it with a real boat it happens to pair with
+    const act = [...this.orders.values()].filter((v) => !v.leaving && v.o.kind !== 'boss' && !(this.guide && v.o.id === this.guide.orderId));
     const byPair = new Map<number, OrderView[]>();
     for (const v of act) {
       const key = Math.floor((v.o.id - 1) / 2);
@@ -1298,23 +1413,29 @@ export class BranchScene extends Phaser.Scene {
     // buttons on the left, the level's recipes on the right (v0.7.0)
     const X = 300;
     const card = panel(this, X, H / 2, 500, 400);
-    const head = text(this, X, H / 2 - 140, title, 48, '#ffffff', true);
-    const resume = button(this, X, H / 2 - 40, t('game.resume'), () => {
+    const head = text(this, X, H / 2 - 150, title, 48, '#ffffff', true);
+    // with the woven fan bought, its how-to sits between resume and leave (and replays the same way)
+    const fanOn = this.b === 'amphawa' && !!this.k.stats.fan;
+    const resume = button(this, X, fanOn ? H / 2 - 75 : H / 2 - 60, t('game.resume'), () => {
       this.pauseLayer?.destroy();
       this.pauseLayer = null;
-    }, { w: 380, h: 84, size: 36, fill: COLORS.lettuce });
-    const quit = button(this, X, H / 2 + 70, tx('branch.pause.leave'), () => {
+    }, { w: 380, h: fanOn ? 72 : 84, size: 36, fill: COLORS.lettuce });
+    const fanBtn = fanOn ? button(this, X, H / 2 + 8, tx('branch.pause.fan'), () => this.replayFan(), { w: 380, h: 68, size: 30, fill: COLORS.mustard }) : null;
+    const quit = button(this, X, fanOn ? H / 2 + 78 : H / 2 + 35, tx('branch.pause.leave'), () => {
       abandonRound(this.k);
       this.go('BranchMap', { branch: this.b });
-    }, { w: 380, h: 76, size: 30, fill: COLORS.tomato });
-    const note = text(this, X, H / 2 + 140, tx('branch.pause.leaveNote'), 18, TXT.soft).setWordWrapWidth(460).setAlign('center');
+    }, { w: 380, h: fanOn ? 68 : 76, size: 30, fill: COLORS.tomato });
+    const note = text(this, X, fanOn ? H / 2 + 135 : H / 2 + 115, tx('branch.pause.leaveNote'), 18, TXT.soft).setWordWrapWidth(460).setAlign('center');
+    const replayHint = text(this, X, fanOn ? H / 2 + 174 : H / 2 + 168, tx('branch.pause.replayHint'), 19, TXT.gold, true).setWordWrapWidth(460).setAlign('center');
     const name = (it: string): string => (it === ICE ? tx('branch.part.ice') : isPart(this.b, it) && branchPart(this.b, it).dishPic ? tx(`branch.dish.${BRANCHES[this.b].dishes.find((d) => d.parts.includes(it))!.id}`) : tx(`branch.part.${it}`));
     const rows = this.k.spec.menu.map((d) => ({
+      id: d,
       items: branchRecipe(this.b, d).map((it) => ({ pic: itemArt(this.b, it), name: name(it) })),
       dish: { pic: `br_${this.b}_dish_${d}`, name: tx(`branch.dish.${d}`) },
     }));
-    const recipes = recipeCard(this, 900, H / 2, 680, H - 40, tx('branch.pause.recipes'), rows, (x, y, k, w, h) => branchImage(this, x, y, k, w, h));
-    this.pauseLayer = this.add.container(0, 0, [bg, card, head, resume, quit, note, ...recipes]).setDepth(200);
+    // tapping a recipe replays that dish's hands-on tutorial, then returns here with the round untouched
+    const recipes = recipeCard(this, 900, H / 2, 680, H - 40, tx('branch.pause.recipes'), rows, (x, y, k, w, h) => branchImage(this, x, y, k, w, h), (d) => this.replayDish(d));
+    this.pauseLayer = this.add.container(0, 0, [bg, card, head, resume, ...(fanBtn ? [fanBtn] : []), quit, note, replayHint, ...recipes]).setDepth(200);
   }
 
   private go(scene: string, data: object): void {
