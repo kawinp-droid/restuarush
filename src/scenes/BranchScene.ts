@@ -1314,23 +1314,15 @@ export class BranchScene extends Phaser.Scene {
       // glide to the assigned seat in the tour boat (close together, front passenger at the bow)
       const seat = this.seats.get(o.id);
       let targetX = seat ? seat.x : x;
-      // a solo boat parks clear of any tour boat, so its own hull never hides behind one:
-      // it takes the nearer free side, and if that side is off screen, the other one
+      // a solo boat simply follows at its own place in the queue (the core keeps boats in arrival
+      // order and never lets one pass another), clamped on screen; it may nose up to a tour
+      // boat's stern, but it never swings around it to the far side any more
       if (!seat) {
         const scr = edges(this);
-        const lo0 = scr.left + 200, hi0 = scr.right - 200;
-        targetX = Math.min(hi0, Math.max(lo0, targetX));
-        for (let pass = 0; pass < 4; pass++) {
-          const g = this.boatGroups.find((q) => targetX > q.centerX - q.w / 2 - 190 && targetX < q.centerX + q.w / 2 + 190);
-          if (!g) break;
-          const sides = [g.centerX - g.w / 2 - 190, g.centerX + g.w / 2 + 190].filter((v) => v >= lo0 && v <= hi0);
-          if (!sides.length) break;
-          targetX = sides.reduce((a, b) => (Math.abs(a - targetX) < Math.abs(b - targetX) ? a : b));
-        }
+        targetX = Math.min(scr.right - 200, Math.max(scr.left + 200, targetX));
       }
-      // boats only ever sail left to right: a seat or parking side behind the boat (a pair forming
-      // astern, a solo boat nosing into a tour boat's zone) holds it where it is instead of
-      // reversing it back toward the start; it moves on once the way ahead clears
+      // boats only ever sail left to right: a seat behind the boat (a pair forming astern) holds
+      // it where it is instead of reversing it back toward the start; it moves on once clear
       targetX = Math.max(targetX, v.c.x);
       const f = Math.min(1, (this.frameDt / 1000) * 4);
       v.c.x += (targetX - v.c.x) * f;

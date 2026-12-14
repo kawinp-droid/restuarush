@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { branchDish } from '../../../src/core/branch/data';
 import {
-  boatAt, DRIFT_START_X, HOT_SEC, HOT_TIP, VIP_CRITIC, VIP_FINE, VIP_PATIENCE, VIP_PRICE, WAVE_FROM, WAVE_TO, WAVE_WARN_SEC,
+  boatAt, DRIFT_START_X, DRIFT_TRAIN_GAP, DRIFT_TRAVEL_MULT, HOT_SEC, HOT_TIP, VIP_CRITIC, VIP_FINE, VIP_PATIENCE, VIP_PRICE, WAVE_FROM, WAVE_TO, WAVE_WARN_SEC,
 } from '../../../src/core/branch/gimmicks';
 import {
   addToPlate, createKitchen, CRITIC_CHANCE, defaultBranchStats, load, newOrder, serve, tickKitchen, trash, type Kitchen, type KitchenEvent,
@@ -98,14 +98,15 @@ describe('rooftop VIP', () => {
 });
 
 describe('amphawa boats', () => {
-  it('x starts off the left edge, only goes up (left to right), faster as patience falls; past the right edge the order leaves', () => {
+  it('x starts off the left edge, only goes up (left to right) at one steady speed; past the right edge the order leaves', () => {
     const k = quiet('amphawa', 3);
     const o = newOrder(k, 0, 'normal', ['moo_satay']);
     expect(o.x).toBe(DRIFT_START_X);
     expect(o.x).toBeLessThan(0);
+    const travel = k.spec.patienceSec * k.stats.patienceMult * DRIFT_TRAVEL_MULT;
     let prev = o.x, firstStep = 0, lastStep = 0;
     let left = false;
-    for (let t = 0; t < o.patienceMax + 2 && !left; t += 0.1) {
+    for (let t = 0; t < travel + 2 && !left; t += 0.1) {
       const ev = tickKitchen(k, 0.1);
       if (ev.some((e) => e.type === 'left' && e.orderId === o.id)) { left = true; break; }
       const step = o.x - prev;
@@ -115,7 +116,7 @@ describe('amphawa boats', () => {
       prev = o.x;
     }
     expect(left).toBe(true);
-    expect(lastStep).toBeGreaterThan(firstStep * 1.5);
+    expect(lastStep).toBeCloseTo(firstStep, 6); // steady speed: no hurrying up as patience falls
     expect(prev).toBeGreaterThan(1080);
     expect(boatAt(k, o.id)).toBeNull();
   });
@@ -199,11 +200,32 @@ describe('amphawa boats', () => {
     expect(k.coins).toBe(held);
   });
 
+  it('every boat paddles at the same steady speed, so gaps and arrival order never change', () => {
+    const k = quiet('amphawa', 3);
+    const ahead = newOrder(k, 0, 'normal', ['moo_satay']);
+    ahead.patienceMax = ahead.patience = 9999; // patience differs...
+    const behind = newOrder(k, 1, 'normal', ['moo_satay']);
+    behind.patienceMax = behind.patience = 6; // ...but speed does not
+    ahead.x = 400;
+    behind.x = ahead.x - DRIFT_TRAIN_GAP - 60;
+    let prevBehind = behind.x;
+    for (let t = 0; t < 8; t += 0.1) {
+      tickKitchen(k, 0.1);
+      expect(behind.x).toBeGreaterThanOrEqual(prevBehind); // never sails backward
+      expect(ahead.x - behind.x).toBeGreaterThanOrEqual(DRIFT_TRAIN_GAP - 1e-9); // never passes
+      prevBehind = behind.x;
+    }
+    // both covered exactly the same distance: one speed for every boat
+    expect(behind.x - (400 - DRIFT_TRAIN_GAP - 60)).toBeCloseTo(ahead.x - 400, 6);
+    expect(k.orders).toContain(behind);
+    expect(behind.x).toBeLessThan(ahead.x);
+  });
+
   it('a serve to a boat that has left is refused and the plate stays', () => {
     const k = quiet('amphawa', 3);
     const o = newOrder(k, 0, 'normal', ['moo_satay']);
     expect(boatAt(k, o.id)).toBe(o.x);
-    run(k, o.patienceMax + 1);
+    run(k, k.spec.patienceSec * k.stats.patienceMult * DRIFT_TRAVEL_MULT + 1);
     plate(k, 0, 'moo_satay');
     expect(serve(k, 0, o.id)).toEqual([]);
     expect(k.plates[0].parts).toHaveLength(2);

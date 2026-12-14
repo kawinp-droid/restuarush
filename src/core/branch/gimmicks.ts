@@ -9,7 +9,7 @@ import type { BranchLevelSpec } from './levels';
  * - beach: a wave of 3–4 tourists mid-round, all after cooling drinks and soft serve,
  * - kyoto: a hot dish served while it still steams earns a tip,
  * - rooftop: VIP prices, shorter patience, the critic twice as often, mistakes cost coins,
- * - amphawa: customers drift by on boats left to right, faster as they get hungry, and leave off the right edge.
+ * - amphawa: customers drift by on boats left to right at one steady speed for every boat, and leave off the right edge.
  */
 export type GimmickState =
   | { kind: 'wave'; at: number; warned: boolean; done: boolean }
@@ -36,10 +36,15 @@ export const VIP_FINE = 10;
 /** Where a boat comes in (off the left edge) and the edge it leaves by: boats only drift left to right. */
 export const DRIFT_START_X = -80;
 export const DRIFT_END_X = 1360;
-/** A boat starts at this speed share and ends at 1 + DRIFT_ACCEL times it as patience runs out. */
-export const DRIFT_ACCEL = 1.0;
+/** Every boat paddles at the same steady speed: the crossing takes this many times the level's
+ *  base patience (spec.patienceSec, patience upgrades included). One speed for all boats keeps
+ *  them in arrival order at their starting gaps — no surging, no overtaking — and the crossing
+ *  is long enough to cook and serve (the patience clock, and its tip, still runs on its own time). */
+export const DRIFT_TRAVEL_MULT = 2.7;
 /** Room kept between boats coming in. */
 export const DRIFT_GAP = 260;
+/** Nearest a boat may run to the boat ahead of it: boats queue in arrival order and never overtake. */
+export const DRIFT_TRAIN_GAP = 240;
 /** Px added round a boat's drop zone (it moves under the finger). */
 export const DRIFT_DROP_PAD = 60;
 /** The boss's boat stays moored here. */
@@ -78,10 +83,10 @@ export function gimmickServeBonus(k: Kitchen, plate: number, dish: string): numb
   return Math.round(gimmickPrice(k, dish) * HOT_TIP);
 }
 
-/** Speed of a boat now, in px/s: it reaches the right edge just as its patience runs out. */
-function boatSpeed(o: Order): number {
-  const v0 = (DRIFT_END_X - DRIFT_START_X) / (o.patienceMax * (1 + DRIFT_ACCEL / 2));
-  return v0 * (1 + DRIFT_ACCEL * (1 - o.patience / o.patienceMax));
+/** The one speed every boat paddles at on this level, in px/s (same for every order, all the way across). */
+function boatSpeed(k: Kitchen): number {
+  const travelSec = k.spec.patienceSec * k.stats.patienceMult * DRIFT_TRAVEL_MULT;
+  return (DRIFT_END_X - DRIFT_START_X) / travelSec;
 }
 
 /** A new order's starting place. */
@@ -117,9 +122,15 @@ export function gimmickTick(k: Kitchen, dt: number): KitchenEvent[] {
       out.push({ type: 'wave' }, ...wave(k));
     }
   } else if (g.kind === 'drift') {
-    for (const o of [...k.orders]) {
+    // boats run in arrival order (oldest first = furthest ahead) and never overtake: a faster
+    // boat behind a slower one closes up to DRIFT_TRAIN_GAP behind it and follows
+    let prevX: number | null = null;
+    for (const o of [...k.orders].sort((a, b) => a.id - b.id)) {
       if (o.kind === 'boss' || !k.orders.includes(o)) continue;
-      o.x += boatSpeed(o) * dt;
+      const before = o.x;
+      o.x += boatSpeed(k) * dt;
+      if (prevX !== null) o.x = Math.max(before, Math.min(o.x, prevX - DRIFT_TRAIN_GAP));
+      prevX = o.x;
       if (o.x > DRIFT_END_X) {
         // served in full and waiting on the boat: paid (not lost) as the boat goes
         if (o.held !== undefined) {
