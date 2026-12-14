@@ -4,7 +4,7 @@ import { BRANCHES, BRANCH_IDS, binArt, ICE, ICE_ART, machineArt, type BranchId }
 export const STATION_PICS: Record<BranchId, number> = { beach: 5, kyoto: 4, rooftop: 4, amphawa: 6 };
 export const MOODS = ['happy', 'wait1', 'wait2', 'angry'] as const;
 export type Mood = (typeof MOODS)[number];
-export const BOATS = ['classic', 'awning', 'tour'] as const;
+export const BOATS = ['classic', 'awning', 'tour_back', 'tour_front'] as const;
 export const CUT_PLAYER = ['suitcase', 'wow', 'apron', 'cheer'] as const;
 
 /** Every picture of one branch's kitchen (docs: art-src/branches/<branch>). */

@@ -111,6 +111,7 @@ export class BranchScene extends Phaser.Scene {
   private plates: PlateView[] = [];
   private orders = new Map<number, OrderView>();
   private boatHulls: Phaser.GameObjects.Image[] = [];
+  private boatFronts: Phaser.GameObjects.Image[] = [];
   private boatDrivers: Phaser.GameObjects.Image[] = [];
   private seats = new Map<number, { x: number; seat: number }>();
   private boatGroups: { centerX: number; w: number }[] = [];
@@ -136,6 +137,7 @@ export class BranchScene extends Phaser.Scene {
     this.plates = [];
     this.orders = new Map();
     this.boatHulls = [];
+    this.boatFronts = [];
     this.boatDrivers = [];
     this.seats = new Map();
     this.boatGroups = [];
@@ -866,43 +868,61 @@ export class BranchScene extends Phaser.Scene {
     }
   }
 
-  /** One hull per tour boat (pooled), sized to its passengers plus the driver's bench at the stern. */
+  /** One tour boat per group (pooled), in three layers so people sit IN the boat:
+   *  hull back (benches + stern chair) behind, passengers/driver in the middle (their containers
+   *  are depth 10), hull front (the side panel) in front hiding their legs. */
   private syncBoatHull(): void {
     if (this.k.gimmick.kind !== 'drift') return;
-    const key = this.textures.exists('br_amphawa_boat_tour') ? 'br_amphawa_boat_tour' : 'br_amphawa_boat_classic';
-    // the tour hull picture is mostly benches above the gunwale, so it sits higher than the classic hull;
+    const tour = this.textures.exists('br_amphawa_boat_tour_back') && this.textures.exists('br_amphawa_boat_tour_front');
+    const key = tour ? 'br_amphawa_boat_tour_back' : 'br_amphawa_boat_classic';
+    // the tour picture is mostly benches above the gunwale, so it sits higher than the classic hull;
     // its height follows the picture's own aspect so three seated passengers stay in proportion
-    const tour = key === 'br_amphawa_boat_tour';
     const hullY = tour ? this.boatY() - 24 : this.boatY();
     const hullH = tour ? 150 * this.g.boatScale : 132 * this.g.boatScale;
+    const backH = tour ? hullH * (200 / 408) : hullH;
+    const frontH = hullH - backH;
+    const backY = hullY - hullH / 2 + backH / 2;
+    const frontY = hullY - hullH / 2 + backH + frontH / 2;
     this.boatGroups.forEach((g, i) => {
       let hull = this.boatHulls[i];
       if (!hull) {
-        const img = branchImage(this, g.centerX, hullY, key, g.w, hullH);
+        const img = branchImage(this, g.centerX, backY, key, g.w, backH);
         if (!(img instanceof Phaser.GameObjects.Image)) return;
-        hull = img.setDepth(9);
+        hull = img.setDepth(8);
         this.boatHulls[i] = hull;
       }
-      hull.setVisible(true).setPosition(g.centerX, hullY).setDisplaySize(g.w, hullH);
-      // the boatman on the raised stern chair (about 14% along the tour hull), behind the hull rim
-      if (key === 'br_amphawa_boat_tour' && this.textures.exists('br_amphawa_driver')) {
-        let drv = this.boatDrivers[i];
-        if (!drv) {
-          const dimg = branchImage(this, 0, 0, 'br_amphawa_driver', 150, 200);
-          if (dimg instanceof Phaser.GameObjects.Image) {
-            drv = dimg.setOrigin(0.5, 1).setDepth(8);
-            this.boatDrivers[i] = drv;
+      hull.setVisible(true).setPosition(g.centerX, backY).setDisplaySize(g.w, backH);
+      if (tour) {
+        let front = this.boatFronts[i];
+        if (!front) {
+          const fimg = branchImage(this, g.centerX, frontY, 'br_amphawa_boat_tour_front', g.w, frontH);
+          if (fimg instanceof Phaser.GameObjects.Image) {
+            front = fimg.setDepth(11);
+            this.boatFronts[i] = front;
           }
         }
-        if (drv) {
-          const dh = 195 * this.g.boatScale;
-          drv.setVisible(true)
-            .setPosition(g.centerX - g.w / 2 + g.w * 0.14, this.boatY() - 8)
-            .setDisplaySize(dh * (drv.frame.width / drv.frame.height), dh);
+        if (front) front.setVisible(true).setPosition(g.centerX, frontY).setDisplaySize(g.w, frontH);
+        // the boatman on the raised stern chair (about 14% along the tour hull), between the hull layers
+        if (this.textures.exists('br_amphawa_driver')) {
+          let drv = this.boatDrivers[i];
+          if (!drv) {
+            const dimg = branchImage(this, 0, 0, 'br_amphawa_driver', 150, 200);
+            if (dimg instanceof Phaser.GameObjects.Image) {
+              drv = dimg.setOrigin(0.5, 1).setDepth(10);
+              this.boatDrivers[i] = drv;
+            }
+          }
+          if (drv) {
+            const dh = 195 * this.g.boatScale;
+            drv.setVisible(true)
+              .setPosition(g.centerX - g.w / 2 + g.w * 0.14, this.boatY() - 8)
+              .setDisplaySize(dh * (drv.frame.width / drv.frame.height), dh);
+          }
         }
       }
     });
     for (let i = this.boatGroups.length; i < this.boatHulls.length; i++) this.boatHulls[i].setVisible(false);
+    for (let i = this.boatGroups.length; i < this.boatFronts.length; i++) this.boatFronts[i].setVisible(false);
     for (let i = this.boatGroups.length; i < this.boatDrivers.length; i++) this.boatDrivers[i].setVisible(false);
   }
 
@@ -1061,13 +1081,13 @@ export class BranchScene extends Phaser.Scene {
     // in a boat they sit down in it: the waist (about 60% down a seated picture) at the hull's rim,
     // and the picture is cut off inside the hull so no leg pokes out under the boat
     if (seated && who instanceof Phaser.GameObjects.Image) {
-      // the boss's own boat is drawn over the person; the shared hull sits behind, so crop at its gunwale.
+      // the boss's own boat is drawn over the person in their container, so crop the legs off there;
+      // shared-boat passengers need no crop: the hull front layer (depth 11) hides their legs
       // (the awning boat's hull sits lower in its picture than the classic one's)
       const rim = v.boat ? this.boatY() + (v.o.id % 2 ? -26 : 12) * this.g.boatScale : this.boatY() - 26 * this.g.boatScale;
-      const bottom = v.boat ? rim + 36 : this.boatY() - 26 * this.g.boatScale;
       const top = rim - who.displayHeight * 0.6;
       who.setY(top + who.displayHeight / 2);
-      who.setCrop(0, 0, who.frame.width, Math.max(1, (bottom - top) / who.scaleY));
+      if (v.boat) who.setCrop(0, 0, who.frame.width, Math.max(1, (rim + 36 - top) / who.scaleY));
     }
     v.c.addAt(who, 0);
     return who;
