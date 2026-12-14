@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { branchDish } from '../../../src/core/branch/data';
 import {
-  boatAt, DRIFT_START_X, DRIFT_TRAIN_GAP, DRIFT_TRAVEL_MULT, HOT_SEC, HOT_TIP, VIP_CRITIC, VIP_FINE, VIP_PATIENCE, VIP_PRICE, WAVE_FROM, WAVE_TO, WAVE_WARN_SEC,
+  boatAt, DRIFT_END_X, DRIFT_START_X, DRIFT_TRAIN_GAP, DRIFT_TRAVEL_MULT, HOT_SEC, HOT_TIP, VIP_CRITIC, VIP_FINE, VIP_PATIENCE, VIP_PRICE, WAVE_FROM, WAVE_TO, WAVE_WARN_SEC,
 } from '../../../src/core/branch/gimmicks';
 import {
   addToPlate, createKitchen, CRITIC_CHANCE, defaultBranchStats, load, newOrder, serve, tickKitchen, trash, type Kitchen, type KitchenEvent,
@@ -162,7 +162,7 @@ describe('amphawa boats', () => {
     plate(k, 0, 'moo_satay');
     serve(k, 0, o1.id);
     const held = o1.held!;
-    o2.x = DRIFT_START_X + 1500;
+    o2.x = DRIFT_END_X + 10;
     const ev = tickKitchen(k, 1);
     expect(ev).toContainEqual(expect.objectContaining({ type: 'paid', orderId: o1.id, coins: held }));
     expect(ev).toContainEqual(expect.objectContaining({ type: 'left', orderId: o2.id }));
@@ -178,7 +178,7 @@ describe('amphawa boats', () => {
     plate(k, 0, 'moo_satay');
     serve(k, 0, o1.id);
     const held = o1.held!;
-    o1.x = DRIFT_START_X + 1500;
+    o1.x = DRIFT_END_X + 10;
     const ev = tickKitchen(k, 1);
     expect(ev).toContainEqual(expect.objectContaining({ type: 'paid', orderId: o1.id, coins: held }));
     expect(ev.some((e) => e.type === 'left' && e.orderId === o1.id)).toBe(false);

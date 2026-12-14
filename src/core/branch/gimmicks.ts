@@ -33,14 +33,15 @@ export const VIP_CRITIC = 2;
 /** Coins lost on a wrong serve or a burnt part thrown away. */
 export const VIP_FINE = 10;
 
-/** Where a boat comes in (off the left edge) and the edge it leaves by: boats only drift left to right. */
-export const DRIFT_START_X = -80;
+/** Where a boat comes in (a full picture-width off the left edge, so it sails in gradually) and
+ *  the edge it leaves by: boats only drift left to right. */
+export const DRIFT_START_X = -320;
 export const DRIFT_END_X = 1360;
 /** Every boat paddles at the same steady speed: the crossing takes this many times the level's
- *  base patience (spec.patienceSec, patience upgrades included). One speed for all boats keeps
- *  them in arrival order at their starting gaps — no surging, no overtaking — and the crossing
- *  is long enough to cook and serve (the patience clock, and its tip, still runs on its own time). */
-export const DRIFT_TRAVEL_MULT = 2.7;
+ *  base patience (spec.patienceSec, patience upgrades included). One gentle speed for all boats
+ *  keeps them in arrival order at their starting gaps — no surging, no overtaking — and leaves
+ *  time to cook and serve (the patience clock, and its tip, still runs on its own time). */
+export const DRIFT_TRAVEL_MULT = 3.8;
 /** Room kept between boats coming in. */
 export const DRIFT_GAP = 260;
 /** Nearest a boat may run to the boat ahead of it: boats queue in arrival order and never overtake. */

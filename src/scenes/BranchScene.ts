@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
 import { BRANCHES, branchPart, branchRecipe, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
-import { DRIFT_DROP_PAD, DRIFT_START_X } from '../core/branch/gimmicks';
+import { DRIFT_DROP_PAD, DRIFT_END_X, DRIFT_START_X, DRIFT_TRAVEL_MULT } from '../core/branch/gimmicks';
 import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
 import {
   abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
@@ -73,7 +73,7 @@ const SOLO_RIDER = 0.36;
 const SOLO_BUBBLE_Y = 196;
 const PAIR_BUBBLE_Y = 168;
 
-interface OrderView { o: Order; c: Phaser.GameObjects.Container; who: Obj | null; mood: string; bubble: Phaser.GameObjects.Container; bubbleSig: string; patience: Phaser.GameObjects.Graphics; boat: Obj | null; leaving: boolean }
+interface OrderView { o: Order; c: Phaser.GameObjects.Container; who: Obj | null; mood: string; bubble: Phaser.GameObjects.Container; bubbleSig: string; patience: Phaser.GameObjects.Graphics; boat: Obj | null; leaving: boolean; departing: boolean; depSpeed: number }
 
 /** A branch kitchen: one level of one branch. */
 export class BranchScene extends Phaser.Scene {
@@ -87,9 +87,11 @@ export class BranchScene extends Phaser.Scene {
   private fanTarget: string | null = null;
   private fanBase: Record<string, number> = {};
   private fanTween: Phaser.Tweens.Tween | null = null;
-  private boatHulls: Phaser.GameObjects.Image[] = [];
+  private hullByKey = new Map<number, Phaser.GameObjects.Image>();
+  private hullSpeed = new Map<number, number>();
+  private donePairs = new Set<number>();
   private seats = new Map<number, { x: number; seat: number; groupSize: number; driverX: number }>();
-  private boatGroups: { centerX: number; w: number; style: number }[] = [];
+  private boatGroups: { centerX: number; w: number; style: number; key: number }[] = [];
   /** Per pair key: the furthest anchor its tour boat has reached, so its hull never jumps back. */
   private groupAnchors = new Map<number, number>();
   private hud!: { coins: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics };
@@ -116,7 +118,9 @@ export class BranchScene extends Phaser.Scene {
     this.slots = [];
     this.plates = [];
     this.orders = new Map();
-    this.boatHulls = [];
+    this.hullByKey = new Map();
+    this.hullSpeed = new Map();
+    this.donePairs = new Set();
     this.fanTarget = null;
     this.fanTween = null;
     this.fanImg = null;
@@ -1042,34 +1046,21 @@ export class BranchScene extends Phaser.Scene {
       groups.push({ anchor: this.orderX(sorted[0].o), members: sorted, style: k });
     }
     groups.sort((a, b) => a.anchor - b.anchor);
-    const scr = edges(this);
-    const anchors: number[] = [];
     for (const { anchor, members, style } of groups) {
       const half = (members.length - 1) * DX;
-      const loOf = (a: number): number => a - half - 185;
-      const hiOf = (a: number): number => a + 130;
-      // a tour boat never hangs off the screen, nor touches the boat parked before it
-      let a = Math.max(scr.left + 195 + half, Math.min(anchor, scr.right - 140));
-      const prev = anchors[anchors.length - 1];
-      if (prev !== undefined) {
-        const prevHi = hiOf(prev);
-        if (loOf(a) < prevHi + 24) a = prevHi + 24 - loOf(a) + a;
-      }
-      // never jump back: when the boat ahead leaves, the push above releases and a would snap
-      // back to its true anchor — hold the furthest anchor reached instead
+      // the hull rides at its true anchor with no screen clamping: it sails in from off the left
+      // edge and out off the right at the boats' own pace, instead of flashing in, parking at
+      // the edge while the anchor catches up, then flowing away
+      let a = anchor;
+      // never jump back: hold the furthest anchor reached instead
       a = Math.max(a, this.groupAnchors.get(style) ?? a);
       this.groupAnchors.set(style, a);
-      anchors.push(a);
-      // the picture is wider than the seats: keep the whole hull on screen
-      let lo = a - half - 285, hi = a + 130;
-      const leftGap = scr.left + 24 - lo, rightGap = hi - (scr.right - 24);
-      if (leftGap > 0) { lo += leftGap; hi += leftGap; }
-      if (rightGap > 0) { lo -= rightGap; hi -= rightGap; }
+      const lo = a - half - 285, hi = a + 130;
       const centerX = (lo + hi) / 2;
       // where each pair's two riders sit in its picture, as a fraction of the hull from the stern
       const frac = GROUP_FRACS[style % GROUP_FRACS.length];
       members.forEach((v, i) => this.seats.set(v.o.id, { x: centerX + (frac[i] - 0.5) * (hi - lo), seat: i, groupSize: members.length, driverX: 0 }));
-      this.boatGroups.push({ centerX, w: hi - lo, style: style % GROUP_FRACS.length });
+      this.boatGroups.push({ centerX, w: hi - lo, style: style % GROUP_FRACS.length, key: style });
     }
     for (const key of [...this.groupAnchors.keys()]) if (!groups.some((g) => g.style === key)) this.groupAnchors.delete(key);
   }
@@ -1106,25 +1097,55 @@ export class BranchScene extends Phaser.Scene {
     for (const it of items) it.v.bubble.setPosition(it.x - it.v.c.x, it.y);
   }
 
-  /** One ready-made boat per pair (pooled): its riders are part of the picture, so there is
-   *  nothing to hide behind a hull, and the boat needs a single layer. */
+  /** One ready-made boat per pair, keyed by the pair so its hull can sail away after completion:
+   *  its riders are part of the picture, so there is nothing to hide behind a hull. */
   private syncBoatHull(): void {
     if (this.k.gimmick.kind !== 'drift') return;
-    this.boatGroups.forEach((g, i) => {
+    const scr = edges(this);
+    const dtSec = this.frameDt / 1000;
+    const seen = new Set<number>();
+    for (const g of this.boatGroups) {
+      seen.add(g.key);
       const key = `br_amphawa_boat_${GROUP_STYLES[g.style]}`;
       const img = this.textures.get(key).getSourceImage();
       const h = (g.w * img.height) / img.width;
       const y = this.boatY() + 44 * this.g.boatScale - h / 2;
-      let hull = this.boatHulls[i];
+      let hull = this.hullByKey.get(g.key);
       if (!hull) {
         const made = branchImage(this, g.centerX, y, key, g.w, h);
-        if (!(made instanceof Phaser.GameObjects.Image)) return;
-        hull = made.setDepth(8);
-        this.boatHulls[i] = hull;
+        if (!(made instanceof Phaser.GameObjects.Image)) continue;
+        hull = made.setDepth(8).setAlpha(0);
+        this.tweens.add({ targets: hull, alpha: 1, duration: 250 });
+        this.hullByKey.set(g.key, hull);
       }
       hull.setTexture(key).setVisible(true).setPosition(g.centerX, y).setDisplaySize(g.w, h);
-    });
-    for (let i = this.boatGroups.length; i < this.boatHulls.length; i++) this.boatHulls[i].setVisible(false);
+      this.hullSpeed.delete(g.key);
+    }
+    for (const [key, hull] of [...this.hullByKey]) {
+      if (seen.has(key)) continue;
+      if (this.donePairs.has(key)) {
+        // served in full: the boat itself sails away fast (its bubble is already gone)
+        const speed = Math.min(320, (this.hullSpeed.get(key) ?? this.cruiseSpeed()) + 200 * dtSec);
+        this.hullSpeed.set(key, speed);
+        hull.setDepth(12).setPosition(hull.x + speed * dtSec, hull.y);
+        if (hull.x - hull.displayWidth / 2 > scr.right + 40) {
+          hull.destroy();
+          this.hullByKey.delete(key);
+          this.hullSpeed.delete(key);
+          this.donePairs.delete(key);
+        }
+      } else {
+        hull.destroy();
+        this.hullByKey.delete(key);
+        this.hullSpeed.delete(key);
+      }
+    }
+    for (const key of [...this.donePairs]) if (!this.hullByKey.has(key) && !seen.has(key)) this.donePairs.delete(key);
+  }
+
+  /** The steady speed every boat paddles at on this level (see DRIFT_TRAVEL_MULT). */
+  private cruiseSpeed(): number {
+    return (DRIFT_END_X - DRIFT_START_X) / (this.k.spec.patienceSec * this.k.stats.patienceMult * DRIFT_TRAVEL_MULT);
   }
 
   private drawSlot(v: SlotView): void {
@@ -1272,7 +1293,7 @@ export class BranchScene extends Phaser.Scene {
     const patience = this.add.graphics();
     const bubble = this.add.container(0, this.g.bubbleY);
     c.add([patience, bubble]);
-    const v: OrderView = { o, c, who: null, mood: '', bubble, bubbleSig: '', patience, boat, leaving: false };
+    const v: OrderView = { o, c, who: null, mood: '', bubble, bubbleSig: '', patience, boat, leaving: false, departing: false, depSpeed: 0 };
     this.orders.set(id, v);
     if (!drift || o.kind === 'boss') {
       c.setAlpha(0).setY(30);
@@ -1306,21 +1327,27 @@ export class BranchScene extends Phaser.Scene {
   }
 
   private drawOrder(v: OrderView): void {
+    if (v.departing) {
+      // served in full: bubble gone, the boat itself accelerates away out of the scene
+      const dtSec = this.frameDt / 1000;
+      v.depSpeed = Math.min(320, v.depSpeed + 200 * dtSec);
+      v.c.x += v.depSpeed * dtSec;
+      if (v.c.x > edges(this).right + 340) {
+        v.c.destroy();
+        this.orders.delete(v.o.id);
+      }
+      return;
+    }
     if (v.leaving) return;
     const o = v.o;
     const frac = o.patience / o.patienceMax;
     const x = this.orderX(o);
     if (this.k.gimmick.kind === 'drift' && o.kind !== 'boss') {
-      // glide to the assigned seat in the tour boat (close together, front passenger at the bow)
+      // glide to the assigned seat in the tour boat (close together, front passenger at the bow);
+      // a solo boat follows at its own place in the queue (the core keeps arrival order), sailing
+      // in from off the left edge at the common speed instead of flashing to a clamped spot
       const seat = this.seats.get(o.id);
       let targetX = seat ? seat.x : x;
-      // a solo boat simply follows at its own place in the queue (the core keeps boats in arrival
-      // order and never lets one pass another), clamped on screen; it may nose up to a tour
-      // boat's stern, but it never swings around it to the far side any more
-      if (!seat) {
-        const scr = edges(this);
-        targetX = Math.min(scr.right - 200, Math.max(scr.left + 200, targetX));
-      }
       // boats only ever sail left to right: a seat behind the boat (a pair forming astern) holds
       // it where it is instead of reversing it back toward the start; it moves on once clear
       targetX = Math.max(targetX, v.c.x);
@@ -1376,6 +1403,15 @@ export class BranchScene extends Phaser.Scene {
     v.who = this.person(v, happy ? 'happy' : 'angry');
     if (happy) burst(this, v.c.x, this.g.custY - 40, 10);
     const drift = this.k.gimmick.kind === 'drift' && v.o.kind !== 'boss';
+    if (happy && drift) {
+      // served in full: only the bubble goes — the boat itself accelerates away out of the scene
+      // (a pair's hull sails with it, see syncBoatHull)
+      v.departing = true;
+      v.depSpeed = this.cruiseSpeed();
+      v.c.setDepth(12);
+      if (this.seats.has(id)) this.donePairs.add(Math.floor((id - 1) / 2));
+      return;
+    }
     this.tweens.add({
       targets: v.c, alpha: 0, delay: 450, duration: 350, ...(drift ? { x: v.c.x + 160 } : { y: 30 }),
       onComplete: () => { v.c.destroy(); this.orders.delete(id); },
