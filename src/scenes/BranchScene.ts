@@ -198,7 +198,9 @@ export class BranchScene extends Phaser.Scene {
       if (!stand.machine && !stand.machines.length) for (const sp of stand.slots) sp.y = lastSurface;
       const boxes = stand.machine ? [stand.machine] : stand.machines;
       const pics: Phaser.GameObjects.GameObject[] = [];
-      this.counterBlock([stand.x, this.g.blockTop, stand.w, this.g.blockBottom - this.g.blockTop], COUNTER_OF[st.kind]);
+      // Amphawa's floor is the pier deck in its background picture: no counter block behind its
+      // stations (the tall pastel panels read as stray tray pictures behind the machines)
+      if (this.b !== 'amphawa') this.counterBlock([stand.x, this.g.blockTop, stand.w, this.g.blockBottom - this.g.blockTop], COUNTER_OF[st.kind]);
       // Amphawa's vintage sheet comes in 1/2/3 sizes: grill stations pick by spot count, and a
       // two-machine boiler is one wide divided pot instead of the same pot drawn twice
       const variantKey = (n: number): string => {
@@ -334,11 +336,14 @@ export class BranchScene extends Phaser.Scene {
     const blockTop = Math.min(this.g.blockTop, tb.top - 12);
     // a plate tray raised over the shop counter is drawn in front of it, as the machines are
     const up = blockTop < this.g.blockTop ? 19 : 0;
-    this.counterBlock([tb.x, blockTop, tb.w, this.g.blockBottom - blockTop], TABLE, 2 + up);
-    // the plates sit on a tray inset in the counter, as in the main shop
-    const box: Box = [tb.x + 8, tb.top, tb.w - 16, tb.bottom - tb.top];
-    if (this.textures.exists('tray')) stretchPanel(this, 'tray', box, 0.5, [52, 52, 50, 56], 3 + up).setTint(shade(TABLE.color, 1.45));
-    else tray(this.add.graphics().setDepth(3 + up), box, TABLE.color);
+    // Amphawa's plates sit straight on the deck: no counter block or empty tray inset behind them
+    if (this.b !== 'amphawa') {
+      this.counterBlock([tb.x, blockTop, tb.w, this.g.blockBottom - blockTop], TABLE, 2 + up);
+      // the plates sit on a tray inset in the counter, as in the main shop
+      const box: Box = [tb.x + 8, tb.top, tb.w - 16, tb.bottom - tb.top];
+      if (this.textures.exists('tray')) stretchPanel(this, 'tray', box, 0.5, [52, 52, 50, 56], 3 + up).setTint(shade(TABLE.color, 1.45));
+      else tray(this.add.graphics().setDepth(3 + up), box, TABLE.color);
+    }
     const step = tb.plates.length > 1 ? Math.abs(tb.plates[1].x - tb.plates[0].x) || 186 : 186;
     // a shorter plate tray (two rows of sauce trays below) takes smaller plates
     const rowH = (tb.bottom - tb.top) / (tb.plates.length > 2 ? 2 : 1);
