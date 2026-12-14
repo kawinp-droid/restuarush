@@ -47,12 +47,13 @@ export default defineConfig({
         // leaves the old version running for good (v0.2.9 stuck on the update wall).
         globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*.{png,svg}'],
         // pictures are kept as the game loads them, so play still works offline after one launch;
-        // a redrawn picture (same name) is fetched in the background, and the version gate drops
-        // this cache when a new version takes over so fresh art shows on the very next launch
+        // the cache is named per version: redrawn pictures keep their file names, so a shared
+        // cache would serve the old art after an update (StaleWhileRevalidate only refreshes it
+        // in the background) — a fresh cache name makes the new version fetch fresh art at once
         runtimeCaching: [{
           urlPattern: /\/assets\/[^/?]+\.(?:webp|png|svg)$/,
           handler: 'StaleWhileRevalidate',
-          options: { cacheName: 'art', cacheableResponse: { statuses: [200] } },
+          options: { cacheName: `art-${VERSION}`, cacheableResponse: { statuses: [200] } },
         }],
         // songs are played as streams (range requests) and are left to the browser's own cache
         // Only Vite's own hashed bundles (index-DeGt5k7C.js) may skip the revision check. The default

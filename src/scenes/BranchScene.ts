@@ -82,6 +82,8 @@ export class BranchScene extends Phaser.Scene {
   private boatHulls: Phaser.GameObjects.Image[] = [];
   private seats = new Map<number, { x: number; seat: number; groupSize: number; driverX: number }>();
   private boatGroups: { centerX: number; w: number; style: number }[] = [];
+  /** Per pair key: the furthest anchor its tour boat has reached, so its hull never jumps back. */
+  private groupAnchors = new Map<number, number>();
   private hud!: { coins: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics };
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private tipLayer: Phaser.GameObjects.GameObject[] | null = null;
@@ -108,6 +110,7 @@ export class BranchScene extends Phaser.Scene {
     this.fanTween = null;
     this.seats = new Map();
     this.boatGroups = [];
+    this.groupAnchors = new Map();
     this.pauseLayer = null;
     this.tipLayer = null;
     this.guide = null;
@@ -932,6 +935,10 @@ export class BranchScene extends Phaser.Scene {
         const prevHi = hiOf(prev);
         if (loOf(a) < prevHi + 24) a = prevHi + 24 - loOf(a) + a;
       }
+      // never jump back: when the boat ahead leaves, the push above releases and a would snap
+      // back to its true anchor — hold the furthest anchor reached instead
+      a = Math.max(a, this.groupAnchors.get(style) ?? a);
+      this.groupAnchors.set(style, a);
       anchors.push(a);
       // the picture is wider than the seats: keep the whole hull on screen
       let lo = a - half - 285, hi = a + 130;
@@ -944,6 +951,7 @@ export class BranchScene extends Phaser.Scene {
       members.forEach((v, i) => this.seats.set(v.o.id, { x: centerX + (frac[i] - 0.5) * (hi - lo), seat: i, groupSize: members.length, driverX: 0 }));
       this.boatGroups.push({ centerX, w: hi - lo, style: style % GROUP_FRACS.length });
     }
+    for (const key of [...this.groupAnchors.keys()]) if (!groups.some((g) => g.style === key)) this.groupAnchors.delete(key);
   }
 
   /** Drift menus float above the boats, never on them: a pair's menus sit outside its two riders,
@@ -1200,6 +1208,10 @@ export class BranchScene extends Phaser.Scene {
           targetX = sides.reduce((a, b) => (Math.abs(a - targetX) < Math.abs(b - targetX) ? a : b));
         }
       }
+      // boats only ever sail left to right: a seat or parking side behind the boat (a pair forming
+      // astern, a solo boat nosing into a tour boat's zone) holds it where it is instead of
+      // reversing it back toward the start; it moves on once the way ahead clears
+      targetX = Math.max(targetX, v.c.x);
       const f = Math.min(1, (this.frameDt / 1000) * 4);
       v.c.x += (targetX - v.c.x) * f;
       // one boat per customer: a paired rider's own picture steps aside for the shared one

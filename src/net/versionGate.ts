@@ -10,6 +10,20 @@ const TIMEOUT_MS = 8000;
 /** Coming back to the app checks again, but not more often than this. */
 const RECHECK_MS = 30000;
 
+/** The art cache of the running version (named in vite.config.ts); older versions' caches are dropped below. */
+const ART_CACHE = `art-${__VERSION__}`;
+
+/** Drop art caches of other versions so they do not pile up on the phone; the running version's stays. */
+async function dropOldArtCaches(): Promise<void> {
+  try {
+    if (!('caches' in window)) return;
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith('art-') && k !== ART_CACHE).map((k) => caches.delete(k)));
+  } catch {
+    // never mind: an old cache is only wasted space
+  }
+}
+
 let lastCheck = 0;
 let wall: HTMLDivElement | null = null;
 
@@ -96,6 +110,7 @@ async function check(): Promise<void> {
 
 /** Check on launch and each time the app comes back to the front. */
 export function startVersionGate(): void {
+  void dropOldArtCaches();
   // A new version's service worker takes over by itself but leaves this page on the old code:
   // reload into the new one at once instead of waiting for the next launch.
   // (Not on the very first install, when there was no old worker.)
