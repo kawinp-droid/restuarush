@@ -4,7 +4,8 @@ import { BRANCHES, BRANCH_IDS, binArt, ICE, ICE_ART, machineArt, type BranchId }
 export const STATION_PICS: Record<BranchId, number> = { beach: 5, kyoto: 4, rooftop: 4, amphawa: 6 };
 export const MOODS = ['happy', 'wait1', 'wait2', 'angry'] as const;
 export type Mood = (typeof MOODS)[number];
-export const BOATS = ['classic', 'awning', 'tour_back', 'tour_front'] as const;
+export const BOATS = ['awning', 'long', 'cover'] as const;
+export const GUESTS = [1, 2, 3, 4] as const;
 export const CUT_PLAYER = ['suitcase', 'wow', 'apron', 'cheer'] as const;
 
 /** Every picture of one branch's kitchen (docs: art-src/branches/<branch>). */
@@ -22,13 +23,13 @@ export function branchArtKeys(b: BranchId): string[] {
     ...Object.values(d.bins).flat().map((it) => binArt(b, it)),
     ...d.stations.map((s) => machineArt(b, s.id)),
     ...d.customers.flatMap((c) => MOODS.map((m) => `${c}_${m}`)),
-    ...(b === 'amphawa' ? [...BOATS.map((x) => `br_amphawa_boat_${x}`), 'br_amphawa_driver'] : []),
+    ...(b === 'amphawa' ? [...BOATS.map((x) => `br_amphawa_boat_${x}`), ...GUESTS.map((n) => `br_amphawa_guest_${n}`), 'br_amphawa_fan', ...(['boiler', 'griddle', 'charcoal'] as const).flatMap((s) => [1, 2, 3].map((n) => `br_amphawa_machine_${s}_${n}`))] : []),
   ])];
 }
 
 /** The opening cutscene's own pictures for a branch (the kitchen ones come from branchArtKeys). */
 export function branchCutKeys(b: BranchId): string[] {
-  return [`cut_ext_${b}`, `cut_arrive_${b}`, ...CUT_PLAYER.map((p) => `cut_player_${p}`)];
+  return [`cut_ext_${b}`, `cut_arrive_${b}`, ...CUT_PLAYER.map((p) => `cut_player_${p}`), ...(b === 'amphawa' ? ['br_amphawa_floor'] : [])];
 }
 
 /** Every branch picture the cutting script writes. */

@@ -207,41 +207,42 @@ const rooftop: BranchDef = {
 
 const amphawa: BranchDef = {
   id: 'amphawa', unlockLevel: 200, cost: 250000, gimmick: 'drift',
-  // the sheet has two rows of three: boiler, gas grill (unused), charcoal / griddle, dessert
-  // cabinet; the cabinet plays two ways (two stations, one picture). The fryer's cracklings are
+  // station pictures are the vintage set (docs/art-request-18): blanching pot, iron pans,
+  // charcoal grill, coconut jar and dessert cabinet, one picture each. The fryer's cracklings are
   // pan-fried on the griddle instead, beside the oysters: one pan station, no separate fryer.
   stations: [
     st('boiler', 'batch', 0, ['noodles', 'pork_meatball']),
     st('griddle', 'grill', 3, ['oysters_mussels', 'pork_cracklings']),
     st('charcoal', 'grill', 2, ['blood_cockles', 'pork_skewers']),
-    st('coconut_jar', 'fill', 5, ['coconut_milk']),
+    // the jar is the whole dessert corner: tap it to pour coconut milk, and once more for lod chong
+    // noodles (no tray for them: the pot heats them itself)
+    st('coconut_jar', 'fill', 1, ['lod_chong', 'coconut_milk']),
     st('dessert_case', 'shelf', 5, ['khanom_krok']),
   ],
   parts: [
     p('noodles', 'boiler', 'noodles_raw'), p('pork_meatball', 'boiler', 'pork_raw'), p('morning_glory', 'pot'), p('pork_cracklings', 'griddle', 'pork_raw'),
-    p('oysters_mussels', 'griddle', 'oysters_raw'), p('blood_cockles', 'charcoal', 'cockles_raw'), p('shrimp', 'pot'), p('seafood_sauce', 'pot'),
-    p('pork_skewers', 'charcoal', 'skewers_raw'), p('satay_sauce', 'pot'), p('thai_herbs', 'pot'), p('lod_chong', 'tray'),
-    p('coconut_milk', 'coconut_jar'), p('scallion_corn', 'pot'), p('sticky_rice', 'pot'), p('khanom_krok', 'dessert_case'),
+    p('oysters_mussels', 'griddle', 'oysters_raw'), p('blood_cockles', 'charcoal', 'cockles_raw'), p('seafood_sauce', 'pot'),
+    p('pork_skewers', 'charcoal', 'skewers_raw'), p('satay_sauce', 'pot'),
+    p('lod_chong', 'coconut_jar'), p('coconut_milk', 'coconut_jar'), p('scallion_corn', 'pot'), p('sticky_rice', 'pot'), p('khanom_krok', 'dessert_case'),
   ],
-  trays: ['noodles_raw', 'pork_raw', 'oysters_raw', 'cockles_raw', 'skewers_raw', 'lod_chong'],
+  trays: ['noodles_raw', 'pork_raw', 'oysters_raw', 'cockles_raw', 'skewers_raw'],
   bins: {
     // pork_raw keeps its tray under the boiler (meatballs; cracklings take from the same tray, one stand over);
-    // scallion_corn stands under both the griddle (hoi tod) and the dessert case (khanom krok).
-    boiler: ['noodles_raw', 'pork_raw'], griddle: ['oysters_raw', 'scallion_corn'], charcoal: ['cockles_raw', 'skewers_raw'], coconut_jar: ['lod_chong'], dessert_case: ['scallion_corn'],
-    plates: ['morning_glory', 'shrimp', 'seafood_sauce', 'satay_sauce', 'thai_herbs', 'sticky_rice'],
+    // scallion_corn stands under the griddle (hoi tod and khanom krok take from there).
+    boiler: ['noodles_raw', 'pork_raw'], griddle: ['scallion_corn', 'oysters_raw'], charcoal: ['cockles_raw', 'skewers_raw'], coconut_jar: [], dessert_case: [],
+    plates: ['morning_glory', 'seafood_sauce', 'satay_sauce', 'sticky_rice'],
   },
   dishes: [
     dish('boat_noodles', ['noodles', 'pork_meatball', 'morning_glory', 'pork_cracklings']),
     dish('hoi_tod', ['oysters_mussels', 'scallion_corn']),
-    dish('pad_thai', ['noodles', 'shrimp', 'scallion_corn']),
+    dish('pad_thai', ['noodles', 'pork_skewers', 'scallion_corn']),
     dish('moo_satay', ['pork_skewers', 'satay_sauce']),
     dish('hoi_klang_pao', ['blood_cockles', 'seafood_sauce']),
-    dish('tom_yum_goong', ['shrimp', 'thai_herbs']),
     dish('lod_chong', ['lod_chong', 'coconut_milk'], { quick: true }),
     dish('khanom_krok', ['khanom_krok', 'scallion_corn'], { quick: true }),
     dish('coconut_dessert', ['sticky_rice', 'coconut_milk'], { quick: true }),
   ],
-  unlockOrder: ['moo_satay', 'hoi_klang_pao', 'tom_yum_goong', 'lod_chong', 'khanom_krok', 'boat_noodles', 'hoi_tod', 'pad_thai', 'coconut_dessert'],
+  unlockOrder: ['moo_satay', 'hoi_klang_pao', 'lod_chong', 'khanom_krok', 'boat_noodles', 'hoi_tod', 'pad_thai', 'coconut_dessert'],
   customers: custs('amphawa'),
 };
 

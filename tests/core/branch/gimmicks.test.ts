@@ -120,6 +120,85 @@ describe('amphawa boats', () => {
     expect(boatAt(k, o.id)).toBeNull();
   });
 
+  it('a solo boat pays as soon as its one customer is served in full', () => {
+    const k = quiet('amphawa', 3);
+    const o = newOrder(k, 0, 'normal', ['moo_satay']);
+    plate(k, 0, 'moo_satay');
+    expect(serve(k, 0, o.id).map((e) => e.type)).toEqual(['served', 'paid']);
+    expect(k.orders).toHaveLength(0);
+    expect(k.coins).toBeGreaterThan(0);
+  });
+
+  it('a tour boat: a served dish leaves the order at once, but coins wait until everyone aboard is served', () => {
+    const k = quiet('amphawa', 3);
+    const o1 = newOrder(k, 0, 'normal', ['moo_satay', 'hoi_klang_pao']);
+    const o2 = newOrder(k, 1, 'normal', ['lod_chong']);
+    // consecutive arrivals share one tour boat (the scene pairs by order id)
+    plate(k, 0, 'moo_satay');
+    expect(serve(k, 0, o1.id).map((e) => e.type)).toEqual(['served']);
+    expect(o1.dishes).toEqual(['hoi_klang_pao']); // the served dish is gone from what he still wants
+    expect(k.coins).toBe(0);
+    plate(k, 0, 'hoi_klang_pao');
+    expect(serve(k, 0, o1.id).map((e) => e.type)).toEqual(['served']);
+    expect(o1.dishes).toEqual([]); // his side is complete...
+    expect(k.coins).toBe(0); // ...but nothing is paid while his boatmate still wants food
+    expect(k.orders).toContain(o1);
+    const held = o1.held!;
+    expect(held).toBeGreaterThan(0);
+    plate(k, 0, 'lod_chong');
+    const ev = serve(k, 0, o2.id);
+    expect(ev.map((e) => e.type)).toEqual(['served', 'paid', 'paid']);
+    expect(ev[1]).toMatchObject({ type: 'paid', orderId: o1.id, coins: held });
+    expect(k.coins).toBe(held + (ev[2] as { coins: number }).coins);
+    expect(k.orders).toHaveLength(0);
+    expect(k.combo).toBe(2);
+  });
+
+  it('the boat leaves incomplete: only the customer served in full is paid', () => {
+    const k = quiet('amphawa', 3);
+    const o1 = newOrder(k, 0, 'normal', ['moo_satay']);
+    const o2 = newOrder(k, 1, 'normal', ['hoi_klang_pao']);
+    plate(k, 0, 'moo_satay');
+    serve(k, 0, o1.id);
+    const held = o1.held!;
+    o2.x = DRIFT_START_X + 1500;
+    const ev = tickKitchen(k, 1);
+    expect(ev).toContainEqual(expect.objectContaining({ type: 'paid', orderId: o1.id, coins: held }));
+    expect(ev).toContainEqual(expect.objectContaining({ type: 'left', orderId: o2.id }));
+    expect(k.coins).toBe(held);
+    expect(k.lost).toBe(1);
+    expect(k.orders).toHaveLength(0);
+  });
+
+  it('a served-in-full customer whose boat drifts off first is paid, not lost', () => {
+    const k = quiet('amphawa', 3);
+    const o1 = newOrder(k, 0, 'normal', ['moo_satay']);
+    const o2 = newOrder(k, 1, 'normal', ['hoi_klang_pao']);
+    plate(k, 0, 'moo_satay');
+    serve(k, 0, o1.id);
+    const held = o1.held!;
+    o1.x = DRIFT_START_X + 1500;
+    const ev = tickKitchen(k, 1);
+    expect(ev).toContainEqual(expect.objectContaining({ type: 'paid', orderId: o1.id, coins: held }));
+    expect(ev.some((e) => e.type === 'left' && e.orderId === o1.id)).toBe(false);
+    expect(k.lost).toBe(0);
+    expect(k.orders).toEqual([o2]);
+  });
+
+  it('the round ending pays held-complete boat customers', () => {
+    const k = quiet('amphawa', 3);
+    const o1 = newOrder(k, 0, 'normal', ['moo_satay']);
+    newOrder(k, 1, 'normal', ['hoi_klang_pao']);
+    plate(k, 0, 'moo_satay');
+    serve(k, 0, o1.id);
+    const held = o1.held!;
+    k.time = k.seconds - 0.01;
+    const ev = run(k, 0.2);
+    expect(ev).toContainEqual(expect.objectContaining({ type: 'paid', orderId: o1.id, coins: held }));
+    expect(ev[ev.length - 1]).toMatchObject({ type: 'end', coins: held });
+    expect(k.coins).toBe(held);
+  });
+
   it('a serve to a boat that has left is refused and the plate stays', () => {
     const k = quiet('amphawa', 3);
     const o = newOrder(k, 0, 'normal', ['moo_satay']);

@@ -79,6 +79,46 @@ describe('branch upgrades', () => {
     expect(at('beach', 1).stations.blender).toHaveLength(2);
   });
 
+  it('amphawa keeps the griddle and the charcoal grill at two spots, and sells the woven fan instead', async () => {
+    const { createKitchen } = await import('../../../src/core/branch/kitchen');
+    const { branchLevelSpec } = await import('../../../src/core/branch/levels');
+    const ids = branchUpgrades('amphawa').map((u) => u.id);
+    expect(ids).not.toContain('more_griddle');
+    expect(ids).not.toContain('more_charcoal');
+    expect(ids).toContain('more_boiler');
+    expect(ids).toContain('fan');
+    expect(branchUpgrades('beach').map((u) => u.id)).not.toContain('fan');
+    const s: SaveData = { ...defaultSave(), coins: 1e9 };
+    s.branches.amphawa.upgrades = { more_griddle: 3, more_charcoal: 3 };
+    const k = createKitchen(branchLevelSpec('amphawa', 20), branchStats(s, 'amphawa'), 1);
+    expect(k.stations.griddle).toHaveLength(2);
+    expect(k.stations.charcoal).toHaveLength(2);
+  });
+
+  it('the fan upgrade is bought once and reaches the kitchen stats', async () => {
+    const { branchLevelSpec } = await import('../../../src/core/branch/levels');
+    expect(branchLevelSpec('amphawa', 1).menu.length).toBeGreaterThan(0);
+    expect(branchStats(rich(), 'amphawa').fan).toBe(false);
+    const s = buyBranchUpgrade(rich(), 'amphawa', 'fan')!;
+    expect(s.branches.amphawa.upgrades.fan).toBe(1);
+    expect(branchStats(s, 'amphawa').fan).toBe(true);
+    expect(buyBranchUpgrade(s, 'amphawa', 'fan')).toBeNull();
+  });
+
+  it('amphawa serves on at most three plates, upgrade included', () => {
+    const def = (b: 'beach' | 'amphawa') => branchUpgrades(b).find((u) => u.id === 'plates')!;
+    expect(def('amphawa').maxLevel).toBe(1);
+    expect(def('beach').maxLevel).toBe(2);
+    expect(branchStats(rich(), 'amphawa').plates).toBe(2);
+    const bought = buyBranchUpgrade(rich(), 'amphawa', 'plates')!;
+    expect(branchStats(bought, 'amphawa').plates).toBe(3);
+    expect(buyBranchUpgrade(bought, 'amphawa', 'plates')).toBeNull();
+    // a save that already bought the old second plate level is clamped to three
+    const old: SaveData = { ...defaultSave(), coins: 1e9 };
+    old.branches.amphawa.upgrades = { plates: 2 };
+    expect(branchStats(old, 'amphawa').plates).toBe(3);
+  });
+
   it('the shop shows a station upgrades once its dishes are open', async () => {
     const { shownBranchUpgrades } = await import('../../../src/core/branch/upgrades');
     const { branchLevelSpec } = await import('../../../src/core/branch/levels');

@@ -26,16 +26,22 @@ export function branchUpgrades(b: BranchId): BranchUpgradeDef[] {
     id: `speed_${s.id}`, maxLevel: SPEED.max, baseCost: SPEED.cost * k,
     apply: (st, l) => { st.cookMult = { ...st.cookMult, [s.id]: 0.85 ** l }; },
   }));
-  const more = BRANCHES[b].stations.filter((s) => s.kind === 'batch' || s.kind === 'grill' || s.kind === 'oven').map((s): BranchUpgradeDef => ({
-    id: `more_${s.id}`, maxLevel: MORE.max, baseCost: MORE.cost * k,
-    apply: (st, l) => { st.extraSlots = { ...st.extraSlots, [s.id]: l }; },
-  }));
+  const more = BRANCHES[b].stations
+    // Amphawa's griddle and charcoal grill top out at two spots, so the extra-spot upgrade is not sold there
+    .filter((s) => (s.kind === 'batch' || s.kind === 'grill' || s.kind === 'oven') && !(b === 'amphawa' && (s.id === 'griddle' || s.id === 'charcoal')))
+    .map((s): BranchUpgradeDef => ({
+      id: `more_${s.id}`, maxLevel: MORE.max, baseCost: MORE.cost * k,
+      apply: (st, l) => { st.extraSlots = { ...st.extraSlots, [s.id]: l }; },
+    }));
   return [
     ...more,
     ...speeds,
-    { id: 'plates', maxLevel: PLATES.max, baseCost: PLATES.cost * k, apply: (st, l) => { st.plates += l; } },
+    // Amphawa serves on three plates at most, so its plate upgrade buys one (the other branches buy two)
+    { id: 'plates', maxLevel: b === 'amphawa' ? 1 : PLATES.max, baseCost: PLATES.cost * k, apply: (st, l) => { st.plates += l; } },
     { id: 'burn', maxLevel: BURN.max, baseCost: BURN.cost * k, apply: (st, l) => { st.burnMult += 0.3 * l; } },
     { id: 'tipJar', maxLevel: TIPS.max, baseCost: TIPS.cost * k, apply: (st, l) => { st.tipMult += 0.1 * l; } },
+    // Amphawa only: the woven fan you drag onto a stove to make its food cook faster
+    ...(b === 'amphawa' ? [{ id: 'fan', maxLevel: 1, baseCost: MORE.cost * k, apply: (st: BranchStats, l: number) => { st.fan = l > 0; } } satisfies BranchUpgradeDef] : []),
   ];
 }
 

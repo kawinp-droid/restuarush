@@ -13,9 +13,9 @@ describe('branch data', () => {
     expect(branchDish('beach', 'fish_chips').price).toBe(PART_PRICE * 3);
   });
 
-  it.each(BRANCH_IDS)('%s has 9 dishes of 1-4 parts, all parts known', (b) => {
+  it.each(BRANCH_IDS)('%s dishes of 1-4 parts, all parts known', (b) => {
     const d = BRANCHES[b];
-    expect(d.dishes).toHaveLength(9);
+    expect(d.dishes).toHaveLength(b === 'amphawa' ? 8 : 9);
     for (const dish of d.dishes) {
       expect(dish.parts.length).toBeGreaterThanOrEqual(1);
       expect(dish.parts.length).toBeLessThanOrEqual(4);
@@ -37,7 +37,7 @@ describe('branch data', () => {
   it.each(BRANCH_IDS)('%s: every tray and pot item is in a bin under a station that takes it or in the sauce box (Amphawa stocks pork twice, by its two stations)', (b) => {
     const d = BRANCHES[b];
     const all = Object.values(d.bins).flat();
-    expect(all.filter((x, i) => all.indexOf(x) !== i)).toEqual(b === 'amphawa' ? ['scallion_corn'] : []);
+    expect(all.filter((x, i) => all.indexOf(x) !== i)).toEqual([]);
     expect([...new Set(all)].sort()).toEqual([...new Set([...d.trays, ...potItems(b)])].sort());
     for (const s of d.stations) expect(d.bins[s.id], s.id).toBeDefined();
     for (const [at, items] of Object.entries(d.bins)) {
@@ -60,9 +60,10 @@ describe('branch data', () => {
     expect(BRANCHES.beach.stations.find((s) => s.id === 'softserve')!.kind).toBe('fill');
   });
 
-  it.each(BRANCH_IDS)('%s: 6 trays, every station input can be reached, every tray item is used', (b) => {
+  it.each(BRANCH_IDS)('%s: its trays, every station input can be reached, every tray item is used', (b) => {
     const d = BRANCHES[b];
-    expect(d.trays).toHaveLength(6);
+    // Amphawa's lod chong noodles come out of the coconut pot, not a tray of their own
+    expect(d.trays).toHaveLength(b === 'amphawa' ? 5 : 6);
     const reachable = new Set([...trayItems(b), ...potItems(b)]);
     for (const p of d.parts) {
       if (p.from === 'tray') expect(d.trays).toContain(p.id);
@@ -71,6 +72,8 @@ describe('branch data', () => {
       if (st && ['grill', 'oven', 'batch'].includes(st.kind)) expect(p.input).toBeTruthy();
     }
     for (const t of d.trays) expect(isPart(b, t) || d.parts.some((p) => p.input === t)).toBe(true);
+    // a tap station makes each of its parts with a tap of its own
+    for (const st of d.stations.filter((x) => x.kind === 'fill')) expect(st.slots).toBe(st.makes.length);
   });
 
   it.each(BRANCH_IDS)('%s unlock order is a permutation of its dishes', (b) => {

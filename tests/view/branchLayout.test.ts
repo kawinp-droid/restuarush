@@ -8,7 +8,7 @@ describe('branch kitchen layout', () => {
     const am = branchGeo('amphawa');
     const be = branchGeo('beach');
     expect(be).toMatchObject({ counterY: 404, binY: BIN_Y, binH: BIN_H });
-    expect(be.counterY - am.counterY).toBeGreaterThanOrEqual(80);
+    expect(be.counterY - am.counterY).toBe(0);
     const a = branchLayout('amphawa', 2, -139, 1419);
     const b = branchLayout('beach', 2, -139, 1419);
     const tallest = (l: typeof a) => Math.max(...l.stations.flatMap((s) => (s.machine ? [s.machine] : s.machines)).map((m) => m.h));
@@ -17,12 +17,45 @@ describe('branch kitchen layout', () => {
     // a tray shows more of itself above the screen's foot
     const shown = (l: typeof a) => Math.min(...l.stations.flatMap((s) => s.bins).map((x) => H - (x.y - x.h / 2)));
     expect(shown(a)).toBeGreaterThan(shown(b) + 40);
-    // the sauce box: tall pots — the bottom row spills past the foot like the station trays,
-    // and the top row spills down over it
+    // the sauce box: a single row of tall pots spilling past the foot like the station trays
     for (const x of a.table.bins) expect(x.y).toBeLessThan(H);
     expect(a.table.bins[0].h).toBeGreaterThanOrEqual(104);
-    expect(a.table.bins[3].h).toBeGreaterThan(a.table.bins[0].h);
+    expect(a.table.bins[3].h).toBe(a.table.bins[0].h);
     expect(a.geo.custY).toBeLessThan(b.geo.custY);
+  });
+
+  it('Amphawa: three plates capped, and the griddle, boiler and charcoal grill big and balanced', () => {
+    const l = branchLayout('amphawa', 4, -139, 1419); // even asked for four, the table holds three
+    expect(l.table.plates).toHaveLength(3);
+    const at = (id: string) => l.stations.find((s) => s.st.id === id)!;
+    const griddle = at('griddle'), boiler = at('boiler'), charcoal = at('charcoal');
+    // all three cooking stations are wider than the old 193 / 165 / 185 px stands on this screen
+    expect(griddle.w).toBeGreaterThan(210);
+    expect(boiler.w).toBeGreaterThan(195);
+    expect(charcoal.w).toBeGreaterThan(200);
+    // and near enough equal: the widest is within 15% of the narrowest
+    const widths = [griddle.w, boiler.w, charcoal.w];
+    expect(Math.max(...widths) / Math.min(...widths)).toBeLessThan(1.15);
+    // their trays and grill spots grew with the stands
+    for (const s of [griddle, boiler, charcoal]) for (const bin of s.bins) expect(bin.w).toBeGreaterThan(80);
+    expect(griddle.slots[1].x - griddle.slots[0].x).toBeGreaterThan(95);
+    expect(charcoal.slots[1].x - charcoal.slots[0].x).toBeGreaterThan(95);
+    // the plate row sits left, packed closer, clear of the fan resting over the trash can
+    const plats = l.table.plates;
+    expect(plats[1].x - plats[0].x).toBeLessThanOrEqual(140);
+    expect(plats[2].x - plats[1].x).toBeLessThanOrEqual(140);
+    const rowCx = (plats[0].x + plats[2].x) / 2;
+    const sauceCx = (l.table.bins[0].x + l.table.bins[3].x) / 2;
+    expect(Math.abs(rowCx - sauceCx)).toBeLessThanOrEqual(2);
+    // plate art is 132 wide; its right edge must clear the fan (86 wide on the trash can below-right)
+    expect(plats[2].x + 66).toBeLessThan(l.table.trash.x - 43);
+    expect(plats[0].x - 66).toBeGreaterThanOrEqual(l.table.x - 8);
+    // a two-machine boiler still gets a fair share of its stand
+    const two = branchLayout('amphawa', 3, -139, 1419, { boiler: 2 });
+    const b2 = two.stations.find((s) => s.st.id === 'boiler')!;
+    expect(b2.w).toBeGreaterThan(195);
+    expect(b2.machines).toHaveLength(2);
+    for (const m of b2.machines) expect(m.w).toBeGreaterThan(85);
   });
 
 
@@ -54,7 +87,7 @@ describe('branch kitchen layout', () => {
             for (const m of s.machine ? [s.machine] : s.machines) expect(m.h).toBeGreaterThan(150);
             expect(s.machine !== null || s.machines.length > 0 || s.st.id === 'dessert_case').toBe(true);
           }
-          expect(l.table.plates).toHaveLength(n);
+          expect(l.table.plates).toHaveLength(b === 'amphawa' ? Math.min(n, 3) : n);
           expect(Math.abs(l.table.trash.y - l.geo.binY)).toBeLessThan(l.geo.binH / 2);
           expect(l.binW).toBeGreaterThan(50);
         }

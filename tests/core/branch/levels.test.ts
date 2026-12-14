@@ -12,7 +12,7 @@ describe('branch level specs', () => {
     expect(branchLevelSpec(b, 3).menu).toHaveLength(3);
     expect(branchLevelSpec(b, 4).menu).toHaveLength(4);
     expect(branchLevelSpec(b, 19).menu).toEqual(BRANCHES[b].unlockOrder);
-    expect(branchLevelSpec(b, 200).menu).toHaveLength(9);
+    expect(branchLevelSpec(b, 200).menu).toHaveLength(b === 'amphawa' ? 8 : 9);
   });
 
   it.each(BRANCH_IDS)('%s dishes per order: 1 below level 8, then 2', (b) => {

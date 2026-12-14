@@ -1,7 +1,7 @@
 import { EPS } from '../config';
 import { createRng, pick, randInt } from '../rng';
 import { branchDish, type BranchDef } from './data';
-import { dishOfParts, newOrder, SPOTS, type Kitchen, type KitchenEvent, type Order } from './kitchen';
+import { boatMates, dishOfParts, newOrder, settleHeldOrder, SPOTS, type Kitchen, type KitchenEvent, type Order } from './kitchen';
 import type { BranchLevelSpec } from './levels';
 
 /**
@@ -118,13 +118,20 @@ export function gimmickTick(k: Kitchen, dt: number): KitchenEvent[] {
     }
   } else if (g.kind === 'drift') {
     for (const o of [...k.orders]) {
-      if (o.kind === 'boss') continue;
+      if (o.kind === 'boss' || !k.orders.includes(o)) continue;
       o.x += boatSpeed(o) * dt;
       if (o.x > DRIFT_END_X) {
+        // served in full and waiting on the boat: paid (not lost) as the boat goes
+        if (o.held !== undefined) {
+          settleHeldOrder(k, o, out);
+          continue;
+        }
         k.orders = k.orders.filter((x) => x !== o);
         k.lost += 1;
         k.combo = Math.floor(k.combo * k.stats.comboKeep);
         out.push({ type: 'left', orderId: o.id });
+        // a boatmate who was served in full is paid now the boat has gone without them
+        for (const m of boatMates(k, o)) settleHeldOrder(k, m, out);
       }
     }
   }

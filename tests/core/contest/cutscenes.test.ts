@@ -57,8 +57,10 @@ test('each branch has a 4-shot opening of 10–15 s whose pictures are all cut',
     expect(totalSec(shots)).toBeGreaterThanOrEqual(10);
     expect(totalSec(shots)).toBeLessThanOrEqual(15);
     for (const k of cutsceneKeys(`branch_${b}`)) expect(raster[k] || always.has(k), k).toBeTruthy();
-    // the first customer comes alone
-    expect(shots[2].layers.filter((l) => l.key.includes('_cust_')), b).toHaveLength(1);
+    // the first customer comes alone (at Amphawa their own boat is the picture)
+    const first = shots[2].layers.filter((l) => l.key.includes('_cust_') || l.key.startsWith('br_amphawa_guest_'));
+    expect(first, b).toHaveLength(1);
+    if (b !== 'amphawa') expect(first[0].key).toContain('_cust_');
   }
 });
 

@@ -29,9 +29,11 @@ export interface BranchStats {
   comboKeep: number;
   /** Per station id: machines bought beyond its own (a second fryer, like the main shop's). */
   extraSlots: Record<string, number>;
+  /** Amphawa only: the woven fan upgrade is owned (the scene can fanned-cook one stove at a time). */
+  fan?: boolean;
 }
 
-export const defaultBranchStats = (): BranchStats => ({ cookMult: {}, burnMult: 1, plates: 2, tipMult: 1, patienceMult: 1, spawnMult: 1, vipBonus: 0, comboKeep: 0, extraSlots: {} });
+export const defaultBranchStats = (): BranchStats => ({ cookMult: {}, burnMult: 1, plates: 2, tipMult: 1, patienceMult: 1, spawnMult: 1, vipBonus: 0, comboKeep: 0, extraSlots: {}, fan: false });
 
 /** `filling`: a blender jug with ice or a flavour in, waiting for the other. */
 export type SlotPhase = 'empty' | 'filling' | 'cooking' | 'ready' | 'burnt';
@@ -64,6 +66,12 @@ export interface Order {
   spot: number;
   /** Came in the beach wave. */
   wave?: boolean;
+  /**
+   * Amphawa drift only: coins earned when this order's dishes were all served, held back until
+   * everyone in the same boat is served in full (then paid together; or paid on their own when
+   * the boat leaves / the round ends with this customer complete and the boatmate not).
+   */
+  held?: number;
 }
 
 export interface Plate {
@@ -142,7 +150,9 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
   const stations: Record<string, Slot[]> = {};
   for (const s of def.stations) {
     const extra = Math.max(stats.extraSlots?.[s.id] ?? 0, needsTwoMachines(spec.branch, s.id, spec.menu) ? 1 : 0);
-    stations[s.id] = Array.from({ length: s.slots + extra }, emptySlot);
+    // Amphawa's griddle and charcoal grill stop at two spots however much is bought
+    const cap = spec.branch === 'amphawa' && (s.id === 'griddle' || s.id === 'charcoal') ? 2 : Number.POSITIVE_INFINITY;
+    stations[s.id] = Array.from({ length: Math.min(cap, s.slots + extra) }, emptySlot);
     if (s.kind === 'shelf') stations[s.id].forEach((x, i) => Object.assign(x, { part: s.makes[i % s.makes.length], phase: 'ready' }));
   }
   const gimmick = createGimmick(def, spec, seed);
@@ -292,6 +302,23 @@ function payout(k: Kitchen, base: number, frac: number): number {
   return Math.round((base + tip) * comboMultiplier(k.combo));
 }
 
+/** Amphawa only: does this order ride a boat whose pay is settled per boat, not per customer? */
+const isBoatOrder = (k: Kitchen, o: Order): boolean => k.gimmick.kind === 'drift' && o.kind !== 'boss';
+
+/** Everyone in o's boat: Amphawa pairs consecutive arrivals (by order id), as the scene draws them. */
+export const boatMates = (k: Kitchen, o: Order): Order[] =>
+  k.orders.filter((m) => m.kind !== 'boss' && Math.floor((m.id - 1) / 2) === Math.floor((o.id - 1) / 2));
+
+/** Credit a served-in-full boat customer's held coins and take them out of the round; no-op when not held. */
+export function settleHeldOrder(k: Kitchen, o: Order, out: KitchenEvent[]): void {
+  if (o.held === undefined) return;
+  const coins = o.held;
+  o.held = undefined;
+  k.coins += coins;
+  k.orders = k.orders.filter((x) => x !== o);
+  out.push({ type: 'paid', orderId: o.id, coins, combo: k.combo });
+}
+
 /**
  * Hand the dish on `plate` to an order. Refused (no events) when the plate is not a finished dish
  * or the order does not want it; the critic also fines a wrong dish.
@@ -351,9 +378,20 @@ function serveDish(k: Kitchen, dish: string, orderId: number, plate: number, use
   if (o.dishes.length > 0) return out;
   k.combo += 1;
   const coins = Math.round(payout(k, orderPrice(k, o.all), o.patience / o.patienceMax) * (o.kind === 'critic' ? CRITIC_PAY : 1));
+  if (isBoatOrder(k, o)) {
+    const mates = boatMates(k, o).filter((m) => m !== o);
+    // a boatmate still wants food: hold this customer's pay until the boat is served in full
+    // (the boat leaving or the round ending releases it on its own: see gimmicks / tickKitchen)
+    if (mates.some((m) => m.dishes.length > 0)) {
+      o.held = coins;
+      return out;
+    }
+    // the boat is complete (or this is a solo boat): pay the held boatmate(s), then this customer
+    for (const m of mates) settleHeldOrder(k, m, out);
+  }
   k.coins += coins;
   k.orders = k.orders.filter((x) => x !== o);
-  out.push({ type: 'paid', orderId, coins, combo: k.combo });
+  out.push({ type: 'paid', orderId: o.id, coins, combo: k.combo });
   return out;
 }
 
@@ -473,6 +511,8 @@ export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
   k.nextSpawnIn -= dt;
   trySpawn(k, events);
   if (k.time >= k.seconds - EPS) {
+    // boat customers served in full but held for their boat are paid now; the rest earn nothing
+    for (const o of [...k.orders]) settleHeldOrder(k, o, events);
     k.ended = true;
     events.push({ type: 'end', coins: k.coins, stars: roundStars(k) });
   }

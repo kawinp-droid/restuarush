@@ -18,7 +18,7 @@ describe('branch art', () => {
   });
 
   it('amphawa has its boats', () => {
-    expect(branchArtKeys('amphawa')).toEqual(expect.arrayContaining(['br_amphawa_boat_classic', 'br_amphawa_boat_awning']));
+    expect(branchArtKeys('amphawa')).toEqual(expect.arrayContaining(['br_amphawa_boat_awning', 'br_amphawa_boat_long', 'br_amphawa_boat_cover', 'br_amphawa_guest_1']));
   });
 
   it('leaving the branch screens frees the pictures', () => {
