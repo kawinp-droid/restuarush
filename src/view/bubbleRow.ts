@@ -1,3 +1,9 @@
+/** Middle of a tour rider's menu, `w` wide: outside the pair, beside the rider it belongs to
+ *  (seat 0 is the left rider, seat 1 the right one). */
+export function pairMenuX(seat: number, riderX: number, w: number): number {
+  return riderX + (seat === 0 ? -1 : 1) * (w / 2 + 12);
+}
+
 /**
  * Where the drift customers' order menus sit, left to right, between the screen edges `left`..`right`:
  * each over its boat (`want`), pushed apart so none overlap, and held on screen at the right, where a

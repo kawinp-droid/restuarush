@@ -214,16 +214,15 @@ const amphawa: BranchDef = {
     st('boiler', 'batch', 0, ['noodles', 'pork_meatball']),
     st('griddle', 'grill', 3, ['oysters_mussels', 'pork_cracklings']),
     st('charcoal', 'grill', 2, ['blood_cockles', 'pork_skewers']),
-    // the jar is the whole dessert corner: tap it to pour coconut milk, and once more for lod chong
-    // noodles (no tray for them: the pot heats them itself)
-    st('coconut_jar', 'fill', 1, ['lod_chong', 'coconut_milk']),
-    st('dessert_case', 'shelf', 5, ['khanom_krok']),
+    // the dessert corner: the jar pours coconut milk only; lod chong noodles and khanom krok wait ready in the case
+    st('coconut_jar', 'fill', 1, ['coconut_milk']),
+    st('dessert_case', 'shelf', 5, ['lod_chong', 'khanom_krok']),
   ],
   parts: [
     p('noodles', 'boiler', 'noodles_raw'), p('pork_meatball', 'boiler', 'pork_raw'), p('morning_glory', 'pot'), p('pork_cracklings', 'griddle', 'pork_raw'),
     p('oysters_mussels', 'griddle', 'oysters_raw'), p('blood_cockles', 'charcoal', 'cockles_raw'), p('seafood_sauce', 'pot'),
     p('pork_skewers', 'charcoal', 'skewers_raw'), p('satay_sauce', 'pot'),
-    p('lod_chong', 'coconut_jar'), p('coconut_milk', 'coconut_jar'), p('scallion_corn', 'pot'), p('sticky_rice', 'pot'), p('khanom_krok', 'dessert_case'),
+    p('lod_chong', 'dessert_case'), p('coconut_milk', 'coconut_jar'), p('scallion_corn', 'pot'), p('sticky_rice', 'pot'), p('khanom_krok', 'dessert_case'),
   ],
   trays: ['noodles_raw', 'pork_raw', 'oysters_raw', 'cockles_raw', 'skewers_raw'],
   bins: {

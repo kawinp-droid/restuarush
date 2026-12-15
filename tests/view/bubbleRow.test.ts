@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { bubbleRow } from '../../src/view/bubbleRow';
+import { bubbleRow, pairMenuX } from '../../src/view/bubbleRow';
 
 const L = -139, R = 1419;
 
 describe('drift menus', () => {
+  it('in a tour boat each menu is on its own rider\'s side, and the two do not cross or touch', () => {
+    for (const [a, b] of [[100, 170], [170, 100], [170, 170]]) {
+      const xs = bubbleRow([{ w: a, want: pairMenuX(0, 500, a) }, { w: b, want: pairMenuX(1, 576, b) }], L, R);
+      expect(xs[0]).toBeLessThan(500);
+      expect(xs[1]).toBeGreaterThan(576);
+      expect(xs[1] - b / 2 - (xs[0] + a / 2)).toBeGreaterThanOrEqual(10);
+    }
+  });
+
   it('a menu waits off screen with its boat and sails in with it', () => {
     expect(bubbleRow([{ w: 120, want: -320 }], L, R)).toEqual([-320]);
     expect(bubbleRow([{ w: 120, want: -150 }], L, R)).toEqual([-150]);

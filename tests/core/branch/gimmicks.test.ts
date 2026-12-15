@@ -4,7 +4,7 @@ import {
   boatAt, DRIFT_END_X, DRIFT_START_X, DRIFT_TRAIN_GAP, DRIFT_TRAVEL_MULT, HOT_SEC, HOT_TIP, VIP_CRITIC, VIP_FINE, VIP_PATIENCE, VIP_PRICE, WAVE_FROM, WAVE_TO, WAVE_WARN_SEC,
 } from '../../../src/core/branch/gimmicks';
 import {
-  addToPlate, createKitchen, CRITIC_CHANCE, defaultBranchStats, load, newOrder, serve, tickKitchen, trash, type Kitchen, type KitchenEvent,
+  addToPlate, createKitchen, CRITIC_CHANCE, defaultBranchStats, load, newOrder, serve, tickKitchen, trash, type Kitchen, type KitchenEvent, type Order,
 } from '../../../src/core/branch/kitchen';
 import { branchLevelSpec } from '../../../src/core/branch/levels';
 import type { BranchId } from '../../../src/core/branch/data';
@@ -12,6 +12,9 @@ import type { BranchId } from '../../../src/core/branch/data';
 const run = (k: Kitchen, sec: number): KitchenEvent[] => { const ev: KitchenEvent[] = []; for (let t = 0; t < sec - 1e-9; t += 0.05) ev.push(...tickKitchen(k, 0.05)); return ev; };
 const quiet = (b: BranchId, level = 1, seed = 1) => { const k = createKitchen(branchLevelSpec(b, level), defaultBranchStats(), seed); k.nextSpawnIn = 1e9; return k; };
 const plate = (k: Kitchen, i: number, dish: string) => { for (const p of branchDish(k.spec.branch, dish).parts) expect(addToPlate(k, i, p)).toBe(true); };
+
+/** Puts `o` in `mate`'s boat. */
+const aboard = (o: Order, mate: Order): Order => { o.boat = mate.boat; return o; };
 
 describe('beach wave', () => {
   it.each([1, 2, 3, 4, 5, 6, 7, 8])('seed %i: warning 2 s before, 3-4 quick orders between 40%% and 60%%', (seed) => {
@@ -133,8 +136,7 @@ describe('amphawa boats', () => {
   it('a tour boat: a served dish leaves the order at once, but coins wait until everyone aboard is served', () => {
     const k = quiet('amphawa', 3);
     const o1 = newOrder(k, 0, 'normal', ['moo_satay', 'hoi_klang_pao']);
-    const o2 = newOrder(k, 1, 'normal', ['lod_chong']);
-    // consecutive arrivals share one tour boat (the scene pairs by order id)
+    const o2 = aboard(newOrder(k, 1, 'normal', ['lod_chong']), o1);
     plate(k, 0, 'moo_satay');
     expect(serve(k, 0, o1.id).map((e) => e.type)).toEqual(['served']);
     expect(o1.dishes).toEqual(['hoi_klang_pao']); // the served dish is gone from what he still wants
@@ -158,7 +160,7 @@ describe('amphawa boats', () => {
   it('the boat leaves incomplete: only the customer served in full is paid', () => {
     const k = quiet('amphawa', 3);
     const o1 = newOrder(k, 0, 'normal', ['moo_satay']);
-    const o2 = newOrder(k, 1, 'normal', ['hoi_klang_pao']);
+    const o2 = aboard(newOrder(k, 1, 'normal', ['hoi_klang_pao']), o1);
     plate(k, 0, 'moo_satay');
     serve(k, 0, o1.id);
     const held = o1.held!;
@@ -174,7 +176,7 @@ describe('amphawa boats', () => {
   it('a served-in-full customer whose boat drifts off first is paid, not lost', () => {
     const k = quiet('amphawa', 3);
     const o1 = newOrder(k, 0, 'normal', ['moo_satay']);
-    const o2 = newOrder(k, 1, 'normal', ['hoi_klang_pao']);
+    const o2 = aboard(newOrder(k, 1, 'normal', ['hoi_klang_pao']), o1);
     plate(k, 0, 'moo_satay');
     serve(k, 0, o1.id);
     const held = o1.held!;
@@ -189,7 +191,7 @@ describe('amphawa boats', () => {
   it('the round ending pays held-complete boat customers', () => {
     const k = quiet('amphawa', 3);
     const o1 = newOrder(k, 0, 'normal', ['moo_satay']);
-    newOrder(k, 1, 'normal', ['hoi_klang_pao']);
+    aboard(newOrder(k, 1, 'normal', ['hoi_klang_pao']), o1);
     plate(k, 0, 'moo_satay');
     serve(k, 0, o1.id);
     const held = o1.held!;

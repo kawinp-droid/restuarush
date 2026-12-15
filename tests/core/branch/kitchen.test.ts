@@ -15,7 +15,7 @@ const quiet = (level = 1, b: 'beach' | 'kyoto' | 'rooftop' | 'amphawa' = 'beach'
   return k;
 };
 const order = (k: Kitchen, dishes: string[], extra: Partial<Order> = {}): Order => {
-  const o: Order = { id: 900 + k.orders.length, who: 'x', dishes: [...dishes], all: [...dishes], patience: 30, patienceMax: 30, kind: 'normal', coursesLeft: 0, x: 0, spot: k.orders.length, ...extra };
+  const o: Order = { id: 900 + k.orders.length, boat: 900 + k.orders.length, who: 'x', dishes: [...dishes], all: [...dishes], patience: 30, patienceMax: 30, kind: 'normal', coursesLeft: 0, x: 0, spot: k.orders.length, ...extra };
   k.orders.push(o);
   return o;
 };

@@ -44,6 +44,8 @@ export const DRIFT_END_X = 1360;
 export const DRIFT_TRAVEL_MULT = 3.8;
 /** Room kept between boats coming in. */
 export const DRIFT_GAP = 260;
+/** How often a boat is a tour boat with two customers (when two spots are free); the rest ride alone. */
+export const TOUR_CHANCE = 0.5;
 /** Nearest a boat may run to the boat ahead of it: boats queue in arrival order and never overtake. */
 export const DRIFT_TRAIN_GAP = 240;
 /** Px added round a boat's drop zone (it moves under the finger). */
@@ -96,10 +98,10 @@ export function gimmickOnArrive(k: Kitchen, o: Order): void {
   o.x = o.kind === 'boss' ? DRIFT_BOSS_X : DRIFT_START_X;
 }
 
-/** Room for another boat to come in. */
+/** Room for another boat to come in: a tour boat is as long as two customers' boats. */
 export function driftRoom(k: Kitchen): boolean {
   if (k.gimmick.kind !== 'drift') return true;
-  return k.orders.every((o) => o.kind === 'boss' || o.x > DRIFT_START_X + DRIFT_GAP);
+  return k.orders.every((o) => o.kind === 'boss' || o.x > DRIFT_START_X + DRIFT_GAP * boatMates(k, o).length);
 }
 
 /** Customers in this branch leave by the clock (false: the boats leave by drifting off). */
@@ -126,12 +128,14 @@ export function gimmickTick(k: Kitchen, dt: number): KitchenEvent[] {
     // boats run in arrival order (oldest first = furthest ahead) and never overtake: a faster
     // boat behind a slower one closes up to DRIFT_TRAIN_GAP behind it and follows
     let prevX: number | null = null;
+    let prevBoat = -1;
     for (const o of [...k.orders].sort((a, b) => a.id - b.id)) {
       if (o.kind === 'boss' || !k.orders.includes(o)) continue;
       const before = o.x;
       o.x += boatSpeed(k) * dt;
-      if (prevX !== null) o.x = Math.max(before, Math.min(o.x, prevX - DRIFT_TRAIN_GAP));
+      if (prevX !== null && o.boat !== prevBoat) o.x = Math.max(before, Math.min(o.x, prevX - DRIFT_TRAIN_GAP));
       prevX = o.x;
+      prevBoat = o.boat;
       if (o.x > DRIFT_END_X) {
         // served in full and waiting on the boat: paid (not lost) as the boat goes
         if (o.held !== undefined) {

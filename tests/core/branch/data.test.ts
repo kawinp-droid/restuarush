@@ -80,8 +80,8 @@ describe('branch data', () => {
   it.each(BRANCH_IDS)('%s unlock order is a permutation of its dishes', (b) => {
     const d = BRANCHES[b];
     expect([...d.unlockOrder].sort()).toEqual(d.dishes.map((x) => x.id).sort());
-    // the first three need at most two stations between them
-    const st = new Set(d.unlockOrder.slice(0, 3).flatMap((id) => branchDish(b, id).parts.map((p) => stationOf(b, p))).filter((s) => s !== null));
+    // the first three need at most two stations between them (a case of ready food is nothing to learn or wait for)
+    const st = new Set(d.unlockOrder.slice(0, 3).flatMap((id) => branchDish(b, id).parts.map((p) => stationOf(b, p))).filter((s) => s !== null && d.stations.find((x) => x.id === s)!.kind !== 'shelf'));
     expect(st.size).toBeLessThanOrEqual(2);
   });
 

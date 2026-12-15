@@ -31,11 +31,15 @@ export interface GuideStep {
 /** A dish of one part (a drink, plain soft serve, dango) in any branch: served straight, no plate (v0.7.0). */
 const SOLO = new Set(BRANCH_IDS.flatMap((b) => BRANCHES[b].dishes.filter((d) => d.parts.length === 1).map((d) => d.id)));
 
+/** Dishes whose steps changed: lod chong comes from the dessert case, not the coconut jar (v0.9.31). */
+const MOVED = new Set(['lod_chong']);
+
 /**
  * Tips ids that mark a dish's guide as seen (in the branch save's `tips`). A one-part dish has a new
- * id since v0.7.0, so players who learnt it via a plate are shown the straight-to-the-customer way once.
+ * id since v0.7.0, so players who learnt it via a plate are shown the straight-to-the-customer way once;
+ * so has a dish whose steps moved to another station.
  */
-export const guideTipId = (dish: string): string => (SOLO.has(dish) ? `dish2:${dish}` : `dish:${dish}`);
+export const guideTipId = (dish: string): string => (SOLO.has(dish) || MOVED.has(dish) ? `dish2:${dish}` : `dish:${dish}`);
 
 /** Most dishes guided before one round; the rest wait for the next rounds. */
 export const GUIDE_MAX = 3;

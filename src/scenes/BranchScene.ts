@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
 import { BRANCHES, binOpen, branchPart, branchRecipe, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
-import { bubbleRow } from '../view/bubbleRow';
+import { bubbleRow, pairMenuX } from '../view/bubbleRow';
 import { DRIFT_DROP_PAD, DRIFT_END_X, DRIFT_START_X, DRIFT_TRAVEL_MULT } from '../core/branch/gimmicks';
 import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
 import {
-  abandonRound, addToPlate, binPlate, blendTakes, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
+  abandonRound, addToPlate, binPlate, blendTakes, boatMates, createKitchen, dishOfParts, load, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
   PLATE_MAX, type BranchStats, type Kitchen, type KitchenEvent, type Order,
 } from '../core/branch/kitchen';
 import { branchLevelSpec } from '../core/branch/levels';
@@ -522,6 +522,12 @@ export class BranchScene extends Phaser.Scene {
         if (!v.c.active) return null;
         const pad = v.boat ? DRIFT_DROP_PAD : 0;
         const padY = v.boat ? 30 : 0;
+        if (this.seats.has(v.o.id)) {
+          // a tour rider's menu is on their own side: the zone is the two of them, not their boatmate's
+          const b = v.bubble.getBounds();
+          const lo = Math.min(v.c.x - 115, b.left) - pad, hi = Math.max(v.c.x + 115, b.right) + pad;
+          return new Phaser.Geom.Rectangle(lo, this.g.bubbleY - 60 - padY, hi - lo, this.g.custY + 120 - this.g.bubbleY + 60 + padY * 2);
+        }
         return new Phaser.Geom.Rectangle(v.c.x - 115 - pad, this.g.bubbleY - 60 - padY, (v.boat ? 115 + 90 + v.bubble.getBounds().width : 230) + pad * 2, this.g.custY + 120 - this.g.bubbleY + 60 + padY * 2);
       },
     }));
@@ -1025,25 +1031,23 @@ export class BranchScene extends Phaser.Scene {
     this.syncBoatHull();
   }
 
-  /** Amphawa drift customers: pairs of consecutive arrivals (by order id) share a tour boat
-   *  with the boatman rowing at the stern; everyone else rides solo in a normal boat.
-   *  Seats are visual only; drift timing/orders are unchanged. */
+  /** Amphawa drift customers: two orders in one boat (Order.boat, set as it comes in) ride the tour
+   *  boat with the boatman rowing at the stern; everyone else rides solo in a normal boat. */
   private computeSeats(): void {
     this.seats.clear();
     this.boatGroups = [];
     if (this.k.gimmick.kind !== 'drift') return;
-    // a tutorial practice boat rides solo: never seat it with a real boat it happens to pair with
-    const act = [...this.orders.values()].filter((v) => !v.leaving && v.o.kind !== 'boss' && !(this.guide && v.o.id === this.guide.orderId));
+    const act = [...this.orders.values()].filter((v) => !v.leaving && v.o.kind !== 'boss');
     const byPair = new Map<number, OrderView[]>();
     for (const v of act) {
-      const key = Math.floor((v.o.id - 1) / 2);
+      const key = v.o.boat;
       byPair.set(key, [...(byPair.get(key) ?? []), v]);
     }
     const DX = 125;
     const groups: { anchor: number; members: OrderView[]; style: number }[] = [];
     for (const [k, members] of byPair) {
       if (members.length < 2) continue;
-      const sorted = [...members].sort((a, b) => this.orderX(b.o) - this.orderX(a.o));
+      const sorted = [...members].sort((a, b) => a.o.id - b.o.id);
       groups.push({ anchor: this.orderX(sorted[0].o), members: sorted, style: k });
     }
     groups.sort((a, b) => a.anchor - b.anchor);
@@ -1076,7 +1080,7 @@ export class BranchScene extends Phaser.Scene {
       .map((v) => {
         const b = v.bubble.getBounds();
         const seat = this.seats.get(v.o.id);
-        const want = seat ? seat.x + (seat.seat === 0 ? 1 : -1) * (b.width / 2 + 12) : v.c.x;
+        const want = seat ? pairMenuX(seat.seat, seat.x, b.width) : v.c.x;
         return { v, w: b.width, want, y: seat ? PAIR_BUBBLE_Y : SOLO_BUBBLE_Y };
       });
     const xs = bubbleRow(items, scr.left, scr.right);
@@ -1175,6 +1179,8 @@ export class BranchScene extends Phaser.Scene {
       // a drink tap shows what it pours; an empty jug shows it wants ice
       const hint = st.kind === 'fill' ? itemArt(this.b, st.makes[v.i % st.makes.length]) : st.kind === 'blend' ? ICE_ART.scoop : '';
       if (hint) v.pic = this.add.container(v.x, v.y, [faded(hint, 0, v.r * 1.5)]).setDepth(24);
+      // a case's food that no dish on the menu needs yet
+      else if (st.kind === 'shelf' && this.textures.exists('lock')) v.pic = fit(this.add.image(v.x, v.y, 'lock'), v.r * 1.3, v.r * 1.3).setDepth(24) as Obj;
       return;
     }
     if (s.phase === 'filling') {
@@ -1274,6 +1280,8 @@ export class BranchScene extends Phaser.Scene {
       const h = (w * img.height) / img.width;
       // the rider is drawn left of the picture's middle: shift it so they sit over the container's x
       boat = branchImage(this, (0.5 - SOLO_RIDER) * w, this.boatY() + 44 * this.g.boatScale - h / 2, key, w, h) as Obj;
+      // one boat per customer: a tour rider's own picture never shows, they are in the shared one
+      (boat as unknown as Phaser.GameObjects.Components.Visible).setVisible(boatMates(this.k, o).length < 2);
       c.add(boat);
     }
     const patience = this.add.graphics();
@@ -1339,8 +1347,6 @@ export class BranchScene extends Phaser.Scene {
       targetX = Math.max(targetX, v.c.x);
       const f = Math.min(1, (this.frameDt / 1000) * 4);
       v.c.x += (targetX - v.c.x) * f;
-      // one boat per customer: a paired rider's own picture steps aside for the shared one
-      if (v.boat) (v.boat as unknown as Phaser.GameObjects.Components.Visible).setVisible(!seat);
     }
     else if (Math.abs(v.c.x - x) > 1) v.c.x += (x - v.c.x) * 0.2;
     const mood = this.k.gimmick.kind === 'drift' && o.kind !== 'boss' ? (o.x < 580 ? 'wait1' : o.x < 960 ? 'wait2' : 'angry') : frac > 0.6 ? 'wait1' : frac > 0.3 ? 'wait2' : 'angry';
@@ -1395,9 +1401,11 @@ export class BranchScene extends Phaser.Scene {
       v.departing = true;
       v.depSpeed = this.cruiseSpeed();
       v.c.setDepth(12);
-      if (this.seats.has(id)) this.donePairs.add(Math.floor((id - 1) / 2));
+      if (this.seats.has(id)) this.donePairs.add(v.o.boat);
       return;
     }
+    // a tour boat that goes unserved still sails out of the scene; it never vanishes mid-water
+    if (drift && this.seats.has(id)) this.donePairs.add(v.o.boat);
     this.tweens.add({
       targets: v.c, alpha: 0, delay: 450, duration: 350, ...(drift ? { x: v.c.x + 160 } : { y: 30 }),
       onComplete: () => { v.c.destroy(); this.orders.delete(id); },

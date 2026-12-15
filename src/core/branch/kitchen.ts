@@ -5,7 +5,7 @@ import { createRng, pick, type Rng } from '../rng';
 import type { Stars } from '../types';
 import { BATCH_PORTIONS, BRANCHES, branchDish, ICE, needsTwoMachines, type BranchDef, type StationDef } from './data';
 import {
-  createGimmick, driftRoom, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
+  createGimmick, driftRoom, TOUR_CHANCE, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
   gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
 } from './gimmicks';
 import type { BranchLevelSpec } from './levels';
@@ -62,6 +62,8 @@ export interface Order {
   coursesLeft: number;
   /** Amphawa: the boat's x (design px). */
   x: number;
+  /** Amphawa: the boat they ride in (the id of the first order aboard); a solo boat is their own id. */
+  boat: number;
   /** Where the customer stands (0-3). */
   spot: number;
   /** Came in the beach wave. */
@@ -153,7 +155,11 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
     // Amphawa's griddle and charcoal grill stop at two spots however much is bought
     const cap = spec.branch === 'amphawa' && (s.id === 'griddle' || s.id === 'charcoal') ? 2 : Number.POSITIVE_INFINITY;
     stations[s.id] = Array.from({ length: Math.min(cap, s.slots + extra) }, emptySlot);
-    if (s.kind === 'shelf') stations[s.id].forEach((x, i) => Object.assign(x, { part: s.makes[i % s.makes.length], phase: 'ready' }));
+    // a shelf's food is always ready; one no dish on the menu needs yet stays empty (locked)
+    if (s.kind === 'shelf') stations[s.id].forEach((x, i) => {
+      const part = s.makes[i % s.makes.length];
+      if (spec.menu.some((d) => branchDish(spec.branch, d).parts.includes(part))) Object.assign(x, { part, phase: 'ready' });
+    });
   }
   const gimmick = createGimmick(def, spec, seed);
   const critRng = createRng((seed ^ 0xc41c) >>> 0);
@@ -305,9 +311,8 @@ function payout(k: Kitchen, base: number, frac: number): number {
 /** Amphawa only: does this order ride a boat whose pay is settled per boat, not per customer? */
 const isBoatOrder = (k: Kitchen, o: Order): boolean => k.gimmick.kind === 'drift' && o.kind !== 'boss';
 
-/** Everyone in o's boat: Amphawa pairs consecutive arrivals (by order id), as the scene draws them. */
-export const boatMates = (k: Kitchen, o: Order): Order[] =>
-  k.orders.filter((m) => m.kind !== 'boss' && Math.floor((m.id - 1) / 2) === Math.floor((o.id - 1) / 2));
+/** Everyone in o's boat, o included. */
+export const boatMates = (k: Kitchen, o: Order): Order[] => k.orders.filter((m) => m.kind !== 'boss' && m.boat === o.boat);
 
 /** Credit a served-in-full boat customer's held coins and take them out of the round; no-op when not held. */
 export function settleHeldOrder(k: Kitchen, o: Order, out: KitchenEvent[]): void {
@@ -434,7 +439,8 @@ export function newOrder(k: Kitchen, spot: number, kind: Order['kind'], dishes?:
   const ds = dishes ?? Array.from({ length: n }, () => pick(k.rng, k.spec.menu));
   const who = kind === 'critic' ? 'critic' : pick(k.rng, k.def.customers);
   const patienceMax = patienceFor(k, ds) * (kind === 'critic' ? CRITIC_PATIENCE : 1);
-  const o: Order = { id: k.nextOrderId++, who, dishes: [...ds], all: [...ds], patience: patienceMax, patienceMax, kind, coursesLeft: 0, x: 0, spot };
+  const id = k.nextOrderId++;
+  const o: Order = { id, boat: id, who, dishes: [...ds], all: [...ds], patience: patienceMax, patienceMax, kind, coursesLeft: 0, x: 0, spot };
   gimmickOnArrive(k, o);
   k.orders.push(o);
   return o;
@@ -459,8 +465,17 @@ function trySpawn(k: Kitchen, events: KitchenEvent[]): void {
   const critic = k.criticAt !== null && k.time >= k.criticAt - EPS;
   if (critic) k.criticAt = null;
   const o = newOrder(k, spot, critic ? 'critic' : 'normal');
-  k.nextSpawnIn = pace * (k.boss?.phase === 'here' ? BRANCH_BOSS_SPAWN : 1) * (0.75 + 0.5 * k.rng());
+  const wait = (): number => pace * (k.boss?.phase === 'here' ? BRANCH_BOSS_SPAWN : 1) * (0.75 + 0.5 * k.rng());
+  k.nextSpawnIn = wait();
   events.push({ type: 'arrive', orderId: o.id });
+  // Amphawa: a tour boat comes in with both its customers aboard, and takes two customers' wait
+  const second = freeSpot(k);
+  if (k.gimmick.kind === 'drift' && !critic && second >= 0 && k.rng() < TOUR_CHANCE) {
+    const mate = newOrder(k, second, 'normal');
+    mate.boat = o.boat;
+    k.nextSpawnIn += wait();
+    events.push({ type: 'arrive', orderId: mate.id });
+  }
 }
 
 function tickStation(k: Kitchen, s: StationDef, slot: Slot, i: number, dt: number, events: KitchenEvent[]): void {
