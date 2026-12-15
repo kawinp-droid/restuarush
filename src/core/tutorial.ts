@@ -21,16 +21,17 @@ export type TutorialId = (typeof TUTORIAL_IDS)[number];
 
 export const isTutorialId = (v: unknown): v is TutorialId => (TUTORIAL_IDS as readonly unknown[]).includes(v);
 
-/** What the player may touch during a step. */
+/** What the player may touch during a step. The odd-dish guide (core/oddGuide) adds its own touches:
+ *  tomato/onion onto a plate, mushroom anywhere, fries onto a plate, meat onto a pizza board. */
 export type TutAct =
-  | 'pattyBox' | 'grill' | 'bun' | 'lettuce' | 'plate' | 'selectPlate' | 'potato' | 'chickenTray' | 'fries' | 'soda' | 'cup'
-  | 'dough' | 'sauce' | 'cheese' | 'pepperoni' | 'prep' | 'pizza' | 'ice' | 'cone';
+  | 'pattyBox' | 'grill' | 'bun' | 'lettuce' | 'tomato' | 'onion' | 'mushroom' | 'plate' | 'selectPlate' | 'potato' | 'chickenTray' | 'fries' | 'oddFries' | 'soda' | 'cup'
+  | 'dough' | 'sauce' | 'cheese' | 'pepperoni' | 'prep' | 'pizza' | 'meat' | 'ice' | 'cone';
 
 /** Places on screen the hand can point at; the scene turns them into coordinates. */
 export type TutSpot =
-  | 'pattyBox' | 'grillPatty' | 'grill' | 'grill0' | 'bun' | 'lettuce' | 'plate0' | 'plate1' | 'potato' | 'chickenTray' | 'fryer' | 'fryer1' | 'fries' | 'soda'
-  | 'cup0' | 'cup1' | 'dough' | 'sauce' | 'cheese' | 'pepperoni' | 'prep' | 'prep1' | 'oven0' | 'oven1' | 'ice' | 'cone0' | 'cone1'
-  | 'customer0' | 'customer1' | 'counter';
+  | 'pattyBox' | 'grillPatty' | 'grill' | 'grill0' | 'bun' | 'lettuce' | 'tomato' | 'onion' | 'mushroom' | 'plate0' | 'plate1' | 'plate2' | 'plate3' | 'potato' | 'chickenTray' | 'fryer' | 'fryer1' | 'fries' | 'fries1' | 'soda'
+  | 'cup0' | 'cup1' | 'dough' | 'sauce' | 'cheese' | 'pepperoni' | 'prep' | 'prep1' | 'oven0' | 'oven1' | 'ovenFree' | 'ice' | 'cone0' | 'cone1'
+  | 'customer0' | 'customer1' | 'customer2' | 'customer3' | 'counter' | 'trash';
 
 export interface TutStep {
   /** i18n key of the instruction. */

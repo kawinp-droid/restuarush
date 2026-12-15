@@ -21,7 +21,8 @@ import { kitchenStats } from '../core/upgrades';
 import { applyDecor } from '../core/decor';
 import { syncShop } from '../net/ranking';
 import { getSave, updateSave } from '../saveStore';
-import { highestUnlockedLevel, markTip, recordEndless, recordRound, type TipId } from '../core/save';
+import { highestUnlockedLevel, markOddSeen, markTip, recordEndless, recordRound, type TipId } from '../core/save';
+import { oddGuideStep, oddTarget, type OddId } from '../core/oddGuide';
 import { addProgress, dayKey, refreshDaily } from '../core/missions';
 import { endlessSpec } from '../core/endless';
 import { addFriendship, friendLevel, type FriendReward } from '../core/regulars';
@@ -41,7 +42,7 @@ import { OvenView } from '../view/OvenView';
 import { SodaView } from '../view/SodaView';
 import { drawStationZones, trayRect } from '../view/StationZones';
 import {
-  BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, CHICKEN_X, friedAt, fryerAt, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X,
+  BUN_X, coneAt, COUNTER_Y, cupAt, CUSTOMER_Y, customerXs, CHICKEN_X, friedAt, fryerAt, GRILL, H, HUD_H, ICE, KITCHEN_Y, LETTUCE_X, ONION_X, TOMATO_X,
   kw, kx, layoutKitchen, ovenAt, PATTY_BOX_X, POTATO_X, boardAt, plateAt, ROW_C_Y, ROW_D_Y, SODA, TILE, TRASH, W,
 } from '../view/layout';
 import {
@@ -77,8 +78,12 @@ export class GameScene extends Phaser.Scene {
   private comboText!: Phaser.GameObjects.Text;
   private finished = false;
   private data0: GameData = {};
-  /** A hands-on tutorial is running instead of the real round (see core/tutorial). */
-  private tut: { id: TutorialId; acked: number; view: TutorialView; done: boolean } | null = null;
+  /** A hands-on tutorial is running instead of the real round (see core/tutorial), or a live
+   *  odd-dish guide on the real round (see core/oddGuide): `slot` is the customer being guided. */
+  private tut:
+    | { kind: 'lesson'; id: TutorialId; acked: number; view: TutorialView; done: boolean }
+    | { kind: 'odd'; odd: OddId; slot: number; view: TutorialView; done: boolean }
+    | null = null;
   private counting = false;
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   /** Helpers who ran out of stamina last round and sit this one out. */
@@ -169,7 +174,7 @@ export class GameScene extends Phaser.Scene {
     if (pending.length > 0) {
       const id = pending[0];
       this.s = tutorialRound(id, this.s.spec.level, stats, seed, this.s.spec);
-      this.tut = { id, acked: 0, view: null as unknown as TutorialView, done: false };
+      this.tut = { kind: 'lesson', id, acked: 0, view: null as unknown as TutorialView, done: false };
     }
     this.roundSec = this.s.timeLeft;
     this.xs = customerXs(stats.customerSlots);
@@ -193,7 +198,7 @@ export class GameScene extends Phaser.Scene {
         // the critic's pizza: a grilled patty as a topping
         const prep = this.prepAt(t);
         if (prep) {
-          if (!this.may(null)) return false;
+          if (!this.may('meat')) return false;
           if (this.s.grill.slots[i]?.phase === 'done' && prepAddTopping(prep, 'meat', this.s.spec.pizzaSteps) && grillTake(this.s.grill, i)) { sfx('tap'); return true; }
           sfx('reject');
           shake(this, this.ovenV.prepCs[Number(t.id.slice(4))]);
@@ -227,7 +232,7 @@ export class GameScene extends Phaser.Scene {
         const f = this.s.fryers[i];
         if (t.id.startsWith('plate')) {
           const pi = Number(t.id.slice(5));
-          if (this.may(null) && f.food === 'fries' && plateAdd(this.s.plates[pi], 'fries')) { fryerTakePortion(f); selectPlate(this.s, pi); sfx('tap'); return true; }
+          if (this.may('oddFries') && f.food === 'fries' && plateAdd(this.s.plates[pi], 'fries')) { fryerTakePortion(f); selectPlate(this.s, pi); sfx('tap'); return true; }
           sfx('reject');
           shake(this, this.asmV.foods[pi]);
           return false;
@@ -248,7 +253,7 @@ export class GameScene extends Phaser.Scene {
         return false;
       },
       onPartDrop: (part: 'bun' | Topping, t) => {
-        if (!this.may(part === 'bun' || part === 'lettuce' ? part : null) || !t.id.startsWith('plate')) return false;
+        if (!this.may(part as TutAct) || !t.id.startsWith('plate')) return false;
         const pi = Number(t.id.slice(5));
         if (plateAdd(this.s.plates[pi], part)) { selectPlate(this.s, pi); sfx('tap'); return true; }
         sfx('reject');
@@ -308,7 +313,7 @@ export class GameScene extends Phaser.Scene {
       onToppingDrop: (tp: PizzaTopping, t) => {
         if (t.id.startsWith('plate')) return this.oddOnPlate(tp === 'pepperoni' ? 'pepperoni' : 'mushroom', t);
         const prep = this.prepAt(t);
-        if (!has('pizza') || !this.may(tp === 'pepperoni' ? tp : null) || !prep) return false;
+        if (!has('pizza') || !this.may(tp as TutAct) || !prep) return false;
         if (prepAddTopping(prep, tp, this.s.spec.pizzaSteps)) { sfx('tap'); return true; }
         sfx('reject');
         shake(this, this.ovenV.prepCs[Number(t.id.slice(4))]);
@@ -363,7 +368,7 @@ export class GameScene extends Phaser.Scene {
     this.s.slots.forEach((c, i) => { if (c) this.customers[i] = this.customerView(i, c); });
     this.syncAll();
     if (this.tut) {
-      this.tut.view = new TutorialView(this, () => this.endTutorial(), () => { if (this.tut) this.tut.acked++; });
+      this.tut.view = new TutorialView(this, () => this.endTutorial(), () => { if (this.tut?.kind === 'lesson') this.tut.acked++; });
       this.syncTutorial();
     } else if (this.leaveList.length > 0) {
       this.leavePopup(() => this.startCountdown());
@@ -456,14 +461,39 @@ export class GameScene extends Phaser.Scene {
   }
 
   private tutStep(): TutStep | null {
-    return this.tut ? currentStep(TUTORIALS[this.tut.id], this.s, this.tut.acked) : null;
+    if (!this.tut) return null;
+    return this.tut.kind === 'lesson'
+      ? currentStep(TUTORIALS[this.tut.id], this.s, this.tut.acked)
+      : oddGuideStep(this.s, this.tut.slot);
   }
 
   private syncTutorial(): void {
     const tut = this.tut;
     if (!tut || tut.done) return;
-    const def = TUTORIALS[tut.id];
     const step = this.tutStep();
+    if (tut.kind === 'odd') {
+      if (!step) {
+        // the mixed dish was served: cheer, then the real round goes on where it stopped
+        tut.done = true;
+        sfx('win');
+        tut.view.showDone(() => this.finishOddGuide());
+        return;
+      }
+      const waiting = step.ready ? !step.ready(this.s) : false;
+      tut.view.show({
+        title: t(`tut.odd.${tut.odd}.title` as Parameters<typeof t>[0]),
+        text: t(((waiting && step.waitText) || step.text) as Parameters<typeof t>[0]),
+        at: this.spot(step.at),
+        to: step.to ? this.spot(step.to) : undefined,
+        waiting,
+        info: step.allow === null,
+        // park the bubble on the opposite side so the customer who ordered stays in view
+        bubbleX: tut.slot >= 2 ? 240 : 1040,
+        bubbleW: 440,
+      });
+      return;
+    }
+    const def = TUTORIALS[tut.id];
     if (!step) {
       tut.done = true;
       // practice serving earns nothing; finished cooking lessons get a cheer, info-only ones just go on
@@ -491,7 +521,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Mark the tutorial as seen and start this round again for real (or the next tutorial). */
   private endTutorial(): void {
-    if (!this.tut) return;
+    if (!this.tut || this.tut.kind !== 'lesson') return;
     const id = this.tut.id;
     // the sauce lesson at a cheese level teaches both steps
     const learned = tutorialsLearned(id, this.s.spec);
@@ -500,37 +530,82 @@ export class GameScene extends Phaser.Scene {
     this.scene.restart(this.data0);
   }
 
+  /**
+   * The critic (or the rival boss) just ordered a mixed dish this player has not made yet:
+   * freeze the round and walk them through that very dish, hands on. Returns whether it opened.
+   */
+  private tryOpenOddGuide(slot: number): boolean {
+    if (this.tut || this.finished || this.pauseLayer || this.counting) return false;
+    const c = this.s.slots[slot];
+    if (!c || (c.type !== 'critic' && !(c.type === 'boss' && c.boss === 'rival'))) return false;
+    const target = oddTarget(this.s, slot);
+    if (!target || getSave().oddSeen.includes(target.id)) return false;
+    // the walkthrough replaces the text tip card for the critic
+    if (c.type === 'critic') updateSave((sv) => markTip(sv, 'critic'));
+    const view = new TutorialView(this, () => this.finishOddGuide(), () => undefined);
+    this.tut = { kind: 'odd', odd: target.id, slot, view, done: false };
+    this.syncTutorial();
+    return true;
+  }
+
+  /** The mixed-dish guide is over (served or skipped): remember it and let the round run on. */
+  private finishOddGuide(): void {
+    if (!this.tut || this.tut.kind !== 'odd') return;
+    const { odd, view } = this.tut;
+    updateSave((sv) => markOddSeen(sv, odd));
+    this.tut = null;
+    view.destroy();
+  }
+
   /** Screen position of a place the tutorial hand points at. */
   private spot(p: TutSpot): { x: number; y: number } {
     const nth = (pts: { x: number; y: number }[], i: number) => pts[Math.min(i, pts.length - 1)];
     switch (p) {
       case 'pattyBox': return { x: PATTY_BOX_X, y: ROW_C_Y };
-      case 'grillPatty': return GrillView.pos(Math.max(0, this.s.grill.slots.findIndex((g) => g.phase !== 'empty')));
+      case 'grillPatty': {
+        const g = this.s.grill.slots;
+        const i = g.findIndex((x) => x.phase === 'needFlip');
+        const j = i >= 0 ? i : g.findIndex((x) => x.phase === 'done');
+        const k = j >= 0 ? j : g.findIndex((x) => x.phase !== 'empty');
+        return GrillView.pos(Math.max(0, k));
+      }
       case 'grill': return { x: GRILL.x0 + ((GRILL.cols - 1) * GRILL.step) / 2, y: GRILL.y0 + ((GRILL.max / GRILL.cols - 1) * GRILL.step) / 2 };
       case 'grill0': return GrillView.pos(0);
       case 'bun': return { x: BUN_X, y: ROW_C_Y };
       case 'lettuce': return { x: LETTUCE_X, y: ROW_C_Y };
+      case 'tomato': return { x: TOMATO_X, y: ROW_C_Y };
+      case 'onion': return { x: ONION_X, y: ROW_C_Y };
       case 'plate0': return nth(plateAt(this.s.plates.length), 0);
       case 'plate1': return nth(plateAt(this.s.plates.length), 1);
+      case 'plate2': return nth(plateAt(this.s.plates.length), 2);
+      case 'plate3': return nth(plateAt(this.s.plates.length), 3);
       case 'potato': return { x: POTATO_X, y: ROW_C_Y };
       case 'chickenTray': return { x: CHICKEN_X, y: ROW_C_Y };
       case 'fryer': return nth(fryerAt(this.s.fryers.length), 0);
       case 'fryer1': return nth(fryerAt(this.s.fryers.length), 1);
       case 'fries': return nth(friedAt(this.s.fryers.length), 0);
+      case 'fries1': return nth(friedAt(this.s.fryers.length), 1);
       case 'soda': return SODA;
       case 'cup0': return nth(cupAt(this.s.sodas.length), 0);
       case 'cup1': return nth(cupAt(this.s.sodas.length), 1);
-      case 'dough': case 'sauce': case 'cheese': case 'pepperoni': return { x: this.ovenV.tiles[p].x, y: ROW_D_Y };
+      case 'dough': case 'sauce': case 'cheese': case 'pepperoni': case 'mushroom': return { x: this.ovenV.tiles[p].x, y: ROW_D_Y };
       case 'prep': return nth(boardAt(this.s.pizzaPreps.length), 0);
       case 'prep1': return nth(boardAt(this.s.pizzaPreps.length), 1);
       case 'oven0': return nth(ovenAt(this.s.ovens.length), 0);
       case 'oven1': return nth(ovenAt(this.s.ovens.length), 1);
+      case 'ovenFree': {
+        const i = this.s.ovens.findIndex((o) => o.phase === 'empty');
+        return nth(ovenAt(this.s.ovens.length), i >= 0 ? i : 0);
+      }
       case 'ice': return ICE;
       case 'cone0': return nth(coneAt(this.s.ices.length), 0);
       case 'cone1': return nth(coneAt(this.s.ices.length), 1);
       case 'customer0': return { x: this.xs[0], y: CUSTOMER_Y };
       case 'customer1': return { x: this.xs[1], y: CUSTOMER_Y };
+      case 'customer2': return { x: this.xs[2] ?? this.xs[this.xs.length - 1], y: CUSTOMER_Y };
+      case 'customer3': return { x: this.xs[3] ?? this.xs[this.xs.length - 1], y: CUSTOMER_Y };
       case 'counter': return { x: W / 2, y: COUNTER_Y + 14 };
+      case 'trash': return { x: TRASH.x, y: TRASH.y };
     }
   }
 
@@ -704,7 +779,7 @@ export class GameScene extends Phaser.Scene {
   /** Something from the pizza station put on a burger (the critic's odd dishes). */
   private oddOnPlate(part: 'cheese' | 'mushroom' | 'pepperoni', t: DropTarget): boolean {
     const pi = Number(t.id.slice(5));
-    if (this.may(null) && plateAdd(this.s.plates[pi], part)) { selectPlate(this.s, pi); sfx('tap'); return true; }
+    if (this.may(part) && plateAdd(this.s.plates[pi], part)) { selectPlate(this.s, pi); sfx('tap'); return true; }
     sfx('reject');
     shake(this, this.asmV.foods[pi]);
     return false;
@@ -825,7 +900,7 @@ export class GameScene extends Phaser.Scene {
       practiceTick(this.s, deltaMs / 1000);
       // the practice order is 2 scoops: a long hold stops there
       const m = this.s.ices[0];
-      if (this.tut.id === 'icecream' && m?.holding && iceScoops(m.holdT) >= 2) { iceHoldEnd(m); sfx('ready'); }
+      if (this.tut.kind === 'lesson' && this.tut.id === 'icecream' && m?.holding && iceScoops(m.holdT) >= 2) { iceHoldEnd(m); sfx('ready'); }
       this.syncAll();
       this.syncTutorial();
       return;
@@ -846,7 +921,10 @@ export class GameScene extends Phaser.Scene {
           if (e.customer.boss) { this.bossCame(e.customer.boss); this.syncBossBar(); }
           if (e.customer.type === 'critic') {
             this.criticSay(this.xs[e.slot], t('critic.came'), TXT.gold);
-            this.firstTip('critic');
+            // first time with this mix: walk through it hands-on instead of the text card
+            if (!this.tryOpenOddGuide(e.slot)) this.firstTip('critic');
+          } else if (e.customer.boss === 'rival') {
+            this.tryOpenOddGuide(e.slot);
           }
           break;
         case 'served':
@@ -901,11 +979,14 @@ export class GameScene extends Phaser.Scene {
             sfx('angry');
             this.criticSay(x, t(this.s.boss?.kind === 'rival' ? 'boss.steal' : 'boss.late'), TXT.bad, 330);
           }
+          // the course just served ends any guide for it; the next course may open a new one
+          if (this.tut?.kind === 'odd' && this.tut.slot === e.slot) this.finishOddGuide();
           // the next course: the boss stays, with a new order bubble
           const c = this.s.slots[e.slot];
           this.customers[e.slot]?.destroy();
           this.customers[e.slot] = c ? this.customerView(e.slot, c, true) : null;
           this.syncBossBar();
+          if (this.s.boss?.kind === 'rival') this.tryOpenOddGuide(e.slot);
           break;
         }
         case 'bossFull': {
