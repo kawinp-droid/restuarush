@@ -17,3 +17,11 @@ describe.each(BRANCH_IDS)('%s balance', (b) => {
     if (bossKind(level)) expect(good.filter((r) => r.full).length).toBeGreaterThanOrEqual(8);
   }, 60000);
 });
+
+/** Stars come from coins, so serving every boat at an easy pace must still pay for about two of them. */
+describe('amphawa at a relaxed pace', () => {
+  it.each([8, 12, 25, 45, 61])('level %i: about 2 stars on average', (level) => {
+    const stars = Array.from({ length: 30 }, (_, i) => playBranchLikeAHuman('amphawa', level, i + 1, 1.0).stars as number);
+    expect(stars.reduce((a, x) => a + x, 0) / stars.length).toBeGreaterThanOrEqual(1.6);
+  }, 60000);
+});
