@@ -190,7 +190,7 @@ describe('boss and the end', () => {
     run(k, 1.5);
     const boss = k.orders.find((o) => o.kind === 'boss')!;
     expect(boss).toBeTruthy();
-    const total = branchBossCourses(k.spec.boss!, 10);
+    const total = branchBossCourses(k.spec.boss!, 10, k.spec.branch);
     expect(boss.coursesLeft).toBe(total);
     k.nextSpawnIn = 1e9;
     k.orders = [boss];

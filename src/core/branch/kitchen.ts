@@ -3,7 +3,7 @@ import { EPS, MAX_DT, TIP_RATE } from '../config';
 import { comboMultiplier, starsFor } from '../economy';
 import { createRng, pick, type Rng } from '../rng';
 import type { Stars } from '../types';
-import { BATCH_PORTIONS, BRANCHES, branchDish, ICE, needsTwoMachines, type BranchDef, type StationDef } from './data';
+import { BATCH_PORTIONS, BRANCHES, branchDish, ICE, needsTwoMachines, type BranchDef, type StationDef, type BranchId } from './data';
 import {
   createGimmick, driftRoom, TOUR_CHANCE, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
   gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
@@ -141,7 +141,10 @@ export const BOSS_COURSE_PATIENCE = 1.8;
 export const BOSS_COURSE_SHARE = 0.5;
 /** Time between other customers while the boss eats (more than the main shop's BOSS_SPAWN). */
 export const BRANCH_BOSS_SPAWN = 1.8;
-export const branchBossCourses = (kind: Parameters<typeof bossCourses>[0], level: number): number => Math.max(3, Math.ceil(bossCourses(kind, level) * BOSS_COURSE_SHARE));
+/** Never more courses than this in a branch, however many times the bosses come round (none: no cap of its own). */
+export const BRANCH_BOSS_MAX: Partial<Record<BranchId, number>> = { amphawa: 5 };
+export const branchBossCourses = (kind: Parameters<typeof bossCourses>[0], level: number, b: BranchId): number =>
+  Math.min(BRANCH_BOSS_MAX[b] ?? Infinity, Math.max(3, Math.ceil(bossCourses(kind, level) * BOSS_COURSE_SHARE)));
 export const PLATE_MAX = 4;
 
 const emptySlot = (): Slot => ({ part: null, phase: 'empty', t: 0, portions: 0, got: [] });
@@ -170,7 +173,7 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
     coins: 0, combo: 0, lost: 0, orders: [], stations,
     plates: Array.from({ length: Math.max(1, stats.plates) }, () => ({ parts: [], hotLeft: null })),
     nextSpawnIn: FIRST_SPAWN_SEC, nextOrderId: 1, criticAt,
-    boss: spec.boss ? { total: branchBossCourses(spec.boss, spec.level), phase: 'coming' } : null,
+    boss: spec.boss ? { total: branchBossCourses(spec.boss, spec.level, spec.branch), phase: 'coming' } : null,
     gimmick,
     ended: false, abandoned: false,
   };

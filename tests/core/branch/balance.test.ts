@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bossKind } from '../../../src/core/boss';
 import { BRANCH_IDS } from '../../../src/core/branch/data';
+import { createKitchen, defaultBranchStats } from '../../../src/core/branch/kitchen';
+import { branchLevelSpec } from '../../../src/core/branch/levels';
 import { playBranchLikeAHuman } from './branchHuman';
 
 const LEVELS = [1, 5, 10, 20, 30, 50, 80, 120];
@@ -23,5 +25,17 @@ describe('amphawa at a relaxed pace', () => {
   it.each([8, 12, 25, 45, 61])('level %i: about 2 stars on average', (level) => {
     const stars = Array.from({ length: 30 }, (_, i) => playBranchLikeAHuman('amphawa', level, i + 1, 1.0).stars as number);
     expect(stars.reduce((a, x) => a + x, 0) / stars.length).toBeGreaterThanOrEqual(1.6);
+  }, 60000);
+});
+
+/** The dish-after-dish boss asks for one more course each time round; past five, one pair of hands cannot keep up. */
+describe('amphawa bosses', () => {
+  it('never ask for more than five courses', () => {
+    for (let l = 10; l <= 290; l += 10) expect(createKitchen(branchLevelSpec('amphawa', l), defaultBranchStats(), 1).boss!.total).toBeLessThanOrEqual(5);
+  });
+
+  it.each([60, 100, 140, 150, 180, 260])('level %i: an average player fills the boss in about 7 rounds of 10', (level) => {
+    const full = Array.from({ length: 100 }, (_, i) => playBranchLikeAHuman('amphawa', level, i + 1, 1.2)).filter((r) => r.full).length;
+    expect(full).toBeGreaterThanOrEqual(60);
   }, 60000);
 });
