@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BRANCHES, BRANCH_IDS, BRANCH_PRICE_MULT, PART_PRICE, branchDish, branchPart, ICE, isPart, itemArt, potItems, stationOf, trayItems } from '../../../src/core/branch/data';
+import { BRANCHES, BRANCH_IDS, BRANCH_PRICE_MULT, PART_PRICE, binOpen, branchDish, branchPart, ICE, isPart, itemArt, potItems, stationOf, trayItems } from '../../../src/core/branch/data';
+import { branchLevelSpec } from '../../../src/core/branch/levels';
 
 describe('branch data', () => {
   it('gates and prices come from the user docs', () => {
@@ -111,5 +112,27 @@ describe('branch data', () => {
     expect(() => branchDish('beach', 'nope')).toThrow();
     expect(() => branchPart('beach', 'nope')).toThrow();
     expect(branchPart('beach', 'grilled_shrimp').from).toBe('grill');
+  });
+
+  it.each(BRANCH_IDS)('%s: every dish on a level can be made from the bins open on it', (b) => {
+    const d = BRANCHES[b];
+    for (let level = 1; level <= 30; level++) {
+      const { menu } = branchLevelSpec(b, level);
+      for (const id of menu) for (const part of branchDish(b, id).parts) {
+        const def = branchPart(b, part);
+        const needs = stationOf(b, part) === null ? [part] : def.input ? [def.input] : [];
+        for (const item of needs) {
+          const at = Object.keys(d.bins).find((k) => d.bins[k].includes(item))!;
+          expect(binOpen(b, at, item, menu), `level ${level} ${id}: ${item} at ${at}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('a closed station keeps shut the trays no dish on the menu needs', () => {
+    const { menu } = branchLevelSpec('amphawa', 4);
+    expect(binOpen('amphawa', 'griddle', 'scallion_corn', menu)).toBe(true);
+    expect(binOpen('amphawa', 'griddle', 'oysters_raw', menu)).toBe(false);
+    expect(binOpen('amphawa', 'griddle', 'scallion_corn', branchLevelSpec('amphawa', 3).menu)).toBe(false);
   });
 });

@@ -92,3 +92,12 @@ test('All Star elimination and champion use only All Star pictures (which fall b
   }
   expect(CUTSCENES.as_champion.map((s) => s.say?.textKey).filter(Boolean)).toContain('contest.as.cut.c3');
 });
+
+test('Amphawa boats sail in from the left, bow first, as they do in the kitchen', () => {
+  const boats = CUTSCENES.branch_amphawa.flatMap((s) => s.layers).filter((l) => /^br_amphawa_(boat|guest)_/.test(l.key));
+  expect(boats).toHaveLength(3);
+  for (const l of boats) {
+    expect(l.from!.x + l.w / 2, l.key).toBeLessThan(0);
+    expect(l.to.x, l.key).toBeGreaterThan(l.from!.x);
+  }
+});

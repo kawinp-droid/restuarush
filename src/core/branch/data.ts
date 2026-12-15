@@ -340,6 +340,15 @@ export function stationsFor(b: BranchId, menu: readonly string[]): Set<string> {
 }
 
 /**
+ * Whether the bin of `item` under station `at` ('plates' = the sauce box) gives anything on this menu:
+ * it opens with its station, and also by itself when a dish takes the item straight off it (Amphawa's
+ * scallion-corn stands under the griddle, and khanom krok needs it levels before the griddle opens).
+ */
+export function binOpen(b: BranchId, at: string, item: string, menu: readonly string[]): boolean {
+  return at === 'plates' || stationsFor(b, menu).has(at) || menu.some((id) => branchDish(b, id).parts.includes(item));
+}
+
+/**
  * A fryer or boiler that one dish on `menu` needs two different things from gets its second machine
  * free (with one, the first thing's leftover portions block the second).
  */

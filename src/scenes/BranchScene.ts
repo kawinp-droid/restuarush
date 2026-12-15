@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { sfx, unlockAudio } from '../audio';
-import { BRANCHES, branchPart, branchRecipe, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
+import { BRANCHES, binOpen, branchPart, branchRecipe, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
+import { bubbleRow } from '../view/bubbleRow';
 import { DRIFT_DROP_PAD, DRIFT_END_X, DRIFT_START_X, DRIFT_TRAVEL_MULT } from '../core/branch/gimmicks';
 import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
 import {
@@ -268,7 +269,7 @@ export class BranchScene extends Phaser.Scene {
       const sy = stand.slots[0]?.y ?? this.g.slotY;
       const cx = stand.x + stand.w / 2;
       text(this, cx, this.g.machineBottom - 12, tx(`branch.station.${st.id}`), this.g.label, '#ffffff', true).setStroke('#2a1430', 5).setDepth(26);
-      for (const bin of stand.bins) this.buildBin(bin, on);
+      for (const bin of stand.bins) this.buildBin(bin, binOpen(this.b, st.id, bin.item, this.k.spec.menu));
       if (!on) {
         for (const pic of pics) (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);
         if (this.textures.exists('lock')) fit(this.add.image(cx, sy, 'lock'), 56, 56).setDepth(24);
@@ -1076,25 +1077,10 @@ export class BranchScene extends Phaser.Scene {
         const b = v.bubble.getBounds();
         const seat = this.seats.get(v.o.id);
         const want = seat ? seat.x + (seat.seat === 0 ? 1 : -1) * (b.width / 2 + 12) : v.c.x;
-        const lo = scr.left + b.width / 2 + 8, hi = scr.right - b.width / 2 - 8;
-        return { v, w: b.width, want, x: Math.min(hi, Math.max(lo, want)), y: seat ? PAIR_BUBBLE_Y : SOLO_BUBBLE_Y };
-      })
-      .sort((a, b) => a.want - b.want);
-    let edge = -Infinity;
-    for (const it of items) {
-      it.x = Math.max(it.x, edge + 10 + it.w / 2);
-      edge = it.x + it.w / 2;
-    }
-    // the row runs off the right edge: slide it back, then keep it clear of the left edge too
-    const last = items[items.length - 1];
-    const over = last ? last.x + last.w / 2 - (scr.right - 8) : 0;
-    if (over > 0) for (const it of items) it.x -= over;
-    let left = scr.left + 8;
-    for (const it of items) {
-      if (it.x - it.w / 2 < left) it.x = left + it.w / 2;
-      left = it.x + it.w / 2 + 10;
-    }
-    for (const it of items) it.v.bubble.setPosition(it.x - it.v.c.x, it.y);
+        return { v, w: b.width, want, y: seat ? PAIR_BUBBLE_Y : SOLO_BUBBLE_Y };
+      });
+    const xs = bubbleRow(items, scr.left, scr.right);
+    items.forEach((it, i) => it.v.bubble.setPosition(xs[i] - it.v.c.x, it.y));
   }
 
   /** One ready-made boat per pair, keyed by the pair so its hull can sail away after completion:

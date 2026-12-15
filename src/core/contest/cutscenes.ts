@@ -70,12 +70,12 @@ function branchOpening(b: BranchId): Shot[] {
     kyoto: { layers: [...counter(b), { key: 'br_kyoto_dish_shoyu_ramen', from: { x: 820, y: 640 }, to: { x: 820, y: 390 }, w: 300, h: 240 }], fx: ['flash', 'confetti'] },
     // the critic walks in with his notebook
     rooftop: { layers: [{ key: 'critic_ok', from: { x: 1500, y: 420 }, to: { x: 860, y: 420 }, w: 230, h: 300 }, ...counter(b)], fx: ['shake'] },
-    // boats drift in along the canal
-    amphawa: { layers: [...[0, 1].flatMap((i) => byBoat(i, { x: 1550 + i * 360, y: 400 }, { x: 640 + i * 330, y: 400 }, i * 0.4, 1.2)), ...counter(b)], fx: ['confetti'] },
+    // boats drift in along the canal, left to right as in the kitchen (their bows point right), the leader first
+    amphawa: { layers: [...[0, 1].flatMap((i) => byBoat(i, { x: -660 + i * 360, y: 400 }, { x: 640 + i * 330, y: 400 }, (1 - i) * 0.4, 1.2)), ...counter(b)], fx: ['confetti'] },
   };
   // the first customer: one person comes up to the counter (by boat at Amphawa), as big as the rooftop's critic
   const first: Layer[] = b === 'amphawa'
-    ? [{ key: 'br_amphawa_guest_1', from: { x: 1500, y: 380 }, to: { x: 800, y: 380 }, w: 322, h: 226 }, ...counter(b)]
+    ? [{ key: 'br_amphawa_guest_1', from: { x: -260, y: 380 }, to: { x: 800, y: 380 }, w: 322, h: 226 }, ...counter(b)]
     : [{ key: `${BRANCHES[b].customers[0]}_happy`, from: { x: 1450, y: 420 }, to: { x: 800, y: 420 }, w: 230, h: 300 }, ...counter(b)];
   return [
     { bg: `cut_ext_${b}`, layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: 'branch.cut.ext' }, sec: 3 },
