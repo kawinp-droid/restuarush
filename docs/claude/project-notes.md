@@ -25,6 +25,7 @@ These notes cover release history and the decisions the owner made. Rules for wo
 - **0.6.0–0.6.4**: branch kitchens (สาขา). See below.
 - **0.7.0–0.7.7**: All Star contest, contest checkpoint, prize money and Amphawa rework. See below.
 - **0.9.28**: odd-dish hands-on guide in the main shop (`core/oddGuide.ts`): the first time each of the five mixed dishes (burger+mushroom/pepperoni/cheese/fries, pizza+meat) is ordered by the secret critic or the rival boss, the round waits and a hand walks the player through that very dish, step read from the live kitchen; served or skipped, the mix is remembered in `save.oddSeen` and never repeats. The text critic tip card still shows when the mix was already learnt.
+- **0.9.29** (owner report, Android/Chrome stutter past level ~170): the level maps drew and hit-tested a tile (graphics + text + 3 star images) for every unlocked level, unbounded. Both maps now share a virtualised tile pool (`view/levelTiles.ts`, grid maths in `view/levelGrid.ts`): only the rows near the viewport exist (~35–49 tiles at any save size), recycled while scrolling; look, scroll bounds and tap behaviour unchanged.
 
 ## Chef contest (ศึกเชฟเดือด), v0.5.x and later
 - Spec: `docs/superpowers/specs/2026-12-09-v050-chef-contest-design.md`. Code: `src/core/contest/*`. Test link: `?contest=1&round=N`.

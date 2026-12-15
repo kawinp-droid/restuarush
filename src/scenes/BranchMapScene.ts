@@ -5,18 +5,14 @@ import { branchOpenLevel } from '../core/branch/progress';
 import { STAR_RATIOS } from '../core/config';
 import { t, type TextKey } from '../i18n';
 import { getSave } from '../saveStore';
-import { fit } from '../view/art';
 import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
-import { button, COLORS, panel, shade, text, TXT } from '../view/ui';
+import { button, COLORS, panel, text, TXT } from '../view/ui';
 import { coinBadge } from './MenuScene';
+import { LevelTiles } from '../view/levelTiles';
 
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
-
-const COLS = 7;
-const CELL = 160;
-const TOP = 80;
 
 /** One branch's endless level map (laid out like the main LevelMap). */
 export class BranchMapScene extends Phaser.Scene {
@@ -47,12 +43,17 @@ export class BranchMapScene extends Phaser.Scene {
     const shown = open + 1;
     branchImage(this, W / 2, H / 2, `br_${this.b}_bg`, FULL.w, FULL.h);
     this.add.graphics().fillStyle(0x1a1430, 0.55).fillRect(FULL.x, FULL.y, FULL.w, FULL.h);
-    const list = this.add.container(0, 0);
-    for (let l = 1; l <= shown; l++) {
-      const x = W / 2 + ((l - 1) % COLS - (COLS - 1) / 2) * CELL;
-      const y = TOP + 90 + Math.floor((l - 1) / COLS) * (CELL + 20);
-      list.add(this.tile(x, y, l, l <= open, br.stars[l] ?? 0));
-    }
+    // Virtualised like the main map (see view/levelTiles): only nearby tiles exist.
+    const tiles = new LevelTiles(this, {
+      shown,
+      unlocked: open,
+      stars: (l) => br.stars[l] ?? 0,
+      color: (l, isOpen, stars) => (!isOpen ? 0x2e2850 : branchLevelSpec(this.b, l).boss !== null ? 0xd6336c : stars > 0 ? 0x6a4fd0 : COLORS.tomato),
+      onOpen: (level) => {
+        if (this.dragDist > 12 || this.rules) return;
+        this.showRules(level);
+      },
+    });
     const head = this.add.graphics().setDepth(50);
     head.fillStyle(COLORS.nightDeep, 0.95).fillRect(FULL.x, FULL.y, FULL.w, 100 - FULL.y);
     head.fillStyle(COLORS.tomato, 1).fillRect(FULL.x, 98, FULL.w, 3);
@@ -60,41 +61,13 @@ export class BranchMapScene extends Phaser.Scene {
     button(this, L + 90, 50, t('common.back'), () => this.go('BranchHub', { branch: this.b }), { w: 130, h: 70, size: 30, fill: 0xffffff }).setDepth(51);
     coinBadge(this, save.coins).setDepth(101);
 
-    const rows = Math.ceil(shown / COLS);
-    const bottom = TOP + 90 + rows * (CELL + 20);
-    const minY = Math.min(0, H - 60 - bottom);
-    list.y = Math.max(minY, Math.min(0, H / 2 - (TOP + 90 + Math.floor((open - 1) / COLS) * (CELL + 20))));
     this.input.on('pointerdown', () => { this.dragDist = 0; });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown || this.rules) return;
       const dy = p.y - p.prevPosition.y;
       this.dragDist += Math.abs(dy);
-      list.y = Phaser.Math.Clamp(list.y + dy, minY, 0);
+      tiles.dragBy(dy);
     });
-  }
-
-  private tile(x: number, y: number, level: number, open: boolean, stars: number): Phaser.GameObjects.Container {
-    const g = this.add.graphics();
-    const s = 128;
-    const boss = branchLevelSpec(this.b, level).boss !== null;
-    const f = open ? (boss ? 0xd6336c : stars > 0 ? 0x6a4fd0 : COLORS.tomato) : 0x2e2850;
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-s / 2 - 3, -s / 2 - 3, s + 6, s + 14, 28);
-    g.fillStyle(shade(f, 0.6), 1).fillRoundedRect(-s / 2, -s / 2 + 8, s, s, 26);
-    g.fillStyle(f, 1).fillRoundedRect(-s / 2, -s / 2, s, s, 26);
-    const parts: Phaser.GameObjects.GameObject[] = [g];
-    if (open) {
-      parts.push(text(this, 0, -12, String(level), 52, '#ffffff', true));
-      for (let i = 0; i < 3; i++) parts.push(this.add.image((i - 1) * 34, 36, i < stars ? 'star_on' : 'star_off').setDisplaySize(32, 32));
-    } else parts.push(fit(this.add.image(0, -4, 'lock'), 56, 56));
-    const c = this.add.container(x, y, parts).setSize(s, s + 6);
-    if (open) {
-      c.setInteractive({ useHandCursor: true });
-      c.on('pointerup', () => {
-        if (this.dragDist > 12 || this.rules) return;
-        this.showRules(level);
-      });
-    }
-    return c;
   }
 
   private showRules(level: number): void {
