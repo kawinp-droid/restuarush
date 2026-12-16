@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { branchDish } from '../../../src/core/branch/data';
 import { practiceOrder, practiceTick, restoreKitchen, snapKitchen } from '../../../src/core/branch/guide';
-import { GUESTS, guestPatience, guestsAt, type GuestId } from '../../../src/core/branch/isekai/guests';
+import { GUESTS, guestCards, guestPatience, guestsAt, type GuestId } from '../../../src/core/branch/isekai/guests';
 import {
   addToPlate, createKitchen, defaultBranchStats, newOrder, plateDish, serve, tickKitchen, type Kitchen, type KitchenEvent, type Order,
 } from '../../../src/core/branch/kitchen';
@@ -306,6 +306,12 @@ describe('quirks', () => {
     give(k, boss, boss.dishes[0]);
     expect(k.gimmick).toMatchObject({ blessed: true });
   });
+});
+
+it('introduces each customer once, from the level they first come on', () => {
+  expect(guestCards(1, [])).toEqual(['fighter', 'knight']);
+  expect(guestCards(1, ['guest:fighter'])).toEqual(['knight']);
+  expect(guestCards(18, GUESTS.slice(0, 7).map((g) => `guest:${g.id}`))).toEqual(['demon']);
 });
 
 it('a practice guide mid-round leaves every quirk as it was', () => {

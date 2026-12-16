@@ -30,6 +30,22 @@ export function text(scene: Phaser.Scene, x: number, y: number, str: string, siz
   return t;
 }
 
+/** Thai has no spaces between words: break a line at any word, so a long run stays inside a narrow card. */
+export function wrapWords(width: number): (s: string, label: Phaser.GameObjects.Text) => string[] {
+  return (s, label) => {
+    const Seg = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: 'word' }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
+    const words = Seg ? Array.from(new Seg('th', { granularity: 'word' }).segment(s), (x) => x.segment) : s.split(/(?= )/);
+    const lines = [''];
+    for (const w of words) {
+      const longer = lines[lines.length - 1] + w;
+      // a closing mark never starts a line
+      if (/[\p{L}\p{N}]/u.test(w) && label.context.measureText(longer.trim()).width > width) lines.push(w);
+      else lines[lines.length - 1] = longer;
+    }
+    return lines.map((l) => l.trim()).filter((l) => l.length > 0);
+  };
+}
+
 export interface ButtonOpts { w?: number; h?: number; fill?: number; size?: number; disabled?: boolean }
 
 /** White is the old "secondary" colour; in the night palette that becomes indigo. */

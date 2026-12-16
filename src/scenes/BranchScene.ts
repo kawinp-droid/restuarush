@@ -10,6 +10,7 @@ import {
   abandonRound, addToPlate, binPlate, blendTakes, boatMates, createKitchen, dishOfParts, load, moorBoss, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
   PLATE_MAX, type Kitchen, type KitchenEvent, type Order,
 } from '../core/branch/kitchen';
+import { GUESTS as ISEKAI_GUESTS, guestCards, guestWho, type GuestId } from '../core/branch/isekai/guests';
 import { branchLevelSpec } from '../core/branch/levels';
 import { bossTipId, seeBranchTip, setBranchStars, touchBranch } from '../core/branch/progress';
 import { branchStats } from '../core/branch/upgrades';
@@ -24,13 +25,14 @@ import { GUESTS, rideMood, type RideMood } from '../view/branchArtKeys';
 import { fit } from '../view/art';
 import { BossIntro } from '../view/bossIntro';
 import { branchLayout, type Bin, type BranchGeo, type BranchLayout } from '../view/branchLayout';
+import { drawGuestIcon, guestList } from '../view/guestIcons';
 import { makeSource, type DropTarget } from '../view/drag';
 import { recipeCard } from '../view/recipeCard';
 import { TutorialView } from '../view/TutorialView';
 import { block, stretchPanel, tray, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
-import { bar, burst, button, COLORS, panel, shade, text, TXT } from '../view/ui';
+import { bar, burst, button, COLORS, panel, shade, text, TXT, wrapWords } from '../view/ui';
 
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
 
@@ -87,7 +89,7 @@ const BOSS_CROSS_MS = 900;
 const OUTRO_GLARE = 0.6;
 const OUTRO_PUSH = 1100;
 
-interface OrderView { o: Order; c: Phaser.GameObjects.Container; who: Obj | null; mood: string; bubble: Phaser.GameObjects.Container; bubbleSig: string; patience: Phaser.GameObjects.Graphics; boat: Obj | null; leaving: boolean; departing: boolean; depSpeed: number; flash: { mood: 'happy' | 'angry'; ms: number } | null }
+interface OrderView { o: Order; c: Phaser.GameObjects.Container; badge: Phaser.GameObjects.Container | null; who: Obj | null; mood: string; bubble: Phaser.GameObjects.Container; bubbleSig: string; patience: Phaser.GameObjects.Graphics; boat: Obj | null; leaving: boolean; departing: boolean; depSpeed: number; flash: { mood: 'happy' | 'angry'; ms: number } | null }
 
 /** A branch kitchen: one level of one branch. */
 export class BranchScene extends Phaser.Scene {
@@ -794,11 +796,13 @@ export class BranchScene extends Phaser.Scene {
     const tipId = (s: { id: string; kind: string }): string => (s.kind === 'fill' || s.kind === 'blend' ? `${s.id}:2` : s.id);
     const kinds = BRANCHES[this.b].stations.filter((s) => used.has(s.id) && !save.tips.includes(tipId(s)));
     const first = !save.tips.includes('_gimmick');
-    const list: { id: string; title: string; body: string }[] = [];
+    const list: { id: string; title: string; body: string; guest?: GuestId }[] = [];
     if (first) list.push({ id: '_gimmick', title: tx(`branch.name.${this.b}`), body: `${tx(`branch.gimmick.${BRANCHES[this.b].gimmick}`)}\n${tx('branch.hint.drag')}` });
     // the woven fan's effect is shown once, the first round it is owned
     if (this.b === 'amphawa' && this.k.stats.fan && !save.tips.includes('fan')) list.push({ id: 'fan', title: tx('branch.upg.fan'), body: tx('branch.tip.fan') });
     for (const s of kinds) list.push({ id: tipId(s), title: tx('branch.tip.title', { station: tx(`branch.station.${s.id}`) }), body: tx(`branch.tip.${s.kind}`) });
+    // the inn's own customers are introduced once each, on the first level they come to
+    if (this.k.gimmick.kind === 'guests') for (const g of guestCards(this.k.spec.level, save.tips)) list.push({ id: `guest:${g}`, title: tx(`branch.guest.${g}`), body: tx(`branch.quirk.${g}`), guest: g });
     const next = (): void => {
       const tip = list.shift();
       if (!tip) {
@@ -811,15 +815,23 @@ export class BranchScene extends Phaser.Scene {
       bg.setInteractive(new Phaser.Geom.Rectangle(FULL.x, FULL.y, FULL.w, FULL.h), Phaser.Geom.Rectangle.Contains);
       const card = panel(this, W / 2, 330, 860, 320, 0x3a1d2e).setDepth(141);
       const title = text(this, W / 2, 212, tip.title, 38, TXT.gold, true).setStroke('#2a1430', 8).setDepth(142);
-      const body = text(this, W / 2, 320, tip.body, 26, '#ffffff', true).setWordWrapWidth(780).setAlign('center').setLineSpacing(8).setDepth(142);
-      const ok = button(this, W / 2, 440, tx('branch.tip.ok'), () => {
+      const body = text(this, W / 2, 320, tip.body, 26, '#ffffff', true).setAlign('center').setLineSpacing(8).setDepth(142);
+      const extra: Obj[] = [];
+      if (tip.guest) {
+        // the customer on the left, who they are beside them
+        body.setFontSize(30).setWordWrapCallback(wrapWords(500)).setX(W / 2 + 120);
+        title.setX(W / 2 + 120);
+        extra.push((branchImage(this, W / 2 - 290, 322, `${guestWho(tip.guest)}_happy`, 220, 270) as Obj & Phaser.GameObjects.Components.Depth).setDepth(142));
+        extra.push(drawGuestIcon(this, W / 2 - 196, 218, tip.guest, 60).setDepth(143));
+      } else body.setWordWrapWidth(780);
+      const ok = button(this, tip.guest ? W / 2 + 120 : W / 2, 440, tx('branch.tip.ok'), () => {
         unlockAudio();
         sfx('tap');
         for (const o of this.tipLayer ?? []) o.destroy();
         updateSave((sv) => seeBranchTip(sv, this.b, tip.id));
         next();
       }, { w: 280, h: 72, size: 30, fill: COLORS.lettuce }).setDepth(142);
-      this.tipLayer = [bg, card, title, body, ok];
+      this.tipLayer = [bg, card, title, body, ok, ...extra];
     };
     if (list.length === 0) done();
     else next();
@@ -1424,7 +1436,10 @@ export class BranchScene extends Phaser.Scene {
     const own = !!this.rule && o.kind === 'boss';
     const bubble = this.add.container(0, own ? BOSS_MENU.y : this.g.bubbleY).setScale(own ? BOSS_MENU.scale : 1);
     c.add([patience, bubble]);
-    const v: OrderView = { o, c, who: null, mood: '', bubble, bubbleSig: '', patience, boat, leaving: false, departing: false, depSpeed: 0, flash: null };
+    // a quirk's badge sits at the head of the patience bar, below every menu
+    const badge = o.guest ? drawGuestIcon(this, -138, this.g.bubbleY + 62, o.guest.id, 40) : null;
+    if (badge) c.add(badge);
+    const v: OrderView = { o, c, badge, who: null, mood: '', bubble, bubbleSig: '', patience, boat, leaving: false, departing: false, depSpeed: 0, flash: null };
     this.orders.set(id, v);
     if (!drift || o.kind === 'boss') {
       c.setAlpha(0).setY(30);
@@ -1543,6 +1558,7 @@ export class BranchScene extends Phaser.Scene {
     if (!v) return;
     v.leaving = true;
     v.bubble.setVisible(false);
+    v.badge?.setVisible(false);
     v.patience.clear();
     v.who?.destroy();
     v.who = this.person(v, happy ? 'happy' : 'angry');
@@ -1619,6 +1635,17 @@ export class BranchScene extends Phaser.Scene {
     // tapping a recipe replays that dish's hands-on tutorial, then returns here with the round untouched
     const recipes = recipeCard(this, 900, H / 2, 680, H - 40, tx('branch.pause.recipes'), rows, (x, y, k, w, h) => branchImage(this, x, y, k, w, h), (d) => this.replayDish(d));
     this.pauseLayer = this.add.container(0, 0, [bg, card, head, resume, ...(fanBtn ? [fanBtn] : []), quit, note, replayHint, ...recipes]).setDepth(200);
+    // the inn: who has been met so far, as a second page in the recipes' place
+    const tips = getSave().branches[this.b].tips;
+    const met = this.k.gimmick.kind === 'guests' ? ISEKAI_GUESTS.filter((g) => tips.includes(`guest:${g.id}`)).map((g) => g.id) : [];
+    if (met.length === 0) return;
+    const pages = [this.add.container(0, 0, recipes), this.add.container(0, 0, guestList(this, 900, H / 2, 680, H - 40, tx('branch.pause.guests'), met)).setVisible(false)];
+    const flip = button(this, X, H / 2 + 262, tx('branch.pause.showGuests'), () => {
+      for (const p of pages) p.setVisible(!p.visible);
+      replayHint.setVisible(pages[0].visible);
+      (flip.getData('label') as Phaser.GameObjects.Text).setText(tx(pages[0].visible ? 'branch.pause.showGuests' : 'branch.pause.showRecipes'));
+    }, { w: 380, h: 72, size: 30, fill: COLORS.indigo });
+    this.pauseLayer.add([...pages, flip]);
   }
 
   private go(scene: string, data: object): void {

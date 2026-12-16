@@ -8,7 +8,7 @@ import { getSave, updateSave } from '../saveStore';
 import { listCards } from '../view/branchLayout';
 import { W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
-import { burst, button, COLORS, nightBg, panel, shade, text, TXT } from '../view/ui';
+import { burst, button, COLORS, nightBg, panel, shade, text, TXT, wrapWords } from '../view/ui';
 import { coinBadge } from './MenuScene';
 import { dropBranchArtWhenLeaving } from '../view/branchArt';
 import { RASTER } from '../view/art';
@@ -18,22 +18,6 @@ const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey
 const CARD_H = 430;
 /** A colour per branch for its card. */
 const TINT: Record<BranchId, number> = { beach: 0x2aa6c9, kyoto: 0xb8344a, rooftop: 0x3a3a7a, amphawa: 0x3f8f4a, isekai: 0x7a48b8 };
-
-/** Thai has no spaces between words: break a line at any word, so a long run stays inside a narrow card. */
-function wrapWords(width: number): (s: string, label: Phaser.GameObjects.Text) => string[] {
-  return (s, label) => {
-    const Seg = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: 'word' }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
-    const words = Seg ? Array.from(new Seg('th', { granularity: 'word' }).segment(s), (x) => x.segment) : s.split(/(?= )/);
-    const lines = [''];
-    for (const w of words) {
-      const longer = lines[lines.length - 1] + w;
-      // a closing mark never starts a line
-      if (/[\p{L}\p{N}]/u.test(w) && label.context.measureText(longer.trim()).width > width) lines.push(w);
-      else lines[lines.length - 1] = longer;
-    }
-    return lines.map((l) => l.trim()).filter((l) => l.length > 0);
-  };
-}
 
 /** The branches: locked (needs a main level), for sale, or open with its stars. */
 export class BranchListScene extends Phaser.Scene {

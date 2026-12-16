@@ -39,6 +39,8 @@ const SWEETS: readonly string[] = ['honey_toast', 'slime_bun', 'slime_jelly'];
 export const guestsAt = (level: number): GuestId[] => GUESTS.filter((g) => g.from <= level).map((g) => g.id);
 /** The characters this very level brings in. */
 export const guestsDue = (level: number): GuestId[] => GUESTS.filter((g) => g.from === level).map((g) => g.id);
+/** Who still needs an introduction: here by this level, and no card seen (branch tip `guest:<id>`). */
+export const guestCards = (level: number, tips: readonly string[]): GuestId[] => guestsAt(level).filter((id) => !tips.includes(`guest:${id}`));
 export const guestWho = (id: GuestId): string => GUESTS.find((g) => g.id === id)!.who;
 
 /** Who walks in next: the level's new character, else anyone not in the shop (anyone at all when everyone is). */
