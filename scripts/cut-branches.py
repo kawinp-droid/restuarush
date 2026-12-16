@@ -395,6 +395,144 @@ def rides():
     print('amphawa rides written')
 
 
+# The isekai branch (art-request-19). Grid orders are in docs/art-request-19-isekai.md.
+ISEKAI_PARTS = ['raw_raw_noodles', 'raw_raw_meat', 'raw_dragon_egg', 'raw_raw_dough', 'raw_raw_bread', 'part_rice',
+                'part_noodles', 'part_roast_meat', 'part_fried_egg', 'part_bun', 'part_toast', 'part_curry_sauce',
+                'part_tomato_sauce', 'part_fish_cake', 'part_herb', 'part_honey_butter', 'part_sprinkles', 'part_jelly']
+ISEKAI_DISHES = ['guild_ramen', 'bone_meat', 'hero_curry', 'dragon_omurice', 'honey_toast', 'slime_bun', 'red_potion', 'blue_potion', 'slime_jelly']
+ISEKAI_BINS = ['curry_sauce', 'tomato_sauce', 'fish_cake', 'herb', 'honey_butter', 'sprinkles', 'jelly']
+ISEKAI_MACHINES = ['cauldron', 'dragon', 'mimic', 'potion']
+# rows of the sheets, as customer numbers in the order they turn up in the game
+ISEKAI_CUSTS = {'A': [1, 4, 2, 7], 'B': [3, 5, 8, 6]}
+
+
+def despill(img, edge=0):
+    """Green never above the other two channels; with `edge`, only that close to the cut-out's border."""
+    import numpy as np
+    from scipy import ndimage as nd
+    a = np.array(img.convert('RGBA'))
+    cap = np.maximum(a[..., 0], a[..., 2])
+    here = nd.distance_transform_edt(np.pad(a[..., 3] > 200, 1))[1:-1, 1:-1] <= edge if edge else np.ones(cap.shape, bool)
+    a[..., 1] = np.where(here, np.minimum(a[..., 1], cap), a[..., 1])
+    return Image.fromarray(a)
+
+
+def glass_key(im, solid=()):
+    """Key that keeps see-through things (steam, glass, a whisk, a glow): the screen's share of the colour
+    becomes transparency. Inside the `solid` boxes that is done only next to the screen, so green cloth stays."""
+    import numpy as np
+    from scipy import ndimage as nd
+    px = np.asarray(im.convert('RGB')).astype(float)
+    ge = px[..., 1] - np.maximum(px[..., 0], px[..., 2])
+    alpha = np.clip((222 - ge) / 205, 0, 1)
+    near = nd.distance_transform_edt(ge <= 88) <= 4
+    legit = np.zeros(ge.shape, bool)
+    for x0, y0, x1, y1 in solid:
+        legit[y0:y1, x0:x1] = ~near[y0:y1, x0:x1]
+    alpha[legit] = 1
+    a = np.maximum(alpha, 0.12)[..., None]
+    rgb = np.clip((px - (1 - a) * np.array([4.0, 250.0, 4.0])) / a, 0, 255)
+    rgb[..., 1] = np.where(legit, rgb[..., 1], np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2])))
+    alpha[alpha < 0.08] = 0
+    return Image.fromarray(np.dstack([rgb, alpha * 255]).astype('uint8'))
+
+
+def no_lines(img):
+    """Rubs out the thin table line the customers were drawn on, left and right of their bodies."""
+    import numpy as np
+    from scipy import ndimage as nd
+    a = np.array(img)
+    on = a[..., 3] > 25
+    dark = a[..., :3].max(2) < 130
+    thin = on & ~nd.binary_opening(on, np.ones((11, 1)))
+    line = nd.binary_opening(thin & dark, np.ones((1, 7)))
+    # and the soft pixels along it
+    a[nd.binary_dilation(line, np.ones((5, 3))) & thin] = 0
+    return Image.fromarray(a)
+
+
+def isekai_people(im, solid):
+    """Four rows of one person, four moods across. The moods of a person share one box: feet on its bottom
+    edge, body in its middle, so nobody jumps when their mood changes."""
+    import numpy as np
+    from scipy import ndimage as nd
+    a = np.array(no_lines(glass_key(im, solid)))
+    h, w = a.shape[:2]
+    lab, n = nd.label(a[..., 3] > 25, np.ones((3, 3)))
+    spots = nd.find_objects(lab)
+    size = np.bincount(lab.ravel(), minlength=n + 1)
+    cell = np.full(n + 1, -1)
+    for i, (ys, xs) in enumerate(spots):
+        if size[i + 1] >= 40:
+            cell[i + 1] = int((ys.start + ys.stop) / 2 * 4 // h) * 4 + int((xs.start + xs.stop) / 2 * 4 // w)
+    owner = cell[lab]
+    rows = []
+    for r in range(4):
+        got = []
+        for c in range(4):
+            mine = owner == r * 4 + c
+            body = int(np.argmax(np.where(cell == r * 4 + c, size, 0)))
+            ys, xs = np.where(lab == body)
+            foot = ys.max() + 1
+            low = xs[ys > foot - (foot - ys.min()) * 0.35]
+            got.append((mine, (low.min() + low.max()) // 2, foot))
+        half = max(max(m - np.where(k)[1].min(), np.where(k)[1].max() + 1 - m) for k, m, _ in got) + 2
+        tall = max(f - np.where(k)[0].min() for k, _, f in got) + 2
+        for k, m, f in got:
+            pic = a.copy()
+            pic[~k] = 0
+            rows.append(Image.fromarray(pic).crop((int(m - half), int(f - tall), int(m + half), int(f))))
+    return rows
+
+
+def isekai():
+    with open(cut.MANIFEST, encoding='utf-8') as f:
+        manifest = json.load(f)
+    src = lambda x: Image.open(os.path.join(SRC, 'branch_isekai', f'isekai-{x}.jpg')).convert('RGB')
+    for sheet, who in ISEKAI_CUSTS.items():
+        im = src(sheet)
+        # the swordsman's leaf-patterned coat is the one green thing on these sheets
+        solid = [(0, im.height // 4, im.width, im.height // 2)] if sheet == 'A' else []
+        for i, img in enumerate(isekai_people(im, solid)):
+            save(f'br_isekai_cust_{who[i // 4]}_{MOODS[i % 4]}', img, manifest)
+    d = src('D')
+    third = d.height * 2 // 3
+    dishes = cut.key_out(d)
+    dishes.paste(glass_key(d.crop((0, third, d.width, d.height)), [(d.width * 2 // 3, 0, d.width, d.height)]), (0, third))
+    for key, img in zip(ISEKAI_DISHES, cells(dishes, 3, 3)):
+        save(f'br_isekai_dish_{key}', no_slivers(despill(img, 6)), manifest)
+    food = split_rows(cut.key_out(src('E')), min_gap=12)
+    if len(food) != 3:
+        raise SystemExit(f'isekai-E: found {len(food)} rows, expected 3')
+    things = [x for row in food for x in cut.split_columns(row, min_gap=20, min_w=120)]
+    if len(things) != len(ISEKAI_PARTS):
+        raise SystemExit(f'isekai-E: found {len(things)} things, expected {len(ISEKAI_PARTS)}')
+    for key, img in zip(ISEKAI_PARTS, things):
+        save(f'br_isekai_{key}', despill(img.crop(solid_bbox(img)), 6), manifest)
+    bins = [(f'br_isekai_bin_{s}', s in ('herb', 'sprinkles')) for s in ISEKAI_BINS]
+    for sheet, keys in (('F', [(f'br_isekai_tray_{i}', False) for i in range(6)]), ('G', bins)):
+        got = cut.split_columns(cut.key_out(src(sheet)), min_gap=12, min_w=80)
+        if len(got) != len(keys):
+            raise SystemExit(f'isekai-{sheet}: found {len(got)} trays, expected {len(keys)}')
+        for (key, green), img in zip(keys, got):
+            save(key, despill(img.crop(solid_bbox(img)), 14 if green else 0), manifest)
+    got = cut.split_columns(glass_key(src('H')), min_gap=12, min_w=80)
+    if len(got) != len(ISEKAI_MACHINES):
+        raise SystemExit(f'isekai-H: found {len(got)} machines, expected {len(ISEKAI_MACHINES)}')
+    for key, img in zip(ISEKAI_MACHINES, got):
+        save(f'br_isekai_machine_{key}', img, manifest)
+    save_bg('br_isekai_bg', src('C'), 1600, manifest)
+    # two panels, one above the other, split by a green line
+    im = src('I')
+    plain = cut.green_excess(im).point(lambda v: 0 if v > 60 else 255)
+    for key, top in (('cut_ext_isekai', 0), ('cut_arrive_isekai', im.height // 2)):
+        x0, y0, x1, y1 = plain.crop((0, top, im.width, top + im.height // 2)).filter(ImageFilter.MinFilter(9)).getbbox()
+        save_bg(key, im.crop((x0 + 6, top + y0 + 6, x1 - 6, top + y1 - 6)), 1300, manifest)
+    with open(cut.MANIFEST, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(dict(sorted(manifest.items())), f, separators=(',', ':'))
+    print('isekai pictures written')
+
+
 if __name__ == '__main__':
     import sys
     if '--ice' in sys.argv:
@@ -403,5 +541,7 @@ if __name__ == '__main__':
         extra()
     elif '--rides' in sys.argv:
         rides()
+    elif '--isekai' in sys.argv:
+        isekai()
     else:
-        main(), ice(), extra(), rides()
+        main(), ice(), extra(), rides(), isekai()
