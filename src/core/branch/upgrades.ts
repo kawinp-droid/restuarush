@@ -10,7 +10,7 @@ import type { BranchSave } from './progress';
 export interface BranchUpgradeDef { id: string; maxLevel: number; baseCost: number; apply: (s: BranchStats, level: number) => void }
 
 /** A branch's prices are the main shop's times this. */
-export const BRANCH_COST_SCALE: Record<BranchId, number> = { beach: 20, kyoto: 25, rooftop: 30, amphawa: 35 };
+export const BRANCH_COST_SCALE: Record<BranchId, number> = { beach: 20, kyoto: 25, rooftop: 30, amphawa: 35, isekai: 40 };
 
 /** Main-shop base costs these copy: station speed, an extra plate, burn time, tip jar. */
 const SPEED = { max: 4, cost: 50 };

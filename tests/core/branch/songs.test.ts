@@ -6,6 +6,7 @@ describe('branch songs', () => {
   it('plays the branch mp3 when it is in the build, the usual bgm otherwise', () => {
     expect(branchSong('beach', true)).toBe('branch_beach.mp3');
     expect(branchSong('amphawa', true)).toBe('branch_amphawa.mp3');
+    expect(branchSongFile('isekai')).toBe('branch_isekai.mp3');
     expect(branchSong('kyoto', false)).toBe('bgm.mp3');
   });
 

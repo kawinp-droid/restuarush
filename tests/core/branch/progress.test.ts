@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCH_IDS } from '../../../src/core/branch/data';
-import { branchListOrder, buyBranch, parseBranches, seeIntro, setBranchStars, touchBranch } from '../../../src/core/branch/progress';
+import { branchListOrder, buyBranch, defaultBranch, parseBranches, seeIntro, setBranchStars, touchBranch } from '../../../src/core/branch/progress';
 import { contestUnlocked } from '../../../src/core/contest/progress';
 import { defaultSave, loadSave, SAVE_KEY } from '../../../src/core/save';
 import type { Stars } from '../../../src/core/types';
@@ -17,6 +17,20 @@ describe('branch progress', () => {
     s.branches.kyoto = { ...s.branches.kyoto, unlocked: true, stars: { 1: 3 }, upgrades: { plates: 1 } };
     const back = loadSave({ getItem: () => JSON.stringify(s) });
     expect(back.branches.kyoto).toMatchObject({ unlocked: true, stars: { 1: 3 }, upgrades: { plates: 1 } });
+  });
+
+  // the cloud save goes through the same loader (src/net/account.ts wraps its JSON in the same getItem)
+  it.each(['local', 'cloud'])('a save from before isekai (%s) opens with it locked and the rest unchanged', (from) => {
+    const s = defaultSave();
+    s.branches.beach = { ...s.branches.beach, unlocked: true, introSeen: true, stars: { 1: 3, 2: 2 }, upgrades: { plates: 1 }, tips: ['grill'] };
+    s.branches.amphawa = { ...s.branches.amphawa, unlocked: true, lastPlayedAt: 99 };
+    const old = JSON.parse(JSON.stringify(s)) as { branches: Record<string, unknown> };
+    delete old.branches.isekai;
+    const text = JSON.stringify(old);
+    const back = loadSave({ getItem: from === 'cloud' ? () => text : (k) => (k === SAVE_KEY ? text : null) });
+    expect(back.branches.isekai).toEqual(defaultBranch());
+    const { isekai: _new, ...rest } = back.branches;
+    expect(rest).toEqual(old.branches);
   });
 
   it('parseBranches ignores junk', () => {
@@ -64,7 +78,7 @@ describe('branch progress', () => {
   it('seeIntro and the list order', () => {
     const s = seeIntro(defaultSave(), 'rooftop');
     expect(s.branches.rooftop.introSeen).toBe(true);
-    expect(branchListOrder(s)).toEqual(['beach', 'kyoto', 'rooftop', 'amphawa']);
-    expect(branchListOrder(touchBranch(s, 'amphawa', 99))).toEqual(['amphawa', 'beach', 'kyoto', 'rooftop']);
+    expect(branchListOrder(s)).toEqual(['beach', 'kyoto', 'rooftop', 'amphawa', 'isekai']);
+    expect(branchListOrder(touchBranch(s, 'amphawa', 99))).toEqual(['amphawa', 'beach', 'kyoto', 'rooftop', 'isekai']);
   });
 });

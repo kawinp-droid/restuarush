@@ -1,5 +1,6 @@
 /**
- * The four branch shops (v0.6.0), from the user's docs in art-src/branches/*\/*_branch.md.
+ * The branch shops (v0.6.0), from the user's docs in art-src/branches/*\/*_branch.md; isekai from
+ * docs/superpowers/specs/2026-12-16-isekai-branch-design.md.
  *
  * A dish is 1–4 parts dropped on a plate in any order. A part comes from a station (cooked from an
  * input taken off a tray or out of a pot), straight off a tray, or out of a small pot on the counter.
@@ -9,8 +10,8 @@
  * (no flipping), a fryer/boiler gives portions, an oven bakes, a drink machine is tapped and fills by
  * itself, a case is taken from, and a blender blends once ice and one flavour are both dropped in.
  */
-export type BranchId = 'beach' | 'kyoto' | 'rooftop' | 'amphawa';
-export const BRANCH_IDS: readonly BranchId[] = ['beach', 'kyoto', 'rooftop', 'amphawa'];
+export type BranchId = 'beach' | 'kyoto' | 'rooftop' | 'amphawa' | 'isekai';
+export const BRANCH_IDS: readonly BranchId[] = ['beach', 'kyoto', 'rooftop', 'amphawa', 'isekai'];
 
 /** Ways to play: put on–take, load–take portions, bake, tap to fill, take from a case, ice + flavour to blend. */
 export type StationKind = 'grill' | 'batch' | 'oven' | 'fill' | 'shelf' | 'blend';
@@ -39,7 +40,7 @@ export interface PartDef {
   from: string;
   /** For a part a grill/oven/batch/blend station makes: the item loaded into it (a blender's flavour). */
   input?: string;
-  /** A whole drink out of the blender: drawn with its dish's picture. */
+  /** A whole drink (blended, or isekai's potions from the dispenser): drawn with its dish's picture. */
   dishPic?: boolean;
 }
 
@@ -48,7 +49,7 @@ export interface DishDef { id: string; parts: readonly string[]; price: number; 
 /** Where things are kept: per station id the bins along its front, and 'plates' for the sauce box. */
 export type Bins = Readonly<Record<string, readonly string[]>>;
 
-export type Gimmick = 'wave' | 'hot' | 'vip' | 'drift';
+export type Gimmick = 'wave' | 'hot' | 'vip' | 'drift' | 'guests';
 
 export interface BranchDef {
   id: BranchId;
@@ -66,7 +67,7 @@ export interface BranchDef {
   dishes: readonly DishDef[];
   /** The 9 dish ids in the order they open. */
   unlockOrder: readonly string[];
-  /** The four customers' picture keys. */
+  /** The customers' picture keys (four; isekai eight, in the order of its guests). */
   customers: readonly string[];
 }
 
@@ -96,7 +97,7 @@ const drink = (id: string, from: string, flavour: string): PartDef => ({ id, fro
 const dish = (id: string, parts: string[], flags: { hot?: boolean; quick?: boolean; work?: number } = {}): DishDef => ({
   id, parts, price: PART_PRICE * (flags.work ?? parts.length), hot: !!flags.hot, quick: !!flags.quick,
 });
-const custs = (b: BranchId): string[] => [1, 2, 3, 4].map((n) => `br_${b}_cust_${n}`);
+const custs = (b: BranchId, n = 4): string[] => Array.from({ length: n }, (_, i) => `br_${b}_cust_${i + 1}`);
 
 const beach: BranchDef = {
   id: 'beach', unlockLevel: 50, cost: 120000, gimmick: 'wave',
@@ -245,14 +246,49 @@ const amphawa: BranchDef = {
   customers: custs('amphawa'),
 };
 
+const isekai: BranchDef = {
+  id: 'isekai', unlockLevel: 250, cost: 300000, gimmick: 'guests',
+  stations: [
+    st('cauldron', 'batch', 0, ['isk_noodles']),
+    st('dragon', 'grill', 1, ['roast_meat', 'fried_egg', 'toast']),
+    st('mimic', 'oven', 2, ['bun']),
+    st('potion', 'fill', 3, ['red_potion', 'blue_potion']),
+  ],
+  parts: [
+    p('isk_noodles', 'cauldron', 'raw_noodles'), p('roast_meat', 'dragon', 'raw_meat'), p('fried_egg', 'dragon', 'dragon_egg'),
+    p('bun', 'mimic', 'raw_dough'), p('toast', 'dragon', 'raw_bread'), p('rice', 'tray'),
+    { id: 'red_potion', from: 'potion', dishPic: true }, { id: 'blue_potion', from: 'potion', dishPic: true },
+    p('curry_sauce', 'pot'), p('tomato_sauce', 'pot'), p('fish_cake', 'pot'), p('herb', 'pot'), p('honey_butter', 'pot'), p('sprinkles', 'pot'), p('jelly', 'pot'),
+  ],
+  trays: ['raw_noodles', 'raw_meat', 'dragon_egg', 'raw_dough', 'raw_bread', 'rice'],
+  bins: {
+    // the rice is ready to serve; its tray only stands beside the noodles
+    cauldron: ['raw_noodles', 'rice'], dragon: ['raw_meat', 'dragon_egg', 'raw_bread'], mimic: ['raw_dough'], potion: [],
+    plates: ['curry_sauce', 'tomato_sauce', 'fish_cake', 'herb', 'honey_butter', 'sprinkles', 'jelly'],
+  },
+  dishes: [
+    dish('red_potion', ['red_potion'], { quick: true, work: 2 }),
+    dish('bone_meat', ['roast_meat', 'herb']),
+    dish('honey_toast', ['toast', 'honey_butter']),
+    dish('slime_bun', ['bun', 'sprinkles']),
+    dish('guild_ramen', ['isk_noodles', 'fish_cake', 'fried_egg', 'herb'], { hot: true }),
+    dish('blue_potion', ['blue_potion'], { quick: true, work: 2 }),
+    dish('slime_jelly', ['jelly', 'sprinkles'], { quick: true }),
+    dish('hero_curry', ['rice', 'curry_sauce', 'roast_meat'], { hot: true }),
+    dish('dragon_omurice', ['rice', 'fried_egg', 'tomato_sauce']),
+  ],
+  unlockOrder: ['red_potion', 'bone_meat', 'honey_toast', 'slime_bun', 'guild_ramen', 'blue_potion', 'slime_jelly', 'hero_curry', 'dragon_omurice'],
+  customers: custs('isekai', 8),
+};
+
 /**
  * Dish prices per branch (the star targets follow, so stars stay as hard; only the coins grow).
- * Amphawa, the hardest to serve (boats drift past), pays the most: three quarters again.
+ * Amphawa (boats drift past) pays three quarters again; isekai, the last and dearest branch, double.
  */
-export const BRANCH_PRICE_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.75 };
+export const BRANCH_PRICE_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.75, isekai: 2 };
 const priced = (b: BranchDef): BranchDef => ({ ...b, dishes: b.dishes.map((d) => ({ ...d, price: d.price * BRANCH_PRICE_MULT[b.id] })) });
 
-export const BRANCHES: Record<BranchId, BranchDef> = { beach: priced(beach), kyoto: priced(kyoto), rooftop: priced(rooftop), amphawa: priced(amphawa) };
+export const BRANCHES: Record<BranchId, BranchDef> = { beach: priced(beach), kyoto: priced(kyoto), rooftop: priced(rooftop), amphawa: priced(amphawa), isekai: priced(isekai) };
 
 export const isBranchId = (v: unknown): v is BranchId => (BRANCH_IDS as readonly unknown[]).includes(v);
 
@@ -312,7 +348,8 @@ export function itemArt(b: BranchId, item: string): string {
   if (item === ICE) return ICE_ART.scoop;
   if (isPart(b, item)) return branchPart(b, item).dishPic ? `br_${b}_dish_${item}` : `br_${b}_part_${item}`;
   const tray = BRANCHES[b].trays.indexOf(item);
-  if (tray >= 0) return `br_${b}_tray_${tray}`;
+  // isekai's raw food has a picture of its own; the other branches show the whole tray
+  if (tray >= 0) return b === 'isekai' ? `br_${b}_raw_${item}` : `br_${b}_tray_${tray}`;
   const like = BRANCHES[b].potRaws?.[item];
   return like ? `br_${b}_part_${like}` : `br_${b}_part_${item}`;
 }

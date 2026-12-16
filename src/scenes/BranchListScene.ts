@@ -17,9 +17,9 @@ const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey
 const CARD_W = 290;
 const CARD_H = 430;
 /** A colour per branch for its card. */
-const TINT: Record<BranchId, number> = { beach: 0x2aa6c9, kyoto: 0xb8344a, rooftop: 0x3a3a7a, amphawa: 0x3f8f4a };
+const TINT: Record<BranchId, number> = { beach: 0x2aa6c9, kyoto: 0xb8344a, rooftop: 0x3a3a7a, amphawa: 0x3f8f4a, isekai: 0x7a48b8 };
 
-/** The four branches: locked (needs a main level), for sale, or open with its stars. */
+/** The branches: locked (needs a main level), for sale, or open with its stars. */
 export class BranchListScene extends Phaser.Scene {
   constructor() {
     super('BranchList');

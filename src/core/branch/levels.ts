@@ -19,17 +19,17 @@ export interface BranchLevelSpec {
 }
 
 /** The main-shop level whose patience and pace branch level 1 copies: later branches start harder. */
-export const BRANCH_START_EQUIV: Record<BranchId, number> = { beach: 30, kyoto: 34, rooftop: 37, amphawa: 40 };
+export const BRANCH_START_EQUIV: Record<BranchId, number> = { beach: 30, kyoto: 34, rooftop: 37, amphawa: 40, isekai: 44 };
 
 export const BRANCH_SECONDS = 60;
 /** Share of a level's possible takings that earns one star. */
 export const BRANCH_TARGET_RATIO = 0.75;
 /** Per branch: what its twist does to takings (VIP prices, hot tips) and to how much one pair of hands gets through. */
-export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 1.38, kyoto: 1.7, rooftop: 1.5, amphawa: 1 };
+export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 1.38, kyoto: 1.7, rooftop: 1.5, amphawa: 1, isekai: 1.5 };
 /** What customers pay over the dish price, tip and combo alike. The star target does not follow it. */
-export const BRANCH_PAY_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.1 };
+export const BRANCH_PAY_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.1, isekai: 1 };
 /** Amphawa's boats arrive oftener than the other branches' customers (the target is still set on the usual pace). */
-export const BRANCH_SPAWN_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 0.85 };
+export const BRANCH_SPAWN_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 0.85, isekai: 1 };
 /** Patience and the time between customers shrink by this share a level, down to the floors. */
 const STEP = 0.004;
 const PATIENCE_FLOOR = 0.85;

@@ -1,7 +1,7 @@
-import { BRANCHES, BRANCH_IDS, binArt, ICE, ICE_ART, machineArt, type BranchId } from '../core/branch/data';
+import { BRANCHES, BRANCH_IDS, binArt, ICE, ICE_ART, itemArt, machineArt, type BranchId } from '../core/branch/data';
 
-/** Pictures on each branch's `*_stations` sheet, in reading order (beach's first is its counter). */
-export const STATION_PICS: Record<BranchId, number> = { beach: 5, kyoto: 4, rooftop: 4, amphawa: 6 };
+/** Pictures on each branch's `*_stations` sheet, in reading order (beach's first is its counter); 0 = no such sheet. */
+export const STATION_PICS: Record<BranchId, number> = { beach: 5, kyoto: 4, rooftop: 4, amphawa: 6, isekai: 0 };
 export const MOODS = ['happy', 'wait1', 'wait2', 'angry'] as const;
 export type Mood = (typeof MOODS)[number];
 /** Amphawa's customer boats: tour boats (two orders aboard) and solo boats, each in three moods. */
@@ -28,6 +28,7 @@ export function branchArtKeys(b: BranchId): string[] {
     ...(d.stations.some((s) => s.kind === 'blend') ? [ICE_ART.bucket, ICE_ART.scoop] : []),
     ...Array.from({ length: STATION_PICS[b] }, (_, i) => `br_${b}_station_${i}`),
     ...d.trays.map((_, i) => `br_${b}_tray_${i}`),
+    ...d.trays.map((t) => itemArt(b, t)),
     ...Object.values(d.bins).flat().map((it) => binArt(b, it)),
     ...d.stations.map((s) => machineArt(b, s.id)),
     ...d.customers.flatMap((c) => MOODS.map((m) => `${c}_${m}`)),

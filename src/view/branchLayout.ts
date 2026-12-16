@@ -10,6 +10,7 @@ export const STANDS: Record<BranchId, readonly (readonly string[])[]> = {
   beach: [['softserve'], ['blender'], ['plates'], ['fryer'], ['grill']],
   kyoto: [['tea'], ['boiler'], ['takoyaki_pan'], ['plates'], ['charcoal']],
   rooftop: [['bar'], ['oven'], ['pasta'], ['steak_grill'], ['plates']],
+  isekai: [['potion'], ['mimic'], ['cauldron'], ['dragon'], ['plates']],
   amphawa: [['coconut_jar', 'dessert_case'], ['griddle'], ['boiler'], ['charcoal'], ['plates']],
 };
 

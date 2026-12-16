@@ -65,7 +65,7 @@ const COUNTER_OF: Record<StationDef['kind'], { art: string; color: number }> = {
   shelf: { art: 'counter_wood', color: 0xd99a62 },
 };
 /** The kitchen floor takes a colour of its branch. */
-const FLOOR_TINT: Record<BranchId, number> = { beach: 0xffe6c2, kyoto: 0xe8d6c8, rooftop: 0xc4bcdc, amphawa: 0xd6ecc8 };
+const FLOOR_TINT: Record<BranchId, number> = { beach: 0xffe6c2, kyoto: 0xe8d6c8, rooftop: 0xc4bcdc, amphawa: 0xd6ecc8, isekai: 0xd9ccec };
 
 interface SlotView { st: StationDef; i: number; x: number; y: number; r: number; sig: string; pic: Obj | null; ring: Phaser.GameObjects.Graphics }
 interface PlateView { x: number; y: number; w: number; sig: string; layer: Phaser.GameObjects.Container; steam: Phaser.GameObjects.Text }

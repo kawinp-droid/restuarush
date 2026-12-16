@@ -35,11 +35,11 @@ describe('branch level specs', () => {
   });
 
   it('later branches start a little harder', () => {
-    expect(BRANCH_START_EQUIV).toEqual({ beach: 30, kyoto: 34, rooftop: 37, amphawa: 40 });
+    expect(BRANCH_START_EQUIV).toEqual({ beach: 30, kyoto: 34, rooftop: 37, amphawa: 40, isekai: 44 });
   });
 
   it('Amphawa: boats come oftener, and its star target is the branch\'s lowest multiplier', () => {
-    expect(BRANCH_SPAWN_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 0.85 });
+    expect(BRANCH_SPAWN_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 0.85, isekai: 1 });
     expect(BRANCH_TARGET_MULT.amphawa).toBeLessThan(BRANCH_TARGET_MULT.beach);
   });
 

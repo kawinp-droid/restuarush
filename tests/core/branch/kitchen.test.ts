@@ -254,7 +254,7 @@ describe('boss and the end', () => {
 
 describe('branch pay', () => {
   it('amphawa pays 10% more than the dish price, and its star target does not follow', () => {
-    expect(BRANCH_PAY_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.1 });
+    expect(BRANCH_PAY_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.1, isekai: 1 });
     const paid = (b: 'beach' | 'amphawa', kind: Order['kind'] = 'normal'): number => {
       const k = quiet(3, b);
       if (kind === 'boss') k.boss = { phase: 'here', total: 2 } as Kitchen['boss'];

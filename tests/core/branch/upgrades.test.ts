@@ -17,7 +17,7 @@ describe('branch upgrades', () => {
   });
 
   it('costs scale with the branch', () => {
-    expect(BRANCH_COST_SCALE).toEqual({ beach: 20, kyoto: 25, rooftop: 30, amphawa: 35 });
+    expect(BRANCH_COST_SCALE).toEqual({ beach: 20, kyoto: 25, rooftop: 30, amphawa: 35, isekai: 40 });
     expect(branchUpgradeCost('kyoto', 'plates', 0)! / branchUpgradeCost('beach', 'plates', 0)!).toBeCloseTo(25 / 20, 1);
     expect(branchDecorCost('amphawa', 'lamp_1')).toBe(decorDef('lamp_1').cost * 35);
   });

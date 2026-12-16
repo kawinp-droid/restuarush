@@ -9,13 +9,16 @@ import type { BranchLevelSpec } from './levels';
  * - beach: a wave of 3–4 tourists mid-round, all after cooling drinks and soft serve,
  * - kyoto: a hot dish served while it still steams earns a tip,
  * - rooftop: VIP prices, shorter patience, the critic twice as often, mistakes cost coins,
- * - amphawa: customers drift by on boats left to right at one steady speed for every boat, and leave off the right edge.
+ * - amphawa: customers drift by on boats left to right at one steady speed for every boat, and leave off the right edge,
+ * - isekai: every customer has a quirk of their own (isekai/guests.ts). `blessed`: the next order to
+ *   arrive tips double; `due`: characters met for the first time, still to visit this round.
  */
 export type GimmickState =
   | { kind: 'wave'; at: number; warned: boolean; done: boolean }
   | { kind: 'hot' }
   | { kind: 'vip' }
-  | { kind: 'drift' };
+  | { kind: 'drift' }
+  | { kind: 'guests'; blessed: boolean; due: string[] };
 
 export const WAVE_FROM = 0.4;
 export const WAVE_TO = 0.6;
@@ -62,6 +65,7 @@ export function createGimmick(b: BranchDef, spec: BranchLevelSpec, seed: number)
     case 'hot': return { kind: 'hot' };
     case 'vip': return { kind: 'vip' };
     case 'drift': return { kind: 'drift' };
+    case 'guests': return { kind: 'guests', blessed: false, due: [] };
   }
 }
 

@@ -5,11 +5,11 @@ import { branchLevelSpec } from '../../../src/core/branch/levels';
 describe('branch data', () => {
   it('gates and prices come from the user docs', () => {
     expect(BRANCH_IDS.map((b) => [BRANCHES[b].unlockLevel, BRANCHES[b].cost]))
-      .toEqual([[50, 120000], [100, 150000], [150, 200000], [200, 250000]]);
+      .toEqual([[50, 120000], [100, 150000], [150, 200000], [200, 250000], [250, 300000]]);
   });
 
-  it('Amphawa, the hardest branch, pays the most per part, by three quarters again', () => {
-    expect(BRANCH_PRICE_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.75 });
+  it('Amphawa pays three quarters again per part, isekai double', () => {
+    expect(BRANCH_PRICE_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.75, isekai: 2 });
     expect(branchDish('amphawa', 'moo_satay').price).toBe(PART_PRICE * 2 * 1.75);
     expect(branchDish('beach', 'fish_chips').price).toBe(PART_PRICE * 3);
   });
@@ -90,11 +90,11 @@ describe('branch data', () => {
     const keys = d.dishes.map((x) => [...x.parts].sort().join('+'));
     expect(new Set(keys).size).toBe(keys.length);
     for (const s of d.stations) expect(s.pic).toBeGreaterThanOrEqual(0);
-    expect(d.customers).toHaveLength(4);
+    expect(d.customers).toHaveLength(b === 'isekai' ? 8 : 4);
   });
 
   it('gimmicks and dish flags', () => {
-    expect(BRANCH_IDS.map((b) => BRANCHES[b].gimmick)).toEqual(['wave', 'hot', 'vip', 'drift']);
+    expect(BRANCH_IDS.map((b) => BRANCHES[b].gimmick)).toEqual(['wave', 'hot', 'vip', 'drift', 'guests']);
     expect(BRANCHES.beach.dishes.filter((x) => x.quick).length).toBeGreaterThanOrEqual(4);
     expect(BRANCHES.kyoto.dishes.filter((x) => x.hot).map((x) => x.id)).toEqual(expect.arrayContaining(['tonkotsu_ramen', 'yakitori', 'unadon', 'takoyaki']));
   });
@@ -106,6 +106,14 @@ describe('branch data', () => {
     expect(itemArt('beach', 'mango_smoothie')).toBe('br_beach_dish_mango_smoothie');
     expect(itemArt('rooftop', ICE)).toBe('br_ice');
     expect(itemArt('rooftop', 'red_syrup')).toBe('br_rooftop_part_red_syrup');
+    expect(itemArt('isekai', 'raw_meat')).toBe('br_isekai_raw_raw_meat');
+    expect(itemArt('isekai', 'rice')).toBe('br_isekai_part_rice');
+    expect(itemArt('isekai', 'red_potion')).toBe('br_isekai_dish_red_potion');
+  });
+
+  it('isekai unlocks its dishes at the levels in the design', () => {
+    const at = (id: string) => Array.from({ length: 30 }, (_, i) => i + 1).find((l) => branchLevelSpec('isekai', l).menu.includes(id));
+    expect(BRANCHES.isekai.unlockOrder.map(at)).toEqual([1, 1, 1, 4, 7, 10, 13, 16, 19]);
   });
 
   it('lookups throw on unknown ids', () => {

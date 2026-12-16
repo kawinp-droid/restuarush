@@ -72,17 +72,21 @@ function branchOpening(b: BranchId): Shot[] {
     rooftop: { layers: [{ key: 'critic_ok', from: { x: 1500, y: 420 }, to: { x: 860, y: 420 }, w: 230, h: 300 }, ...counter(b)], fx: ['shake'] },
     // boats drift in along the canal, left to right as in the kitchen (their bows point right), the leader first
     amphawa: { layers: [...[0, 1].flatMap((i) => byBoat(i, { x: -760 + i * 460, y: 390 }, { x: 560 + i * 460, y: 390 }, (1 - i) * 0.4, 1.2)), ...counter(b)], fx: ['confetti'] },
+    // a knight in a dented pot, a magical girl and the part-time demon lord, all at the counter
+    isekai: { layers: [...[2, 3, 8].map((n, i) => ({ key: `br_isekai_cust_${n}_happy`, from: { x: 1500 + i * 80, y: 410 }, to: { x: 560 + i * 230, y: 410 }, w: 230, h: 290, delay: i * 0.2 })), ...counter(b)], fx: ['confetti'] },
   };
   // the first customer: one person comes up to the counter (by boat at Amphawa), as big as the rooftop's critic
   const first: Layer[] = b === 'amphawa'
     ? [{ key: 'br_amphawa_guest_1_ok', from: { x: -300, y: 384 }, to: { x: 800, y: 384 }, w: 480, h: 224 }, ...counter(b)]
     : [{ key: `${BRANCHES[b].customers[0]}_happy`, from: { x: 1450, y: 420 }, to: { x: 800, y: 420 }, w: 230, h: 300 }, ...counter(b)];
+  // isekai's two opening pictures tell their own story (the lorry, the waking up): other words, nobody in front
+  const own = b === 'isekai';
   return [
-    { bg: `cut_ext_${b}`, layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: 'branch.cut.ext' }, sec: 3 },
+    { bg: `cut_ext_${b}`, layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: own ? 'branch.cut.ext.isekai' : 'branch.cut.ext' }, sec: 3 },
     {
       bg: `cut_arrive_${b}`,
-      layers: [{ key: 'cut_player_suitcase', from: { x: -200, y: 450 }, to: { x: 420, y: 450 }, w: 260, h: 380 }],
-      say: { who: '', textKey: 'branch.cut.arrive' },
+      layers: own ? [] : [{ key: 'cut_player_suitcase', from: { x: -200, y: 450 }, to: { x: 420, y: 450 }, w: 260, h: 380 }],
+      say: { who: '', textKey: own ? 'branch.cut.arrive.isekai' : 'branch.cut.arrive' },
       sec: 3,
     },
     {

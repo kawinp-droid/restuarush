@@ -397,7 +397,7 @@ def rides():
 
 # The isekai branch (art-request-19). Grid orders are in docs/art-request-19-isekai.md.
 ISEKAI_PARTS = ['raw_raw_noodles', 'raw_raw_meat', 'raw_dragon_egg', 'raw_raw_dough', 'raw_raw_bread', 'part_rice',
-                'part_noodles', 'part_roast_meat', 'part_fried_egg', 'part_bun', 'part_toast', 'part_curry_sauce',
+                'part_isk_noodles', 'part_roast_meat', 'part_fried_egg', 'part_bun', 'part_toast', 'part_curry_sauce',
                 'part_tomato_sauce', 'part_fish_cake', 'part_herb', 'part_honey_butter', 'part_sprinkles', 'part_jelly']
 ISEKAI_DISHES = ['guild_ramen', 'bone_meat', 'hero_curry', 'dragon_omurice', 'honey_toast', 'slime_bun', 'red_potion', 'blue_potion', 'slime_jelly']
 ISEKAI_BINS = ['curry_sauce', 'tomato_sauce', 'fish_cake', 'herb', 'honey_butter', 'sprinkles', 'jelly']
