@@ -501,7 +501,8 @@ def isekai():
     dishes.paste(glass_key(d.crop((0, third, d.width, d.height)), [(d.width * 2 // 3, 0, d.width, d.height)]), (0, third))
     for key, img in zip(ISEKAI_DISHES, cells(dishes, 3, 3)):
         save(f'br_isekai_dish_{key}', no_slivers(despill(img, 6)), manifest)
-    food = split_rows(cut.key_out(src('E')), min_gap=12)
+    # split_rows hands back the lowest row first; the list above reads from the top
+    food = list(reversed(split_rows(cut.key_out(src('E')), min_gap=12)))
     if len(food) != 3:
         raise SystemExit(f'isekai-E: found {len(food)} rows, expected 3')
     things = [x for row in food for x in cut.split_columns(row, min_gap=20, min_w=120)]
