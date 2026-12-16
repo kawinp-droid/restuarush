@@ -28,6 +28,7 @@ import { BossIntro } from '../view/bossIntro';
 import { BoatAct } from '../view/introAct';
 import { FadeAct, type ActBody } from '../view/isekai/act';
 import { ninjaIntro } from '../view/isekai/ninjaIntro';
+import { slimeIntro } from '../view/isekai/slimeIntro';
 import { ShowStage } from '../view/isekai/showStage';
 import { place as showPlace, pose as showPose, restless as showRestless, showBar, SHOW_ART, type Flash as ShowFlash } from '../view/isekai/showView';
 import { branchLayout, type Bin, type BranchGeo, type BranchLayout } from '../view/branchLayout';
@@ -1124,7 +1125,7 @@ export class BranchScene extends Phaser.Scene {
     this.addOrder(o.id);
     const v = this.orders.get(o.id)!;
     this.tweens.killTweensOf(v.c);
-    v.c.setAlpha(show.name === 'ninja' ? 0 : 1).setY(0);
+    v.c.setAlpha(show.name === 'ninja' || show.name === 'slime' ? 0 : 1).setY(0);
     v.bubble.setVisible(false);
     v.patience.setVisible(false);
     this.pauseBtn.setVisible(false);
@@ -1141,6 +1142,7 @@ export class BranchScene extends Phaser.Scene {
       y: this.stage.aimY(p),
       fx: this.fx,
       puffSound: () => isekaiSfx('smoke'),
+      squelchSound: () => isekaiSfx('squelch'),
     };
     const texts = { title: say('title'), name: say('name'), quote: say('quote'), hint: say('hint'), skip: tx('branch.boss.skip') };
     const short = getSave().branches[this.b].tips.includes(id);
@@ -1158,14 +1160,16 @@ export class BranchScene extends Phaser.Scene {
     };
     this.intro = show.name === 'ninja'
       ? ninjaIntro(this, ctx, texts, short, done)
-      : new BossIntro(this, {
-          act: new FadeAct(ctx),
-          art: `br_isekai_boss_${SHOW_ART[show.name]}_${show.name === 'dragon' ? 'menu' : show.name === 'pirates' ? 'in' : 'bounce'}`,
-          boss: show.name,
-          texts,
-          short,
-          done,
-        });
+      : show.name === 'slime'
+        ? slimeIntro(this, ctx, texts, short, done)
+        : new BossIntro(this, {
+            act: new FadeAct(ctx),
+            art: `br_isekai_boss_${SHOW_ART[show.name]}_${show.name === 'dragon' ? 'menu' : show.name === 'pirates' ? 'in' : 'bounce'}`,
+            boss: show.name,
+            texts,
+            short,
+            done,
+          });
     this.draw();
     this.intro.update(0);
     return true;
@@ -1281,18 +1285,23 @@ export class BranchScene extends Phaser.Scene {
           break;
         case 'bossHungry': sfx('angry'); this.bossFeels(e.orderId, 'angry'); break;
         case 'show': {
-          // smoke over the whole cast, then the new bodies in it (a split, or the smoke clearing on a phase)
+          // smoke over the whole cast, then the new bodies in it (a split, the goblins or the change into a man)
           const at = new Map<number, number>();
           if (this.fx) for (const v of this.orders.values()) if (this.inShow(v.o)) at.set(v.o.id, v.c.x);
           this.syncShow();
           if (this.fx) {
             const done = new Set<number>();
             for (const v of this.orders.values()) {
-              if (this.inShow(v.o) && !done.has(v.o.id)) { this.fx.puff({ x: v.c.x, y: this.g.custY }, `show-${v.o.id}`); done.add(v.o.id); }
+              if (this.inShow(v.o) && !done.has(v.o.id)) {
+                // the king changes in a flash of light; everyone else comes or goes in smoke
+                if (e.what === 'transform' && v.o.cast?.role === 'boss') this.fx.shine({ x: v.c.x, y: this.g.custY - 37 }, `show-${v.o.id}`);
+                else this.fx.puff({ x: v.c.x, y: this.g.custY }, `show-${v.o.id}`);
+                done.add(v.o.id);
+              }
             }
             for (const [id, x] of at) if (!done.has(id)) this.fx.puff({ x, y: this.g.custY }, `show-${id}`);
           }
-          isekaiSfx('smoke');
+          isekaiSfx(e.what === 'transform' ? 'morph' : e.what === 'summon' || this.k.show?.name === 'slime' ? 'squelch' : 'smoke');
           break;
         }
         case 'ready':

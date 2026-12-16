@@ -108,7 +108,7 @@ export type KitchenEvent =
   | { type: 'hotTip'; orderId: number; coins: number }
   | { type: 'guest'; what: GuestMoment; orderId: number }
   /** Isekai boss level: a turn in the story, for the screen to draw. */
-  | { type: 'show'; what: 'phase' | 'split'; orderId: number }
+  | { type: 'show'; what: 'phase' | 'split' | 'summon' | 'transform'; orderId: number }
   | { type: 'end'; coins: number; stars: Stars };
 
 export interface Kitchen {

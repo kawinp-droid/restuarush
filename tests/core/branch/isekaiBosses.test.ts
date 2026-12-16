@@ -158,3 +158,76 @@ describe('the ninja', () => {
     expect(real).toMatchObject({ spot: 2, dishes: ['guild_ramen'], cast: { role: 'boss', full: false } });
   });
 });
+
+describe('the slime king', () => {
+  it('comes alone first, then sends for two goblins, then stands as a man with four friends', () => {
+    const k = opened(20);
+    expect(k.orders).toHaveLength(1);
+    expect(k.orders[0]).toMatchObject({ who: 'br_isekai_boss_slime', spot: 2, cast: { role: 'boss', full: false } });
+    expect(k.spec.menu).toContain(k.orders[0].dishes[0]);
+
+    const ev: KitchenEvent[] = [];
+    ev.push(...give(k, k.orders[0]));
+    expect(k.show).toMatchObject({ phase: 2, served: 1 });
+    ev.push(...run(k, PHASE_SEC + TICK));
+
+    const king = k.orders.find((o) => o.cast!.role === 'boss')!;
+    const goblins = k.orders.filter((o) => o !== king);
+    expect(goblins.map((o) => o.who).sort()).toEqual(['br_isekai_boss_crew_elder', 'br_isekai_boss_crew_goblin']);
+    expect(king).toMatchObject({ dishes: [], cast: { role: 'boss', full: true } });
+    expect(hungry(k)).toHaveLength(2);
+    expect(new Set(goblins.map((o) => o.dishes[0])).size).toBe(2);
+
+    for (const o of [...goblins]) ev.push(...give(k, o));
+    ev.push(...run(k, PHASE_SEC + TICK));
+
+    expect(k.show).toMatchObject({ phase: 3, served: 3, total: 8 });
+    expect(k.orders).toHaveLength(5);
+    expect(hungry(k)).toHaveLength(5);
+    expect(new Set(k.orders.map((o) => o.dishes[0])).size).toBe(5);
+    expect(new Set(k.orders.map((o) => o.spot)).size).toBe(5);
+    expect(k.orders.filter((o) => o.cast!.role === 'crew').map((o) => o.who).sort()).toEqual([
+      'br_isekai_boss_crew_mage', 'br_isekai_boss_crew_ogre', 'br_isekai_boss_crew_pink', 'br_isekai_boss_crew_shade',
+    ]);
+    expect(k.orders.some((o) => o.who.includes('goblin'))).toBe(false);
+
+    for (const o of [...k.orders]) ev.push(...give(k, o));
+    expect(k.show).toMatchObject({ served: 8, total: 8 });
+    expect(ev.filter((e) => e.type === 'bossFull')).toHaveLength(1);
+    ev.push(...run(k, 5));
+    expect(starsAtEnd(ev)).toBeGreaterThanOrEqual(1);
+    expect(k.time).toBeLessThan(k.seconds);
+  });
+
+  it('never orders the same dish twice in one phase, whatever the seed', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const k = opened(20, seed);
+      for (let safety = 0; safety < 12; safety++) {
+        const want = hungry(k).map((o) => o.dishes[0]);
+        expect(new Set(want).size, `seed ${seed} phase ${k.show!.phase}`).toBe(want.length);
+        if (want.length === 0) break;
+        for (const o of hungry(k)) give(k, o);
+        run(k, PHASE_SEC + TICK);
+        if (k.boss!.phase === 'full') break;
+      }
+      expect(k.show).toMatchObject({ served: 8, total: 8 });
+    }
+  });
+
+  it('the goblins stay seated while they eat, and are gone once the king stands as a man', () => {
+    const k = opened(20);
+    give(k, k.orders[0]);
+    run(k, PHASE_SEC + TICK);
+    const [g1] = k.orders.filter((o) => o.cast!.role !== 'boss');
+    give(k, g1);
+    run(k, 3);
+    expect(k.orders).toContain(g1);
+    expect(g1.cast!.full).toBe(true);
+    const [g2] = k.orders.filter((o) => o.cast!.role !== 'boss' && o !== g1);
+    give(k, g2);
+    run(k, PHASE_SEC + TICK);
+    expect(k.orders).not.toContain(g1);
+    expect(k.orders).not.toContain(g2);
+    expect(k.show!.phase).toBe(3);
+  });
+});

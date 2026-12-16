@@ -3,7 +3,7 @@ import { branchEn, branchTh } from '../../src/i18nBranch';
 import raster from '../../src/rasterArt.json';
 import { branchArtKeys } from '../../src/view/branchArtKeys';
 import { actAt, introFrame } from '../../src/view/introTimeline';
-import { ninjaFrame } from '../../src/view/isekai/act';
+import { ninjaFrame, slimeFrame } from '../../src/view/isekai/act';
 import { place, pose, restless, showBar, showCenterY, type Seen } from '../../src/view/isekai/showView';
 
 const R = raster as Record<string, { w: number; h: number }>;
@@ -49,7 +49,10 @@ describe('the inn\'s boss levels on screen', () => {
 
   it('every pose of every boss is a picture the branch loads', () => {
     const keys = branchArtKeys('isekai');
-    for (const who of ['ninja_seal', 'slime_human', 'dragon_fall', 'captain_in', 'crew_8', 'crew_mage', 'boat_crewed']) expect(keys).toContain(`br_isekai_boss_${who}`);
+    for (const who of [
+      'ninja_seal', 'slime_human', 'dragon_fall', 'captain_in', 'crew_8', 'crew_mage', 'boat_crewed',
+      'slime_bounce', 'slime_order', 'crew_goblin', 'crew_elder', 'crew_ogre', 'crew_pink', 'crew_shade',
+    ]) expect(keys).toContain(`br_isekai_boss_${who}`);
     for (const k of keys.filter((x) => x.startsWith('br_isekai_boss_'))) expect(R[k], k).toBeTruthy();
   });
 
@@ -68,6 +71,38 @@ describe('the inn\'s boss levels on screen', () => {
     expect(ninjaFrame(0.3).seal).toBe(true);
     expect(ninjaFrame(0.6)).toMatchObject({ alpha: 1, seal: false });
     expect(ninjaFrame(1).alpha).toBe(1);
+  });
+
+  it('the slime entrance: hops in from the left and squashes on the ground', () => {
+    expect(slimeFrame(0)).toMatchObject({ alpha: 0, travel: 0, lift: 0 });
+    const air = slimeFrame(0.5 / 3);
+    expect(air.lift).toBeGreaterThan(50);
+    expect(air.scaleX).toBeLessThan(1);
+    expect(air.scaleY).toBeGreaterThan(1);
+    const land = slimeFrame(0.34);
+    expect(land.lift).toBeLessThan(10);
+    expect(land.scaleX).toBeGreaterThan(1);
+    expect(land.scaleY).toBeLessThan(1);
+    expect(slimeFrame(1)).toEqual({ alpha: 1, travel: 1, lift: 0, scaleX: 1, scaleY: 1, hop: 3 });
+  });
+
+  it('the slime king sits in the middle and his friends fill the five seats', () => {
+    const at = [0, 1, 2, 3, 4].map((s) => place('slime', s, s === 2 ? 'boss' : 'crew'));
+    expect(at[2].x).toBe(640);
+    for (let i = 1; i < 5; i++) expect(at[i].x - at[i - 1].x).toBeGreaterThanOrEqual(at[i].w);
+    expect(at[0].x - at[0].w / 2).toBeGreaterThan(0);
+    expect(at[4].x + at[4].w / 2).toBeLessThan(1280);
+  });
+
+  it('the slime looks the way it feels, and stands as a man from the last phase', () => {
+    expect(pose(show('slime'), guest(), null)).toBe('ok');
+    expect(pose(show('slime'), guest({ patience: 2 }), null)).toBe('angry');
+    expect(pose(show('slime'), guest(), 'eat')).toBe('eat');
+    expect(pose(show('slime'), guest(), 'order')).toBe('order');
+    // still a slime while the smoke of the change hangs over the counter
+    expect(pose(show('slime', { phase: 3, pause: 1 }), guest(), null)).toBe('ok');
+    expect(pose(show('slime', { phase: 3 }), guest(), null)).toBe('human');
+    expect(pose(show('slime', { phase: 3, ending: true }), guest({ dishes: [], full: true }), null)).toBe('human');
   });
 
   it('the bar sits under the menu, and the picture ends at the counter', () => {

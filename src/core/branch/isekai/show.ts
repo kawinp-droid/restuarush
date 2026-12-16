@@ -6,6 +6,7 @@ import { newOrder, patienceFor, payout, type Kitchen, type KitchenEvent, type Or
 import type { BranchLevelSpec } from '../levels';
 import { onLoop, SHOW_OF, SHOW_PATIENCE, SHOW_PAY, SHOW_TARGET, type ShowName } from './bossNumbers';
 import { ninja } from './ninja';
+import { slime } from './slime';
 
 /**
  * A boss level of the isekai inn is a show: the boss and whoever he brings sit at the counter,
@@ -45,7 +46,7 @@ export interface BossPlay {
 export const PHASE_SEC = 1.5;
 export const ENDING_SEC = 1.8;
 
-const PLAYS: Partial<Record<ShowName, BossPlay>> = { ninja };
+const PLAYS: Partial<Record<ShowName, BossPlay>> = { ninja, slime };
 const playOf = (name: ShowName): BossPlay => PLAYS[name] ?? ninja;
 
 export const showName = (spec: Pick<BranchLevelSpec, 'branch' | 'boss'>): ShowName | null => (spec.branch === 'isekai' && spec.boss ? SHOW_OF[spec.boss as BossKind] : null);
