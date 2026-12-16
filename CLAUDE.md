@@ -22,6 +22,7 @@ Restuarush is a Thai mobile cooking game, a gift for the owner's partner. It is 
 - For any change that shows in the game, send iPhone 13 landscape screenshots (844x390, deviceScaleFactor 2).
 - Restate a terse design request as a picture before shipping it. Twice a short request was misread and went live wrong.
 - **Every Playwright script must route-abort `'**/*supabase.co/**'`.** The bare `'**/supabase.co/**'` misses the project subdomain, and test shops then appear on the public ranking.
+- Every test browser starts muted (`--mute-audio`): even a headless one plays through the owner's speakers.
 - For offline dev, `.env.development.local` has `VITE_OFFLINE=1`. Scripts drive the game through `window.__game`.
 - Put screenshot output in `.superpowers/` or `screenshots/`; both are git-ignored.
 

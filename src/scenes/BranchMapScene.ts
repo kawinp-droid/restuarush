@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bossRule } from '../core/branch/bosses';
 import type { BranchId } from '../core/branch/data';
 import { branchLevelSpec } from '../core/branch/levels';
 import { branchOpenLevel } from '../core/branch/progress';
@@ -73,6 +74,9 @@ export class BranchMapScene extends Phaser.Scene {
   private showRules(level: number): void {
     const spec = branchLevelSpec(this.b, level);
     const boss = spec.boss !== null;
+    // a branch's own boss takes a line of his own: the rows above it move up
+    const own = spec.boss && bossRule(this.b, spec.boss);
+    const up = own ? 36 : 0;
     const best = getSave().branches[this.b].stars[level] ?? 0;
     const layer = this.add.container(0, 0).setDepth(200);
     const dim = this.add.rectangle(FULL.x, FULL.y, FULL.w, FULL.h, 0x000000, 0.55).setOrigin(0).setInteractive();
@@ -86,16 +90,19 @@ export class BranchMapScene extends Phaser.Scene {
       [3, tx('branch.rules.three')],
     ];
     const rowObjs = rows.flatMap(([n, line], i) => {
-      const y = H / 2 - 138 + i * 44;
+      const y = H / 2 - 138 - up + i * 44;
       const objs: Phaser.GameObjects.GameObject[] = [];
       for (let k = 0; k < 3; k++) objs.push(this.add.image(W / 2 - 350 + k * 36, y, k < n ? 'star_on' : 'star_off').setDisplaySize(34, 34).setAlpha(k < n ? 1 : 0.35));
       objs.push(text(this, W / 2 - 258, y, line, 29, best >= n ? TXT.good : '#ffffff', true).setOrigin(0, 0.5));
       if (best >= n) objs.push(text(this, W / 2 + 380, y, '✓', 36, TXT.good, true));
       return objs;
     });
-    layer.add([dim, panel(this, W / 2, H / 2, 860, 520),
-      text(this, W / 2, H / 2 - 200, tx('branch.rules.title', { name, n: level }), 42, boss ? TXT.gold : '#ffffff', true),
-      ...(boss ? [this.add.image(W / 2 + 340, H / 2 - 180, `boss_${spec.boss}_ok`).setScale(0.35)] : []),
+    layer.add([dim, panel(this, W / 2, H / 2 - up / 2, 860, 520 + up),
+      text(this, W / 2, H / 2 - 200 - up, tx('branch.rules.title', { name, n: level }), 42, boss ? TXT.gold : '#ffffff', true),
+      ...(own ? [
+        this.add.image(W / 2 + 340, H / 2 - 290, `br_${this.b}_boss_${own.name}_ok`).setScale(0.28),
+        text(this, W / 2, H / 2 - 44, `${tx(`branch.boss.${own.name}.name`)}: ${tx(`branch.boss.${own.name}.hint`)}`, 27, TXT.pink, true),
+      ] : boss ? [this.add.image(W / 2 + 340, H / 2 - 180, `boss_${spec.boss}_ok`).setScale(0.35)] : []),
       ...rowObjs,
       text(this, W / 2, H / 2 + 8, tx('branch.rules.menu', { list: menu }), 24, TXT.soft, true).setWordWrapWidth(780).setAlign('center'),
     ]);
