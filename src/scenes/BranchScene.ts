@@ -5,10 +5,10 @@ import { BoatLanes, LANES } from '../view/boatLanes';
 import { BossRow, bubbleRow, menuCard, pairMenuX } from '../view/bubbleRow';
 import { bossRule, type BranchBossRule } from '../core/branch/bosses';
 import { DRIFT_DROP_PAD, DRIFT_END_X, DRIFT_START_X, DRIFT_TRAVEL_MULT } from '../core/branch/gimmicks';
-import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, type GuideAt } from '../core/branch/guide';
+import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, restoreKitchen, snapKitchen, type GuideAt, type KitchenSnap } from '../core/branch/guide';
 import {
   abandonRound, addToPlate, binPlate, blendTakes, boatMates, createKitchen, dishOfParts, load, moorBoss, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
-  PLATE_MAX, type BranchStats, type Kitchen, type KitchenEvent, type Order,
+  PLATE_MAX, type Kitchen, type KitchenEvent, type Order,
 } from '../core/branch/kitchen';
 import { branchLevelSpec } from '../core/branch/levels';
 import { bossTipId, seeBranchTip, setBranchStars, touchBranch } from '../core/branch/progress';
@@ -37,12 +37,7 @@ const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey
 export interface BranchSceneData { branch: BranchId; level: number }
 
 /** A round's state before a mid-round tutorial replay, restored when the replay ends. */
-interface KitchenSnap {
-  orders: Order[]; stations: Kitchen['stations']; plates: Kitchen['plates']; stats: BranchStats;
-  coins: number; combo: number; lost: number; time: number; nextSpawnIn: number; nextOrderId: number;
-  criticAt: number | null; boss: Kitchen['boss']; gimmick: Kitchen['gimmick'];
-  fanTarget: string | null; fanBase: Record<string, number>;
-}
+type RoundSnap = KitchenSnap & { fanTarget: string | null; fanBase: Record<string, number> };
 
 type Obj = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
 
@@ -125,9 +120,9 @@ export class BranchScene extends Phaser.Scene {
   /** Hands-on first cook of new dishes, before the round (core/branch/guide). */
   /** Up-and-down positions of this branch (branchLayout). */
   private g!: BranchGeo;
-  private guide: { view: TutorialView; list: string[]; dish: string; orderId: number; done: () => void; ending: boolean; snap: KitchenSnap | null } | null = null;
+  private guide: { view: TutorialView; list: string[]; dish: string; orderId: number; done: () => void; ending: boolean; snap: RoundSnap | null } | null = null;
   private fanImg: Phaser.GameObjects.Image | null = null;
-  private fanGuide: { snap: KitchenSnap } | null = null;
+  private fanGuide: { snap: RoundSnap } | null = null;
   private fanGuideView: TutorialView | null = null;
   private lay!: BranchLayout;
   /** This level's boss, when the branch has its own (core/branch/bosses). */
@@ -832,7 +827,7 @@ export class BranchScene extends Phaser.Scene {
 
   // ---------------- first cook of a new dish ----------------
 
-  private startGuides(done: () => void, onlyDish?: string, snap?: KitchenSnap): void {
+  private startGuides(done: () => void, onlyDish?: string, snap?: RoundSnap): void {
     const list = onlyDish ? [onlyDish] : dishesToGuide(this.k.spec.menu, getSave().branches[this.b].tips);
     if (list.length === 0) {
       done();
@@ -850,7 +845,7 @@ export class BranchScene extends Phaser.Scene {
       g.view.destroy();
       const snap = g.snap;
       this.guide = null;
-      if (snap) this.restoreKitchen(snap);
+      if (snap) this.restoreRound(snap);
       else endPractice(this.k);
       this.draw();
       g.done();
@@ -873,25 +868,14 @@ export class BranchScene extends Phaser.Scene {
   }
 
   /** The round as it is now, to put back after a mid-round tutorial replay (the rng sequence is not rewound). */
-  private snapshotKitchen(): KitchenSnap {
-    const k = this.k;
-    const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
-    return {
-      orders: clone(k.orders), stations: clone(k.stations), plates: clone(k.plates), stats: clone(k.stats),
-      coins: k.coins, combo: k.combo, lost: k.lost, time: k.time, nextSpawnIn: k.nextSpawnIn,
-      nextOrderId: k.nextOrderId, criticAt: k.criticAt, boss: clone(k.boss), gimmick: clone(k.gimmick),
-      fanTarget: this.fanTarget, fanBase: { ...this.fanBase },
-    };
+  private snapRound(): RoundSnap {
+    return { ...snapKitchen(this.k), fanTarget: this.fanTarget, fanBase: { ...this.fanBase } };
   }
 
   /** Put the snapshotted round back and rebuild its order views where they were left. */
-  private restoreKitchen(s: KitchenSnap): void {
+  private restoreRound({ fanTarget, fanBase, ...kitchen }: RoundSnap): void {
     const k = this.k;
-    Object.assign(k, {
-      orders: s.orders, stations: s.stations, plates: s.plates, stats: s.stats,
-      coins: s.coins, combo: s.combo, lost: s.lost, time: s.time, nextSpawnIn: s.nextSpawnIn,
-      nextOrderId: s.nextOrderId, criticAt: s.criticAt, boss: s.boss, gimmick: s.gimmick,
-    });
+    restoreKitchen(k, kitchen);
     const at = new Map([...this.orders.values()].filter((v) => !v.leaving).map((v) => [v.o.id, v.c.x]));
     for (const v of this.orders.values()) v.c.destroy();
     this.orders.clear();
@@ -901,13 +885,13 @@ export class BranchScene extends Phaser.Scene {
       const x = at.get(o.id);
       if (v && x !== undefined) v.c.x = x;
     }
-    this.fanBase = { ...s.fanBase };
-    this.fanTarget = s.fanTarget;
+    this.fanBase = { ...fanBase };
+    this.fanTarget = fanTarget;
     if (this.fanImg) {
       this.fanTween?.stop();
       this.fanTween = null;
-      if (s.fanTarget) {
-        const stand = this.lay.stations.find((x) => x.st.id === s.fanTarget);
+      if (fanTarget) {
+        const stand = this.lay.stations.find((x) => x.st.id === fanTarget);
         if (stand) {
           this.fanImg.setPosition(stand.x + stand.w / 2, (this.g.machineTop + this.g.machineBottom) / 2);
           this.dropFan(this.fanImg);
@@ -920,7 +904,7 @@ export class BranchScene extends Phaser.Scene {
   /** Pause-menu replay: teach one dish hands-on, then put the round back exactly as it was. */
   private replayDish(dish: string): void {
     if (this.guide || this.fanGuide || this.finished || this.tipLayer) return;
-    const snap = this.snapshotKitchen();
+    const snap = this.snapRound();
     this.pauseLayer?.destroy();
     this.pauseLayer = null;
     this.startGuides(() => this.pause(t('game.paused')), dish, snap);
@@ -929,7 +913,7 @@ export class BranchScene extends Phaser.Scene {
   /** Pause-menu fan replay (fan owned only): show dragging the fan onto a stove, then put the round back. */
   private replayFan(): void {
     if (this.guide || this.fanGuide || this.finished || this.tipLayer || !this.fanImg) return;
-    const snap = this.snapshotKitchen();
+    const snap = this.snapRound();
     this.pauseLayer?.destroy();
     this.pauseLayer = null;
     this.fanGuide = { snap };
@@ -955,7 +939,7 @@ export class BranchScene extends Phaser.Scene {
     this.fanGuideView?.destroy();
     this.fanGuideView = null;
     const reopen = (): void => {
-      this.restoreKitchen(fg.snap);
+      this.restoreRound(fg.snap);
       this.draw();
       this.pause(t('game.paused'));
     };

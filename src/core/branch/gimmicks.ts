@@ -2,6 +2,7 @@ import { EPS } from '../config';
 import { createRng, pick, randInt } from '../rng';
 import { branchDish, type BranchDef } from './data';
 import { boatMates, dishOfParts, newOrder, settleHeldOrder, SPOTS, type Kitchen, type KitchenEvent, type Order } from './kitchen';
+import { guestsDue, type GuestId } from './isekai/guests';
 import type { BranchLevelSpec } from './levels';
 
 /**
@@ -18,7 +19,7 @@ export type GimmickState =
   | { kind: 'hot' }
   | { kind: 'vip' }
   | { kind: 'drift' }
-  | { kind: 'guests'; blessed: boolean; due: string[] };
+  | { kind: 'guests'; blessed: boolean; due: GuestId[] };
 
 export const WAVE_FROM = 0.4;
 export const WAVE_TO = 0.6;
@@ -65,7 +66,7 @@ export function createGimmick(b: BranchDef, spec: BranchLevelSpec, seed: number)
     case 'hot': return { kind: 'hot' };
     case 'vip': return { kind: 'vip' };
     case 'drift': return { kind: 'drift' };
-    case 'guests': return { kind: 'guests', blessed: false, due: [] };
+    case 'guests': return { kind: 'guests', blessed: false, due: guestsDue(spec.level) };
   }
 }
 

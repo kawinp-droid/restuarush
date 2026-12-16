@@ -8,6 +8,20 @@ import { newOrder, partsRuined, soloDish, type Kitchen, type Order } from './kit
  * something or ruins a plate is still shown the right next thing.
  */
 
+/** A round's state before a guide is replayed in the middle of it, to put back after (the rng is not rewound). */
+export type KitchenSnap = Pick<Kitchen,
+  'orders' | 'stations' | 'plates' | 'stats' | 'coins' | 'combo' | 'lost' | 'time' | 'nextSpawnIn' | 'nextOrderId' | 'criticAt' | 'boss' | 'gimmick'>;
+
+export function snapKitchen(k: Kitchen): KitchenSnap {
+  const { orders, stations, plates, stats, coins, combo, lost, time, nextSpawnIn, nextOrderId, criticAt, boss, gimmick } = k;
+  const snap: KitchenSnap = { orders, stations, plates, stats, coins, combo, lost, time, nextSpawnIn, nextOrderId, criticAt, boss, gimmick };
+  return JSON.parse(JSON.stringify(snap)) as KitchenSnap;
+}
+
+export function restoreKitchen(k: Kitchen, s: KitchenSnap): void {
+  Object.assign(k, s);
+}
+
 /** What the hand points at. */
 export type GuideAt =
   | { bin: string }

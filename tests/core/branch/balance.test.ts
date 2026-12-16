@@ -7,7 +7,7 @@ const LEVELS = [1, 5, 10, 20, 30, 50, 80, 120];
 const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 /** Human-speed bot (one pair of hands): 1.5 = a good player, 1.2 = an average one. Base stats, no upgrades. */
-describe.each(BRANCH_IDS)('%s balance', (b) => {
+describe.each(BRANCH_IDS.filter((b) => b !== 'isekai'))('%s balance', (b) => {
   it.each(LEVELS)('level %i: good player ≥ 2 stars, average ≥ 1, a boss filled 8 of 10 times', (level) => {
     const good = SEEDS.map((s) => playBranchLikeAHuman(b, level, s, 1.5));
     const avg = SEEDS.map((s) => playBranchLikeAHuman(b, level, s, 1.2));

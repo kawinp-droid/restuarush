@@ -9,6 +9,7 @@ import {
   createGimmick, driftRoom, TOUR_CHANCE, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
   gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
 } from './gimmicks';
+import { guestDishes, guestPatience, guestPay, guestServed, guestTick, guestTimeout, guestWho, pickGuest, type GuestId, type GuestMoment } from './isekai/guests';
 import { BRANCH_PAY_MULT, type BranchLevelSpec } from './levels';
 
 /**
@@ -79,6 +80,8 @@ export interface Order {
    * the boat leaves / the round ends with this customer complete and the boatmate not).
    */
   held?: number;
+  /** Isekai: the character, and what their quirk has done so far. A customer without it has no quirk. */
+  guest?: { id: GuestId; powered?: boolean; revived?: boolean; warned?: boolean; changed?: boolean };
 }
 
 export interface Plate {
@@ -100,6 +103,7 @@ export type KitchenEvent =
   | { type: 'bossFull'; orderId: number; coins: number }
   | { type: 'waveSoon' | 'wave' }
   | { type: 'hotTip'; orderId: number; coins: number }
+  | { type: 'guest'; what: GuestMoment; orderId: number }
   | { type: 'end'; coins: number; stars: Stars };
 
 export interface Kitchen {
@@ -317,9 +321,10 @@ export function binPlate(k: Kitchen, plate: number): void {
 
 const orderPrice = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + gimmickPrice(k, id), 0);
 
-function payout(k: Kitchen, base: number, frac: number): number {
-  const tip = base * TIP_RATE * frac * k.stats.tipMult;
-  return Math.round((base + tip) * comboMultiplier(k.combo) * BRANCH_PAY_MULT[k.spec.branch]);
+/** `q`: what a customer's quirk makes of the whole payment and of the tip alone. */
+function payout(k: Kitchen, base: number, frac: number, q = { pay: 1, tip: 1 }): number {
+  const tip = base * TIP_RATE * frac * k.stats.tipMult * q.tip;
+  return Math.round((base + tip) * q.pay * comboMultiplier(k.combo) * BRANCH_PAY_MULT[k.spec.branch]);
 }
 
 /** Amphawa only: does this order ride a boat whose pay is settled per boat, not per customer? */
@@ -394,9 +399,9 @@ function serveDish(k: Kitchen, dish: string, orderId: number, plate: number, use
     out.push({ type: 'hotTip', orderId, coins: bonus });
   }
   if (o.kind === 'boss') return [...out, ...bossAte(k, o, dish)];
-  if (o.dishes.length > 0) return out;
+  if (o.dishes.length > 0) return [...out, ...guestServed(k, o, false)];
   k.combo += 1;
-  const coins = Math.round(payout(k, orderPrice(k, o.all), o.patience / o.patienceMax) * (o.kind === 'critic' ? CRITIC_PAY : 1));
+  const coins = Math.round(payout(k, orderPrice(k, o.all), o.patience / o.patienceMax, guestPay(k, o)) * (o.kind === 'critic' ? CRITIC_PAY : 1));
   if (isBoatOrder(k, o)) {
     const mates = boatMates(k, o).filter((m) => m !== o);
     // a boatmate still wants food: hold this customer's pay until the boat is served in full
@@ -408,6 +413,7 @@ function serveDish(k: Kitchen, dish: string, orderId: number, plate: number, use
     // the boat is complete (or this is a solo boat): pay the held boatmate(s), then this customer
     for (const m of mates) settleHeldOrder(k, m, out);
   }
+  out.push(...guestServed(k, o, true));
   k.coins += coins;
   k.orders = k.orders.filter((x) => x !== o);
   out.push({ type: 'paid', orderId: o.id, coins, combo: k.combo });
@@ -433,7 +439,7 @@ function bossAte(k: Kitchen, o: Order, dish: string): KitchenEvent[] {
 }
 
 const partCount = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + branchDish(k.spec.branch, id).parts.length, 0);
-const patienceFor = (k: Kitchen, dishes: readonly string[]): number => k.spec.patienceSec * k.stats.patienceMult * gimmickPatience(k) * (1 + PATIENCE_PER_PART * (partCount(k, dishes) - 1));
+export const patienceFor = (k: Kitchen, dishes: readonly string[]): number => k.spec.patienceSec * k.stats.patienceMult * gimmickPatience(k) * (1 + PATIENCE_PER_PART * (partCount(k, dishes) - 1));
 
 /** What a boss's own rules make of his tip. */
 function bossTip(k: Kitchen, o: Order): number {
@@ -493,11 +499,15 @@ const freeSpot = (k: Kitchen): number => {
 /** A new customer in `spot` with an order drawn from the menu. */
 export function newOrder(k: Kitchen, spot: number, kind: Order['kind'], dishes?: string[]): Order {
   const n = k.spec.maxDishes === 2 && k.rng() < 0.5 ? 2 : 1;
-  const ds = dishes ?? Array.from({ length: n }, () => pick(k.rng, k.spec.menu));
-  const who = kind === 'critic' ? 'critic' : pick(k.rng, k.def.customers);
-  const patienceMax = patienceFor(k, ds) * (kind === 'critic' ? CRITIC_PATIENCE : 1);
+  // isekai: a character with a quirk (never for a practice order, which names its dish)
+  const guest = k.gimmick.kind === 'guests' && kind === 'normal' && !dishes ? pickGuest(k) : null;
+  const drawn = dishes ?? Array.from({ length: n }, () => pick(k.rng, k.spec.menu));
+  const ds = guest ? guestDishes(k, guest, drawn) : drawn;
+  const who = guest ? guestWho(guest) : kind === 'critic' ? 'critic' : pick(k.rng, k.def.customers);
+  const patienceMax = patienceFor(k, ds) * (kind === 'critic' ? CRITIC_PATIENCE : 1) * (guest ? guestPatience(guest) : 1);
   const id = k.nextOrderId++;
   const o: Order = { id, boat: id, who, dishes: [...ds], all: [...ds], patience: patienceMax, patienceMax, kind, coursesLeft: 0, x: 0, spot };
+  if (guest) o.guest = { id: guest };
   gimmickOnArrive(k, o);
   k.orders.push(o);
   return o;
@@ -581,9 +591,15 @@ export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
   k.time = Math.min(k.seconds, k.time + dt);
   for (const s of k.def.stations) k.stations[s.id].forEach((slot, i) => tickStation(k, s, slot, i, dt, events));
   events.push(...gimmickTick(k, dt));
+  if (k.gimmick.kind === 'guests') events.push(...guestTick(k, dt));
   for (const o of [...k.orders]) {
     o.patience = Math.max(0, o.patience - dt);
     if (o.patience > EPS || !leavesByPatience(k, o)) continue;
+    if (o.guest) {
+      const { stays, events: did } = guestTimeout(k, o);
+      events.push(...did);
+      if (stays) continue;
+    }
     k.combo = Math.floor(k.combo * k.stats.comboKeep);
     if (o.kind === 'boss' && ruleOf(k)?.late === 'same') {
       o.late = true;
