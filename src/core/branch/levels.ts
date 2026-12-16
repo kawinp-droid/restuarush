@@ -1,6 +1,7 @@
 import { BOSS_SECONDS, bossKind, type BossKind } from '../boss';
 import { getLevelSpec } from '../levels';
 import { BRANCHES, branchDish, type BranchId } from './data';
+import { onLoop, SHOW_OF, SHOW_SECONDS } from './isekai/bossNumbers';
 
 export interface BranchLevelSpec {
   branch: BranchId;
@@ -30,8 +31,6 @@ export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 1.38, kyoto
 export const BRANCH_PAY_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.1, isekai: 1 };
 /** Amphawa's boats arrive oftener than the other branches' customers (the target is still set on the usual pace). */
 export const BRANCH_SPAWN_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 0.85, isekai: 1 };
-/** Branches with no boss yet: the main shop's never visit the isekai inn (the owner's rule), so its boss levels are ordinary rounds. */
-const NO_BOSS: readonly BranchId[] = ['isekai'];
 /** Patience and the time between customers shrink by this share a level, down to the floors. */
 const STEP = 0.004;
 const PATIENCE_FLOOR = 0.85;
@@ -49,8 +48,9 @@ function raw(b: BranchId, level: number): Omit<BranchLevelSpec, 'targetCoins'> &
   const spawnSec = round2(main.spawnIntervalSec * Math.max(SPAWN_FLOOR, 1 - STEP * k));
   const maxDishes: 1 | 2 = level >= 8 ? 2 : 1;
   const menu = BRANCHES[b].unlockOrder.slice(0, menuSize(level));
-  const boss = NO_BOSS.includes(b) ? null : bossKind(level);
-  const seconds = boss ? BOSS_SECONDS : BRANCH_SECONDS;
+  const boss = bossKind(level);
+  // the inn's bosses are its own, each with a length of his own
+  const seconds = !boss ? BRANCH_SECONDS : b === 'isekai' ? onLoop(SHOW_SECONDS[SHOW_OF[boss]], level) : BOSS_SECONDS;
   const avgDish = menu.reduce((s, id) => s + branchDish(b, id).price, 0) / menu.length;
   const avgOrder = avgDish * (1 + maxDishes) / 2;
   // the target is set on the usual spawn pace; a branch that spawns oftener (Amphawa) does not chase its own boats

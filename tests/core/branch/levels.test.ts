@@ -43,12 +43,8 @@ describe('branch level specs', () => {
     expect(BRANCH_TARGET_MULT.amphawa).toBeLessThan(BRANCH_TARGET_MULT.beach);
   });
 
-  it.each(BRANCH_IDS.filter((b) => b !== 'isekai'))('%s boss every 10 levels like the main shop', (b) => {
+  it.each(BRANCH_IDS)('%s boss every 10 levels like the main shop', (b) => {
     for (const l of [1, 9, 10, 20, 30, 40, 50, 55]) expect(branchLevelSpec(b, l).boss).toBe(bossKind(l));
-    expect(branchLevelSpec(b, 10).seconds).toBeGreaterThan(branchLevelSpec(b, 9).seconds);
-  });
-
-  it('isekai: ordinary rounds until its own bosses come', () => {
-    for (const l of [10, 20, 30, 40, 50]) expect(branchLevelSpec('isekai', l)).toMatchObject({ boss: null, seconds: branchLevelSpec('isekai', 9).seconds });
+    if (b !== 'isekai') expect(branchLevelSpec(b, 10).seconds).toBeGreaterThan(branchLevelSpec(b, 9).seconds);
   });
 });

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { bossKind } from '../../../src/core/boss';
 import { branchDish } from '../../../src/core/branch/data';
 import { practiceOrder, practiceTick, restoreKitchen, snapKitchen } from '../../../src/core/branch/guide';
 import { GUESTS, guestCards, guestPatience, guestsAt, type GuestId } from '../../../src/core/branch/isekai/guests';
@@ -10,8 +9,8 @@ import { branchLevelSpec } from '../../../src/core/branch/levels';
 
 const TICK = 0.05;
 const kitchen = (level: number, seed = 1): Kitchen => createKitchen(branchLevelSpec('isekai', level), defaultBranchStats(), seed);
-/** The inn's own bosses come later: this round has one, to prove the quirks leave him alone. */
-const bossRound = (): Kitchen => createKitchen({ ...branchLevelSpec('isekai', 20), boss: bossKind(20) }, defaultBranchStats(), 1);
+/** The ninja's round: the quirks leave the inn's bosses alone. */
+const bossRound = (): Kitchen => kitchen(10);
 /** A kitchen nobody walks into by themselves. */
 const quiet = (level = 18): Kitchen => Object.assign(kitchen(level), { nextSpawnIn: 1e9, criticAt: null });
 const run = (k: Kitchen, sec: number): KitchenEvent[] => {
@@ -349,7 +348,9 @@ it("only the inn's own customers come: no critic and no main-shop boss, at any l
     for (let seed = 1; seed <= 20; seed++) expect(kitchen(level, seed).criticAt).toBeNull();
     const k = kitchen(level);
     for (let i = 0; i < 20; i++) {
-      for (const o of k.orders) expect({ level, kind: o.kind, own: k.def.customers.includes(o.who) }).toEqual({ level, kind: 'normal', own: true });
+      // a boss level is the inn's own boss and his company, nobody else
+      const boss = level % 10 === 0;
+      for (const o of k.orders) expect({ level, kind: o.kind, own: boss ? o.who.startsWith('br_isekai_boss_') : k.def.customers.includes(o.who) }).toEqual({ level, kind: boss ? 'boss' : 'normal', own: true });
       run(k, 1);
     }
   }

@@ -1,5 +1,5 @@
 import { BOSS_BONUS, BOSS_PAY, BOSS_TARGET, bossCourses, type BossKind } from '../boss';
-import { EPS, MAX_DT, TIP_RATE } from '../config';
+import { EPS, MAX_DT, STAR_RATIOS, TIP_RATE } from '../config';
 import { comboMultiplier, starsFor } from '../economy';
 import { createRng, pick, type Rng } from '../rng';
 import type { Stars } from '../types';
@@ -10,6 +10,7 @@ import {
   gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
 } from './gimmicks';
 import { guestDishes, guestPatience, guestPay, guestsAt, guestServed, guestTick, guestTimeout, guestWho, pickGuest, type GuestId, type GuestMoment } from './isekai/guests';
+import { createShow, pauseTick, showName, showPaused, showServed, showTarget, showTick, startShow, type BossShow, type Cast } from './isekai/show';
 import { BRANCH_PAY_MULT, type BranchLevelSpec } from './levels';
 
 /**
@@ -82,6 +83,8 @@ export interface Order {
   held?: number;
   /** Isekai: the character, and what their quirk has done so far. A customer without it has no quirk. */
   guest?: { id: GuestId; powered?: boolean; revived?: boolean; /** The wizard's wand is shaking: seconds until the dish changes. */ wandIn?: number; changed?: boolean };
+  /** Isekai boss level: who they are in the show. */
+  cast?: Cast;
 }
 
 export interface Plate {
@@ -104,6 +107,8 @@ export type KitchenEvent =
   | { type: 'waveSoon' | 'wave' }
   | { type: 'hotTip'; orderId: number; coins: number }
   | { type: 'guest'; what: GuestMoment; orderId: number }
+  /** Isekai boss level: a turn in the story, for the screen to draw. */
+  | { type: 'show'; what: 'phase' | 'split'; orderId: number }
   | { type: 'end'; coins: number; stars: Stars };
 
 export interface Kitchen {
@@ -128,6 +133,8 @@ export interface Kitchen {
   /** The critic walks in once this many seconds have been played (then null). */
   criticAt: number | null;
   boss: { total: number; phase: 'coming' | 'here' | 'full' } | null;
+  /** Isekai: the boss level's show (isekai/show); null everywhere else. */
+  show: BossShow | null;
   /** The branch's own twist (core/branch/gimmicks). */
   gimmick: GimmickState;
   ended: boolean;
@@ -182,13 +189,16 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
   const gimmick = createGimmick(def, spec, seed);
   const critRng = createRng((seed ^ 0xc41c) >>> 0);
   const criticAt = !spec.boss && spec.level >= CRITIC_FROM_LEVEL && critRng() < gimmickCriticChance(gimmick, CRITIC_CHANCE) ? spec.seconds * (0.25 + 0.4 * critRng()) : null;
+  const name = showName(spec);
+  const show = name && createShow(name);
   return {
     def, spec, stats, rng, time: 0, seconds: spec.seconds,
-    target: spec.boss ? Math.round((spec.targetCoins * BOSS_TARGET) / 5) * 5 : spec.targetCoins,
+    target: show ? showTarget(spec) : spec.boss ? Math.round((spec.targetCoins * BOSS_TARGET) / 5) * 5 : spec.targetCoins,
     coins: 0, combo: 0, lost: 0, orders: [], stations,
     plates: Array.from({ length: Math.max(1, stats.plates) }, () => ({ parts: [], hotLeft: null })),
     nextSpawnIn: FIRST_SPAWN_SEC, nextOrderId: 1, criticAt,
-    boss: spec.boss ? { total: bossTotal(spec, spec.boss), phase: 'coming' } : null,
+    boss: spec.boss ? { total: show ? show.total : bossTotal(spec, spec.boss), phase: 'coming' } : null,
+    show,
     gimmick,
     ended: false, abandoned: false,
   };
@@ -322,7 +332,7 @@ export function binPlate(k: Kitchen, plate: number): void {
 const orderPrice = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + gimmickPrice(k, id), 0);
 
 /** `q`: what a customer's quirk makes of the whole payment and of the tip alone. */
-function payout(k: Kitchen, base: number, frac: number, q = { pay: 1, tip: 1 }): number {
+export function payout(k: Kitchen, base: number, frac: number, q = { pay: 1, tip: 1 }): number {
   const tip = base * TIP_RATE * frac * k.stats.tipMult * q.tip;
   return Math.round((base + tip) * q.pay * comboMultiplier(k.combo) * BRANCH_PAY_MULT[k.spec.branch]);
 }
@@ -398,6 +408,7 @@ function serveDish(k: Kitchen, dish: string, orderId: number, plate: number, use
     k.coins += bonus;
     out.push({ type: 'hotTip', orderId, coins: bonus });
   }
+  if (k.show && o.cast) return [...out, ...showServed(k, o, dish)];
   if (o.kind === 'boss') return [...out, ...bossAte(k, o, dish)];
   if (o.dishes.length > 0) return [...out, ...guestServed(k, o, false)];
   k.combo += 1;
@@ -513,8 +524,14 @@ export function newOrder(k: Kitchen, spot: number, kind: Order['kind'], dishes?:
   return o;
 }
 
-/** A boss with his own rules comes before the round starts (his intro is shown then); null when there is none to come. */
+/** A boss with his own rules (or a show at the inn) comes before the round starts (his intro is shown then); null when there is none to come. */
 export function moorBoss(k: Kitchen): Order | null {
+  if (k.show) {
+    if (k.boss!.phase !== 'coming') return null;
+    startShow(k);
+    k.boss!.phase = 'here';
+    return k.orders[0];
+  }
   const rule = ruleOf(k);
   if (!rule || k.boss?.phase !== 'coming') return null;
   const o = newOrder(k, Math.max(0, freeSpot(k)), 'boss', []);
@@ -587,11 +604,21 @@ export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
   const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
   const events: KitchenEvent[] = [];
   const moored = moorBoss(k);
-  if (moored) events.push({ type: 'arrive', orderId: moored.id });
+  if (moored) for (const o of k.show ? k.orders : [moored]) events.push({ type: 'arrive', orderId: o.id });
+  // a phase change or the last bow: the clock and the stoves stand still
+  if (showPaused(k)) {
+    if (pauseTick(k, dt, events)) endRound(k, events);
+    return events;
+  }
   k.time = Math.min(k.seconds, k.time + dt);
   for (const s of k.def.stations) k.stations[s.id].forEach((slot, i) => tickStation(k, s, slot, i, dt, events));
   events.push(...gimmickTick(k, dt));
   if (k.gimmick.kind === 'guests') events.push(...guestTick(k, dt));
+  if (k.show) {
+    showTick(k, dt, events);
+    if (k.time >= k.seconds - EPS) endRound(k, events);
+    return events;
+  }
   for (const o of [...k.orders]) {
     o.patience = Math.max(0, o.patience - dt);
     if (o.patience > EPS || !leavesByPatience(k, o)) continue;
@@ -627,15 +654,21 @@ export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
   if (k.time >= k.seconds - EPS) {
     // boat customers served in full but held for their boat are paid now; the rest earn nothing
     for (const o of [...k.orders]) settleHeldOrder(k, o, events);
-    k.ended = true;
-    events.push({ type: 'end', coins: k.coins, stars: roundStars(k) });
+    endRound(k, events);
   }
   return events;
+}
+
+function endRound(k: Kitchen, events: KitchenEvent[]): void {
+  k.ended = true;
+  events.push({ type: 'end', coins: k.coins, stars: roundStars(k) });
 }
 
 /** Stars at the end: none on a boss level until the boss is full, then at least one. */
 export function roundStars(k: Kitchen): Stars {
   if (k.abandoned) return 0;
+  // a show: one star for feeding everybody, the others for coins (nobody can walk out of it)
+  if (k.show) return k.boss!.phase !== 'full' ? 0 : ((1 + STAR_RATIOS.filter((r) => k.coins >= k.target * r).length) as Stars);
   const stars = starsFor(k.coins, k.target, k.lost);
   if (!k.boss) return stars;
   return k.boss.phase === 'full' ? (Math.max(1, stars) as Stars) : 0;
