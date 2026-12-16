@@ -41,3 +41,6 @@ export function introFrame(t: number, short: boolean): IntroFrame {
     done: false,
   };
 }
+
+/** How far a boss of the inn is through his own entrance: 0 not here yet, 1 at the counter (before the card comes up). */
+export const actAt = (t: number, short: boolean): number => clamp(t / (short ? 0.95 : 2.4));

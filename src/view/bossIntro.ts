@@ -1,21 +1,19 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
 import type { BranchBossRule } from '../core/branch/bosses';
+import type { ShowName } from '../core/branch/isekai/bossNumbers';
+import type { IntroAct } from './introAct';
 import { introFrame } from './introTimeline';
 import { H, W } from './layout';
 import { edges, FULL } from './screen';
 import { text, TXT } from './ui';
 
 export interface BossIntroOpts {
-  /** The boss as the round draws him; the intro only moves him to `boatX`. */
-  boat: Phaser.GameObjects.Components.Transform;
-  boatX: number;
-  boatW: number;
-  /** Where the hull meets the water, for the splash. */
-  waterY: number;
+  /** How he gets to his place at the counter. */
+  act: IntroAct;
   /** His picture on the card. */
   art: string;
-  boss: BranchBossRule['name'];
+  boss: BranchBossRule['name'] | ShowName;
   texts: { title: string; name: string; quote: string; hint: string; skip: string };
   short: boolean;
   done: () => void;
@@ -25,11 +23,15 @@ const DEPTH = 180;
 const ZOOM = 1.75;
 const BAR_H = 64;
 /** The card's two sunburst colours. */
-const RAYS: Record<BranchBossRule['name'], [number, number]> = {
+const RAYS: Record<BranchBossRule['name'] | ShowName, [number, number]> = {
   tycoon: [0xa81e2c, 0x7a121f],
   lady: [0x8a3fb0, 0x632a86],
   tour: [0xe07a1c, 0xb85a0e],
   chef: [0x2766b8, 0x184a8c],
+  ninja: [0xe0701c, 0xb3500e],
+  slime: [0x3a9bd6, 0x2874ac],
+  dragon: [0xc2382c, 0x8e2018],
+  pirates: [0x1f8f8a, 0x136a68],
 };
 const GOLD = 0xffc93c;
 const NIGHT = 0x2a1430;
@@ -37,7 +39,7 @@ const FAR = 1400;
 /** The band under the boat climbs to the right by this much. */
 const SLANT = -0.07;
 
-/** A boss's entrance: he sails in, the camera closes on him, his card comes up. A tap anywhere ends it. */
+/** A boss's entrance: he comes in, the camera closes on him, his card comes up. A tap anywhere ends it. */
 export class BossIntro {
   private t = 0;
   private over = false;
@@ -45,7 +47,6 @@ export class BossIntro {
   private screen: Phaser.GameObjects.Container;
   private dim: Phaser.GameObjects.Rectangle;
   private bars: Phaser.GameObjects.Graphics;
-  private rings: Phaser.GameObjects.Graphics;
   private card: Phaser.GameObjects.Container;
   private rays: Phaser.GameObjects.Graphics;
   private ship: Phaser.GameObjects.Container;
@@ -81,7 +82,8 @@ export class BossIntro {
 
     const shadow = scene.add.image(12, 14, o.art).setTintFill(0x1a0a20).setAlpha(0.4);
     const ship = scene.add.image(0, 0, o.art);
-    const size = 780 / ship.width;
+    // a boat fills the left of the card; somebody standing is as tall as the card allows
+    const size = Math.min(780 / ship.width, 560 / ship.height);
     this.ship = scene.add.container(0, 0, [shadow.setScale(size), ship.setScale(size)]);
 
     const cx = (170 + hw) / 2;
@@ -97,7 +99,6 @@ export class BossIntro {
     this.bars = scene.add.graphics();
     const skip = text(scene, hw - 60, H / 2 - 34, o.texts.skip, 24, '#ffffff', true).setOrigin(1, 0.5);
     this.screen = scene.add.container(0, 0, [this.dim, this.card, this.bars, skip]).setDepth(DEPTH);
-    this.rings = scene.add.graphics().setDepth(22);
     this.tap = scene.add.zone(FULL.x, FULL.y, FULL.w, FULL.h).setOrigin(0).setDepth(DEPTH + 1).setInteractive();
     this.tap.on('pointerup', () => this.skip());
     sfx('go');
@@ -108,19 +109,17 @@ export class BossIntro {
     this.t += dt;
     const { o, scene } = this;
     const f = introFrame(this.t, o.short);
-    const { left } = edges(scene);
-    const from = left - o.boatW / 2 - 20;
-    o.boat.x = from + (o.boatX - from) * f.boat;
     if (f.done) {
       this.end();
       return;
     }
+    o.act.update(f, this.t, o.short);
 
-    // the camera closes on the boat; the card and the bars stay the size of the screen
+    // the camera closes on him; the card and the bars stay the size of the screen
     const cam = scene.cameras.main;
     const z = 1 + (ZOOM - 1) * f.zoom;
-    const mx = W / 2 + (o.boatX - W / 2) * f.zoom;
-    const my = H / 2 + (o.waterY - 60 - H / 2) * f.zoom;
+    const mx = W / 2 + (o.act.focus.x - W / 2) * f.zoom;
+    const my = H / 2 + (o.act.focus.y - H / 2) * f.zoom;
     cam.setZoom(z).setScroll(mx - cam.width / 2, my - cam.height / 2);
     this.screen.setPosition(mx, my).setScale(1 / z);
 
@@ -132,21 +131,13 @@ export class BossIntro {
       this.bars.fillRect(FULL.x - W, H / 2 - bar, FULL.w + W, H);
     }
 
-    const moor = o.short ? 0.7 : 1.4;
-    this.rings.clear();
-    for (const [x, late] of [[-0.3, 0], [0.3, 0.15], [0, 0.3]]) {
-      const p = (this.t - moor - late) / 0.9;
-      if (p <= 0 || p >= 1) continue;
-      this.rings.lineStyle(5, 0xe8fbff, 0.8 * (1 - p)).strokeEllipse(o.boatX + x * o.boatW, o.waterY - 4, 40 + 150 * p, 8 + 16 * p);
-    }
-
     if (f.card > 0 && !this.carded) {
       this.carded = true;
       sfx('win');
     }
     this.card.setAlpha(f.card);
     this.rays.rotation = this.t * 0.06;
-    // the boat glides on across the card while it is up
+    // he glides on across the card while it is up
     this.ship.setPosition(-250 - 420 * (1 - f.card) + 8 * this.t, -10 + 5 * Math.sin(this.t * 3));
     this.words.x = 320 * (1 - f.card);
   }
@@ -158,10 +149,10 @@ export class BossIntro {
 
   private end(): void {
     this.over = true;
+    this.o.act.end();
     const { left, top } = edges(this.scene);
     this.scene.cameras.main.setZoom(1).setScroll(left, top);
     this.screen.destroy();
-    this.rings.destroy();
     this.tap.destroy();
     this.o.done();
   }

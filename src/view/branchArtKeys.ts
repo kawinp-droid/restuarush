@@ -11,6 +11,15 @@ export const RIDE_MOODS = ['ok', 'happy', 'angry'] as const;
 export type RideMood = (typeof RIDE_MOODS)[number];
 /** Amphawa's bosses: one boat each, in the same three moods. */
 export const BOSS_BOATS = ['tycoon', 'lady', 'tour', 'chef'] as const;
+/** The isekai inn's bosses: each one's poses, everybody they bring, and the captain's ship. */
+export const ISEKAI_BOSS_POSES = {
+  ninja: ['seal', 'ok', 'eat', 'full', 'wait', 'angry'],
+  slime: ['bounce', 'ok', 'order', 'eat', 'angry', 'human'],
+  dragon: ['menu', 'fall', 'eat', 'wrong', 'right', 'sulk'],
+  captain: ['in', 'ok', 'eat', 'full', 'wait', 'angry'],
+  crew: ['goblin', 'elder', 'ogre', 'pink', 'shade', 'mage', '1', '2', '3', '4', '5', '6', '7', '8'],
+  boat: ['empty', 'crewed'],
+} as const;
 /** Past here a boat still waiting for its food is fed up: the shop is falling behind it. */
 export const RIDE_ANGRY_X = 960;
 export const rideMood = (x: number): RideMood => (x < RIDE_ANGRY_X ? 'ok' : 'angry');
@@ -33,6 +42,7 @@ export function branchArtKeys(b: BranchId): string[] {
     ...d.stations.map((s) => machineArt(b, s.id)),
     ...d.customers.flatMap((c) => MOODS.map((m) => `${c}_${m}`)),
     ...(b === 'amphawa' ? [...RIDE_MOODS.flatMap((m) => [...BOATS.map((x) => `br_amphawa_boat_${x}_${m}`), ...GUESTS.map((n) => `br_amphawa_guest_${n}_${m}`), ...BOSS_BOATS.map((n) => `br_amphawa_boss_${n}_${m}`)]), 'br_amphawa_fan', ...(['boiler', 'griddle', 'charcoal'] as const).flatMap((s) => [1, 2, 3].map((n) => `br_amphawa_machine_${s}_${n}`))] : []),
+    ...(b === 'isekai' ? Object.entries(ISEKAI_BOSS_POSES).flatMap(([who, poses]) => poses.map((p) => `br_isekai_boss_${who}_${p}`)) : []),
   ])];
 }
 

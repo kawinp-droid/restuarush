@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { branchEn, branchTh } from '../../src/i18nBranch';
+import raster from '../../src/rasterArt.json';
+import { branchArtKeys } from '../../src/view/branchArtKeys';
+import { actAt, introFrame } from '../../src/view/introTimeline';
+import { place, pose, restless, type Seen } from '../../src/view/isekai/showView';
+
+const R = raster as Record<string, { w: number; h: number }>;
+const guest = (over: Partial<Seen> & { role?: string; full?: boolean } = {}): Seen => ({
+  dishes: ['guild_ramen'], patience: 10, patienceMax: 10, ...over, cast: { role: over.role ?? 'boss', full: over.full ?? false },
+});
+const show = (name: 'ninja' | 'slime' | 'dragon' | 'pirates', over = {}) => ({ name, phase: 1, pause: 0, ending: false, ...over });
+
+describe('the inn\'s boss levels on screen', () => {
+  it('five ninjas stand side by side, the real one in the middle of the screen', () => {
+    const at = [0, 1, 2, 3, 4].map((s) => place('ninja', s, s === 2 ? 'boss' : 'clone'));
+    expect(at[2].x).toBe(640);
+    for (let i = 1; i < 5; i++) expect(at[i].x - at[i - 1].x).toBeGreaterThanOrEqual((at[i].h * 640) / 597);
+    expect(at[0].x - 110).toBeGreaterThan(0);
+    expect(at[4].x + 110).toBeLessThan(1280);
+    expect(at[2].h).toBeGreaterThan(at[1].h);
+  });
+
+  it('the captain sits left of his three crew seats, and the dragon alone in the middle', () => {
+    const at = [0, 1, 2, 3].map((s) => place('pirates', s, s === 0 ? 'boss' : 'crew').x);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(place('dragon', 2, 'boss').x).toBe(640);
+  });
+
+  it('the ninja looks the way he feels', () => {
+    expect(pose(show('ninja'), guest(), null)).toBe('ok');
+    expect(pose(show('ninja'), guest({ patience: 5 }), null)).toBe('wait');
+    expect(pose(show('ninja'), guest({ patience: 2 }), null)).toBe('angry');
+    expect(pose(show('ninja'), guest(), 'eat')).toBe('eat');
+    expect(pose(show('ninja'), guest({ dishes: [], full: true }), null)).toBe('full');
+    // between two phases the real one makes the hand sign
+    expect(pose(show('ninja', { phase: 2, pause: 1 }), guest({ dishes: [], full: true }), null)).toBe('seal');
+    expect(pose(show('ninja', { phase: 3, pause: 1, ending: true }), guest({ dishes: [], full: true }), null)).toBe('full');
+  });
+
+  it('whoever has only one picture keeps it, and shakes when their patience is nearly gone', () => {
+    expect(pose(show('slime', { phase: 2 }), guest({ role: 'crew', patience: 1 }), 'eat')).toBeNull();
+    expect(restless(guest({ role: 'crew', patience: 2 }))).toBe(true);
+    expect(restless(guest({ role: 'crew', patience: 6 }))).toBe(false);
+    expect(restless(guest({ role: 'crew', patience: 2, dishes: [] }))).toBe(false);
+  });
+
+  it('every pose of every boss is a picture the branch loads', () => {
+    const keys = branchArtKeys('isekai');
+    for (const who of ['ninja_seal', 'slime_human', 'dragon_fall', 'captain_in', 'crew_8', 'crew_mage', 'boat_crewed']) expect(keys).toContain(`br_isekai_boss_${who}`);
+    for (const k of keys.filter((x) => x.startsWith('br_isekai_boss_'))) expect(R[k], k).toBeTruthy();
+  });
+
+  it('an entrance is over before the card comes up', () => {
+    for (const short of [false, true]) {
+      const t = short ? 0.95 : 2.5;
+      expect(actAt(t, short)).toBe(1);
+      expect(introFrame(t, short).card).toBeLessThan(1);
+    }
+    expect(actAt(0, false)).toBe(0);
+  });
+
+  it('has every text in both languages', () => {
+    for (const n of ['ninja', 'slime', 'dragon', 'pirates']) {
+      for (const k of ['name', 'title', 'quote', 'hint', 'goal', 'hungry']) {
+        expect((branchTh as Record<string, string>)[`branch.boss.${n}.${k}`], `${n}.${k}`).toBeTruthy();
+        expect((branchEn as Record<string, string>)[`branch.boss.${n}.${k}`], `${n}.${k}`).toBeTruthy();
+      }
+    }
+  });
+});

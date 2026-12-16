@@ -25,6 +25,7 @@ import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { GUESTS, rideMood, type RideMood } from '../view/branchArtKeys';
 import { fit } from '../view/art';
 import { BossIntro } from '../view/bossIntro';
+import { BoatAct } from '../view/introAct';
 import { branchLayout, type Bin, type BranchGeo, type BranchLayout } from '../view/branchLayout';
 import { drawGuestIcon, guestList } from '../view/guestIcons';
 import { makeSource, type DropTarget } from '../view/drag';
@@ -1091,7 +1092,7 @@ export class BranchScene extends Phaser.Scene {
     const say = (k: string) => tx(`branch.boss.${this.rule!.name}.${k}`);
     const id = bossTipId(this.level);
     this.intro = new BossIntro(this, {
-      boat: v.c, boatX: this.orderX(o), boatW: BOSS_W, waterY: this.g.counterY, art: `${o.who}_ok`, boss: this.rule.name,
+      act: new BoatAct(this, { boat: v.c, x: this.orderX(o), w: BOSS_W, waterY: this.g.counterY, left: edges(this).left }), art: `${o.who}_ok`, boss: this.rule.name,
       texts: { title: say('title'), name: say('name'), quote: say('quote'), hint: say('hint'), skip: tx('branch.boss.skip') },
       short: getSave().branches[this.b].tips.includes(id),
       done: () => {

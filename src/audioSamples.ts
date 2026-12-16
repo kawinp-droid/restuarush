@@ -2,7 +2,7 @@
  * The isekai branch's own sounds: recorded files when they are there, a synth version when they are not
  * (no file yet, offline, a page instead of an mp3). Knows nothing of Web Audio's globals: see `SampleDeps`.
  */
-export const ISEKAI_SFX = ['powerup', 'clank', 'sparkle', 'slash', 'truck', 'bless', 'curse', 'wand', 'dark', 'bubble', 'flame', 'chomp', 'potion'] as const;
+export const ISEKAI_SFX = ['powerup', 'clank', 'sparkle', 'slash', 'truck', 'bless', 'curse', 'wand', 'dark', 'bubble', 'flame', 'chomp', 'potion', 'smoke', 'squelch', 'morph', 'roar', 'bell', 'splash'] as const;
 export type IsekaiSfx = (typeof ISEKAI_SFX)[number];
 
 /** The same sound again within this many seconds stays silent. */
