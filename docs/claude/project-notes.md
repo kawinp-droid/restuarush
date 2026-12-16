@@ -135,6 +135,17 @@ These notes cover release history and the decisions the owner made. Rules for wo
 - End-of-round countdown in all 4 branches (owner, v0.9.35; `src/core/lastCall.ts`, drawn by `BranchScene.drawTimeBar`): time strip under the HUD (green, mustard from 20 s, red from 10 s), a tick each second and faster music in the last 10 s, big faded 3-2-1. The main shop is untouched.
 - Screenshots for the owner: `.superpowers/shot-amphawa-solos-b.png` (kitchen, level 13), `shot-amphawa-cut-b.png`/`-cut-c.png` (opening, first customer and twist), `shot-amphawa-boatpay-held.png`/`-paid.png` (pair held at 0 coins, then +37/+91 together), `shot-guide-<dish>-*.png` (every Amphawa guide step), `shot-guide-fan-card.png`, `shot-pause-recipes.png`/`-replay-guide.png` (pause list + replay). Deployed as v0.9.21 on 2026-12-14 after the owner's "เอาขึ้นได้" (the whole Amphawa pass above, including the three-plate cap, boat pay and the tutorial fixes); art-cache, boat-direction, Amphawa panel, dish-name, pause-replay, uniform-boat-speed and boat entry/departure fixes followed as v0.9.22–v0.9.27.
 
+## Isekai inn (โรงเตี๊ยมต่างโลก), fifth branch (on `dev`, not shipped yet)
+- Spec `2026-12-16-isekai-branch-design.md`, plan of the same date. Opens at main-shop level 250 for 300,000 coins; 9 dishes, 4 stations (potion dispenser, mimic oven, witch cauldron, dragon grill), dishes pay ×2.
+- Gimmick `guests` (`src/core/branch/isekai/guests.ts`): eight customers, each with one quirk. They join at levels 1, 1, 3, 6, 9, 12, 15 and 18, each as the first customer of that level, after a card that explains them. The quirk numbers are the owner's; tune only the level values. Bosses, critics and practice customers have no quirk, and no quirk touches a boss.
+- Final balance values: target ×1.1 (`BRANCH_TARGET_MULT`), pay ×1, spawn ×1, starts as hard as main level 44, upgrade costs ×40. In the shared balance tests.
+- Owner decisions: a character may repeat at levels 1-2 when all are already in the shop; the goddess's blessing skips the knight; the fighter changes into the angry flame-hair picture (no golden form).
+- A wizard who changes dish gets the new dish's own full patience. The old dish is then refused as a wrong one but still works for somebody else.
+- Effects are all code (`src/view/isekaiFx.ts`), at most 80 particles at once. Auras are worked out every frame from the orders in the shop, so they come back by themselves after a pause or a practice round. Headless shots of effects: step the game by hand (`game.step(t, 16.67)`), since freezing the loop skews its clock.
+- Sounds: 13 synth versions in `src/audio.ts`; `src/audioSamples.ts` plays a real file instead when one is there and falls back on a missing file or an HTML answer.
+- Sheet E (ingredients): `split_rows` gives the lowest row first; `cut-branches.py --isekai` reverses it.
+- Left to do: the branch's own bosses (levels 10/20/30/40 use the main shop's meanwhile) and the real sound files.
+
 ## Deferred minors (known, not fixed)
 - Chef contest:
   - A pause during the start countdown is ignored.
