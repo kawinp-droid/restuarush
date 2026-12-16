@@ -25,7 +25,7 @@ export const BRANCH_SECONDS = 60;
 /** Share of a level's possible takings that earns one star. */
 export const BRANCH_TARGET_RATIO = 0.75;
 /** Per branch: what its twist does to takings (VIP prices, hot tips) and to how much one pair of hands gets through. */
-export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 1.38, kyoto: 1.7, rooftop: 1.5, amphawa: 1, isekai: 1.5 };
+export const BRANCH_TARGET_MULT: Record<BranchId, number> = { beach: 1.38, kyoto: 1.7, rooftop: 1.5, amphawa: 1, isekai: 1.1 };
 /** What customers pay over the dish price, tip and combo alike. The star target does not follow it. */
 export const BRANCH_PAY_MULT: Record<BranchId, number> = { beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.1, isekai: 1 };
 /** Amphawa's boats arrive oftener than the other branches' customers (the target is still set on the usual pace). */

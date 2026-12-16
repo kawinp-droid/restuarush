@@ -7,7 +7,7 @@ const LEVELS = [1, 5, 10, 20, 30, 50, 80, 120];
 const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 /** Human-speed bot (one pair of hands): 1.5 = a good player, 1.2 = an average one. Base stats, no upgrades. */
-describe.each(BRANCH_IDS.filter((b) => b !== 'isekai'))('%s balance', (b) => {
+describe.each(BRANCH_IDS)('%s balance', (b) => {
   it.each(LEVELS)('level %i: good player ≥ 2 stars, average ≥ 1, a boss filled 8 of 10 times', (level) => {
     const good = SEEDS.map((s) => playBranchLikeAHuman(b, level, s, 1.5));
     const avg = SEEDS.map((s) => playBranchLikeAHuman(b, level, s, 1.2));
@@ -23,6 +23,16 @@ describe('amphawa at a relaxed pace', () => {
   it.each([8, 12, 25, 45, 61])('level %i: about 2 stars on average', (level) => {
     const stars = Array.from({ length: 30 }, (_, i) => playBranchLikeAHuman('amphawa', level, i + 1, 1.0).stars as number);
     expect(stars.reduce((a, x) => a + x, 0) / stars.length).toBeGreaterThanOrEqual(1.6);
+  }, 60000);
+});
+
+/** The quirks (wizard, demon lord, goddess) come in up to level 18; after that the pace tightens to its floor. */
+describe('isekai up to level 290', () => {
+  it.each([1, 3, 6, 9, 12, 15, 18, 25, 40, 60, 90, 120, 160, 200, 250, 290])('level %i: 2 stars for a good player, 1 for an average one, 1.6 at a relaxed pace', (level) => {
+    const mean = (speed: number) => SEEDS.reduce((a, s) => a + playBranchLikeAHuman('isekai', level, s, speed).stars, 0) / SEEDS.length;
+    expect(mean(1.5)).toBeGreaterThanOrEqual(2);
+    expect(mean(1.2)).toBeGreaterThanOrEqual(1);
+    expect(mean(1.0)).toBeGreaterThanOrEqual(1.6);
   }, 60000);
 });
 
