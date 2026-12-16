@@ -12,6 +12,7 @@ const run = (k: Kitchen, sec: number) => { const ev = []; for (let t = 0; t < se
 const quiet = (level = 1, b: 'beach' | 'kyoto' | 'rooftop' | 'amphawa' = 'beach') => {
   const k = createKitchen(branchLevelSpec(b, level), defaultBranchStats(), 1);
   k.nextSpawnIn = 1e9;
+  if (k.gimmick.kind === 'wave') k.gimmick.done = true;
   return k;
 };
 const order = (k: Kitchen, dishes: string[], extra: Partial<Order> = {}): Order => {
@@ -176,6 +177,7 @@ describe('plates and serving', () => {
 
   it('customers arrive over time and never more than the spots', () => {
     const k = createKitchen(branchLevelSpec('beach', 5), defaultBranchStats(), 7);
+    if (k.gimmick.kind === 'wave') k.gimmick.done = true;
     const ev = run(k, 30);
     expect(ev.filter((e) => e.type === 'arrive').length).toBeGreaterThan(2);
     expect(k.orders.length).toBeLessThanOrEqual(4);

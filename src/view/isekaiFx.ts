@@ -69,6 +69,40 @@ export class IsekaiFx {
     }
   }
 
+  /** A ring of smoke around a point: somebody arriving, splitting or vanishing. Behind the body, so faces stay clear. */
+  puff(at: Pt, own = 'shop', tint = 0xffffff): void {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const x = at.x + Math.cos(a) * 80, y = at.y + Math.sin(a) * 55;
+      this.bit({ tex: 'isk_puff', x, y, depth: BACK, ms: 430, scale: 1.05, alpha: 0.9, to: { x: x + Math.cos(a) * 22, y: y + Math.sin(a) * 14, scale: 1.45 }, tint, owner: own, ease: 'Quad.Out' });
+    }
+  }
+
+  /** A burst of flame outward from a point (the dragon's breath, a fighter's fire). */
+  flames(at: Pt, own = 'shop'): void {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + between(-0.15, 0.15);
+      this.bit({ tex: 'isk_flame', x: at.x + Math.cos(a) * 24, y: at.y + 20 + Math.sin(a) * 16, depth: FRONT, ms: between(480, 720), scale: between(1.2, 1.8), to: { x: at.x + Math.cos(a) * 120, y: at.y - 10 + Math.sin(a) * 70, scale: 0.25 }, tint: i % 2 ? 0xff7a2c : 0xffd23f, add: true, owner: own });
+    }
+  }
+
+  /** Water thrown sideways at the waterline (a ship coming alongside). */
+  splash(at: Pt, own = 'shop'): void {
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? 1 : -1;
+      const x = at.x + side * between(10, 60);
+      this.bit({ tex: 'isk_star', x, y: at.y, depth: FRONT, ms: between(380, 560), scale: between(0.5, 0.9), to: { x: x + side * between(30, 80), y: at.y - between(40, 90), scale: 0.2 }, tint: 0x9fe8ff, owner: own });
+    }
+  }
+
+  /** A shaft of light and stars: somebody changing before our eyes. */
+  shine(at: Pt, own = 'shop', color = 0xbfe8ff): void {
+    this.beam(at, color, 700, own);
+    for (let i = 0; i < 8; i++) {
+      this.bit({ tex: 'isk_star', x: at.x + between(-46, 46), y: at.y + between(-30, 60), depth: BACK, ms: 520, delay: i * 14, scale: 0.6, to: { y: at.y - between(40, 90), scale: 0.1, angle: 90 }, tint: 0xffffff, add: true, owner: own });
+    }
+  }
+
   /** Who glows right now: call every frame with the shop as it is. Anyone no longer listed stops at once. */
   auras(list: readonly Aura[], dtMs: number): void {
     const now = new Set(list.map((a) => `${a.orderId}:${a.kind}`));

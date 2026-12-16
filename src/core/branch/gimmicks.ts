@@ -25,8 +25,8 @@ export const WAVE_FROM = 0.4;
 export const WAVE_TO = 0.6;
 export const WAVE_SIZE: readonly [number, number] = [3, 4];
 export const WAVE_WARN_SEC = 2;
-/** The wave can stand at two extra spots beside the usual four. */
-export const WAVE_SPOTS = SPOTS + 2;
+/** The wave can stand at two extra spots beside the usual four. Read late: this module and the kitchen import each other. */
+const waveSpots = (): number => SPOTS + 2;
 
 export const HOT_SEC = 8;
 export const HOT_TIP = 0.5;
@@ -169,7 +169,7 @@ function wave(k: Kitchen): KitchenEvent[] {
   const out: KitchenEvent[] = [];
   for (let i = 0; i < n; i++) {
     let spot = -1;
-    for (let s = 0; s < WAVE_SPOTS && spot < 0; s++) if (!k.orders.some((o) => o.spot === s)) spot = s;
+    for (let s = 0; s < waveSpots() && spot < 0; s++) if (!k.orders.some((o) => o.spot === s)) spot = s;
     if (spot < 0) break;
     const o = newOrder(k, spot, 'normal', [pick(k.rng, quick)]);
     o.wave = true;

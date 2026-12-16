@@ -3,7 +3,8 @@ import { branchEn, branchTh } from '../../src/i18nBranch';
 import raster from '../../src/rasterArt.json';
 import { branchArtKeys } from '../../src/view/branchArtKeys';
 import { actAt, introFrame } from '../../src/view/introTimeline';
-import { place, pose, restless, type Seen } from '../../src/view/isekai/showView';
+import { ninjaFrame } from '../../src/view/isekai/act';
+import { place, pose, restless, showBar, showCenterY, type Seen } from '../../src/view/isekai/showView';
 
 const R = raster as Record<string, { w: number; h: number }>;
 const guest = (over: Partial<Seen> & { role?: string; full?: boolean } = {}): Seen => ({
@@ -35,6 +36,7 @@ describe('the inn\'s boss levels on screen', () => {
     expect(pose(show('ninja'), guest({ dishes: [], full: true }), null)).toBe('full');
     // between two phases the real one makes the hand sign
     expect(pose(show('ninja', { phase: 2, pause: 1 }), guest({ dishes: [], full: true }), null)).toBe('seal');
+    expect(pose(show('ninja', { phase: 2, pause: 1 }), guest({ dishes: [], full: true }), 'eat')).toBe('seal');
     expect(pose(show('ninja', { phase: 3, pause: 1, ending: true }), guest({ dishes: [], full: true }), null)).toBe('full');
   });
 
@@ -58,6 +60,20 @@ describe('the inn\'s boss levels on screen', () => {
       expect(introFrame(t, short).card).toBeLessThan(1);
     }
     expect(actAt(0, false)).toBe(0);
+  });
+
+  it('the ninja entrance: a hand sign in smoke, then himself', () => {
+    expect(ninjaFrame(0)).toMatchObject({ alpha: 0, seal: true, puff: false });
+    expect(ninjaFrame(0.3).puff).toBe(true);
+    expect(ninjaFrame(0.3).seal).toBe(true);
+    expect(ninjaFrame(0.6)).toMatchObject({ alpha: 1, seal: false });
+    expect(ninjaFrame(1).alpha).toBe(1);
+  });
+
+  it('the bar sits under the menu, and the picture ends at the counter', () => {
+    expect(showBar(place('dragon', 2, 'boss'))).toEqual({ x: 136, y: 266 });
+    expect(showBar(place('ninja', 0, 'clone'))).toEqual({ x: -60, y: 205 });
+    expect(showCenterY(404, 196)).toBe(404 + 14 - 98);
   });
 
   it('has every text in both languages', () => {

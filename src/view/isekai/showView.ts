@@ -47,8 +47,9 @@ export function pose(show: ShowState, o: Seen, flash: Flash | null): string | nu
   switch (show.name) {
     case 'ninja':
     case 'pirates':
-      if (flash === 'eat') return 'eat';
+      // between phases he makes his sign at once, even with the last bite still in his hand
       if (show.name === 'ninja' && role === 'boss' && show.pause > 0 && !show.ending) return 'seal';
+      if (flash === 'eat') return 'eat';
       if (o.cast!.full) return 'full';
       return cross ? 'angry' : left <= BORED ? 'wait' : 'ok';
     case 'slime':
@@ -71,3 +72,12 @@ export const fitTo = (pic: { width: number; height: number }, p: Pick<Place, 'w'
 
 /** Their heads are above the counter and the cut foot of their picture behind it. */
 export const FOOT = 14;
+
+/** Centre line of a picture whose foot ends `FOOT` below the counter. */
+export const showCenterY = (counterY: number, picH: number): number => counterY + FOOT - picH / 2;
+
+/** Where the patience bar goes: centred under the menu card. */
+export const showBar = (p: Place): { x: number; y: number } => ({ x: p.menuX - 60, y: p.barY });
+
+/** The picture name behind a show's poses (`pirates` are drawn as the captain). */
+export const SHOW_ART: Record<ShowName, string> = { ninja: 'ninja', slime: 'slime', dragon: 'dragon', pirates: 'captain' };

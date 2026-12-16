@@ -26,6 +26,10 @@ import { GUESTS, rideMood, type RideMood } from '../view/branchArtKeys';
 import { fit } from '../view/art';
 import { BossIntro } from '../view/bossIntro';
 import { BoatAct } from '../view/introAct';
+import { FadeAct, type ActBody } from '../view/isekai/act';
+import { ninjaIntro } from '../view/isekai/ninjaIntro';
+import { ShowStage } from '../view/isekai/showStage';
+import { place as showPlace, pose as showPose, restless as showRestless, showBar, SHOW_ART, type Flash as ShowFlash } from '../view/isekai/showView';
 import { branchLayout, type Bin, type BranchGeo, type BranchLayout } from '../view/branchLayout';
 import { drawGuestIcon, guestList } from '../view/guestIcons';
 import { makeSource, type DropTarget } from '../view/drag';
@@ -91,6 +95,8 @@ const BOSS_W = 350;
 const BOSS_CLEAR = 200;
 /** His menu hangs between the clock strip and his umbrella: a little smaller than a boat's, so both stay clear. */
 const BOSS_MENU = { y: 118, scale: 0.9, bar: 169 };
+/** A show cast member's menu: a little smaller, so his patience bar sits clear below it. */
+const SHOW_BUBBLE_SCALE = 0.85;
 /** How long a dish keeps him smiling, and a spent bar keeps him cross (ms). */
 const BOSS_HAPPY_MS = 700;
 const BOSS_CROSS_MS = 900;
@@ -98,7 +104,9 @@ const BOSS_CROSS_MS = 900;
 const OUTRO_GLARE = 0.6;
 const OUTRO_PUSH = 1100;
 
-interface OrderView { o: Order; c: Phaser.GameObjects.Container; badge: Phaser.GameObjects.Container | null; who: Obj | null; mood: string; bubble: Phaser.GameObjects.Container; bubbleSig: string; patience: Phaser.GameObjects.Graphics; boat: Obj | null; leaving: boolean; departing: boolean; depSpeed: number; flash: { mood: 'happy' | 'angry'; ms: number } | null }
+/** A face held for a moment: a branch boss's smile/cross, or a show cast member's eat/wrong/right flash. */
+type FeelMood = 'happy' | 'angry' | 'eat' | 'wrong' | 'right' | 'order';
+interface OrderView { o: Order; c: Phaser.GameObjects.Container; badge: Phaser.GameObjects.Container | null; who: Obj | null; mood: string; bubble: Phaser.GameObjects.Container; bubbleSig: string; patience: Phaser.GameObjects.Graphics; boat: Obj | null; leaving: boolean; departing: boolean; depSpeed: number; flash: { mood: FeelMood; ms: number } | null }
 
 /** A branch kitchen: one level of one branch. */
 export class BranchScene extends Phaser.Scene {
@@ -144,6 +152,8 @@ export class BranchScene extends Phaser.Scene {
   private pauseBtn!: Phaser.GameObjects.Container;
   /** The isekai branch's effects; null in the other shops. */
   private fx: IsekaiFx | null = null;
+  /** A boss level of the inn: how the cast is drawn and counted; null elsewhere. */
+  private stage: ShowStage | null = null;
   /** Each station's machine pictures, for the effects that move them. */
   private machinePics = new Map<string, Phaser.GameObjects.Image[]>();
 
@@ -178,6 +188,7 @@ export class BranchScene extends Phaser.Scene {
     this.intro = null;
     this.outro = null;
     this.fx = null;
+    this.stage = null;
     this.machinePics = new Map();
   }
 
@@ -199,6 +210,10 @@ export class BranchScene extends Phaser.Scene {
     if (this.b === 'isekai') {
       this.fx = new IsekaiFx(this, this.g.bubbleY, HUD_H + 10);
       this.events.once('shutdown', () => this.fx?.destroy());
+      if (this.k.show) {
+        this.stage = new ShowStage(this, this.g.counterY);
+        this.events.once('shutdown', () => this.stage?.destroy());
+      }
     }
     this.buildRoom();
     this.buildHud();
@@ -607,6 +622,11 @@ export class BranchScene extends Phaser.Scene {
     return !!this.rule && v.o.kind === 'boss';
   }
 
+  /** Somebody in a boss show at the inn (the boss himself or his cast). */
+  private inShow(o: Order): boolean {
+    return !!this.k.show && !!o.cast;
+  }
+
   /** Boats pass behind a moored boss: a menu always belongs to its own boat, then the boss comes before the boats behind him. */
   private bossTargets(): DropTarget[] {
     const box = (x: number, y: number, w: number, h: number) => new Phaser.Geom.Rectangle(x - w / 2, y, w, h);
@@ -626,6 +646,23 @@ export class BranchScene extends Phaser.Scene {
   }
 
   private orderTargets(): DropTarget[] {
+    if (this.k.show) {
+      const name = this.k.show.name;
+      return [...this.orders.values()].filter((v) => !v.leaving && this.inShow(v.o) && v.o.dishes.length > 0).map((v) => {
+        const p = showPlace(name, v.o.spot, v.o.cast!.role);
+        return {
+          id: `order:${v.o.id}`,
+          bounds: (): Phaser.Geom.Rectangle | null => {
+            if (!v.c.active) return null;
+            const card = menuCard(Math.max(1, v.o.dishes.length), true);
+            const left = Math.min(v.c.x - p.w / 2, v.c.x + p.menuX - card.w / 2);
+            const right = Math.max(v.c.x + p.w / 2, v.c.x + p.menuX + card.w / 2);
+            const top = Math.min(p.menuY - card.h / 2, this.g.custY - p.h / 2);
+            return new Phaser.Geom.Rectangle(left, top, right - left, this.g.counterY + 30 - top);
+          },
+        };
+      });
+    }
     if (this.rule) return this.bossTargets();
     return [...this.orders.values()].filter((v) => !v.leaving).map((v) => ({
       id: `order:${v.o.id}`,
@@ -1075,8 +1112,68 @@ export class BranchScene extends Phaser.Scene {
     return { x: v.c.x, y: this.g.custY };
   }
 
+  /** A boss show at the inn: he makes his entrance before the round; the clock waits for him. */
+  private startShowIntro(then: () => void): boolean {
+    const show = this.k.show;
+    if (!show || !this.stage) return false;
+    const o = moorBoss(this.k);
+    if (!o) {
+      then();
+      return true;
+    }
+    this.addOrder(o.id);
+    const v = this.orders.get(o.id)!;
+    this.tweens.killTweensOf(v.c);
+    v.c.setAlpha(show.name === 'ninja' ? 0 : 1).setY(0);
+    v.bubble.setVisible(false);
+    v.patience.setVisible(false);
+    this.pauseBtn.setVisible(false);
+    const say = (key: string) => tx(`branch.boss.${show.name}.${key}`);
+    const id = bossTipId(this.level);
+    const p = this.stage.placeOf(show.name, o);
+    const ctx = {
+      c: v.c,
+      who: (): ActBody | null => {
+        const w = this.orders.get(o.id)?.who;
+        return w instanceof Phaser.GameObjects.Image ? w : null;
+      },
+      x: this.orderX(o),
+      y: this.stage.aimY(p),
+      fx: this.fx,
+      puffSound: () => isekaiSfx('smoke'),
+    };
+    const texts = { title: say('title'), name: say('name'), quote: say('quote'), hint: say('hint'), skip: tx('branch.boss.skip') };
+    const short = getSave().branches[this.b].tips.includes(id);
+    const done = () => {
+      this.intro = null;
+      updateSave((s) => seeBranchTip(s, this.b, id));
+      this.pauseBtn.setVisible(true);
+      const now = this.orders.get(o.id);
+      if (now) {
+        now.patience.setVisible(true);
+        now.bubble.setVisible(true);
+        this.tweens.add({ targets: now.bubble, scale: { from: 0.3, to: SHOW_BUBBLE_SCALE }, duration: 250, ease: 'Back.out' });
+      }
+      then();
+    };
+    this.intro = show.name === 'ninja'
+      ? ninjaIntro(this, ctx, texts, short, done)
+      : new BossIntro(this, {
+          act: new FadeAct(ctx),
+          art: `br_isekai_boss_${SHOW_ART[show.name]}_${show.name === 'dragon' ? 'menu' : show.name === 'pirates' ? 'in' : 'bounce'}`,
+          boss: show.name,
+          texts,
+          short,
+          done,
+        });
+    this.draw();
+    this.intro.update(0);
+    return true;
+  }
+
   /** A branch boss sails in before the round; the clock waits for him. */
   private startIntro(then: () => void): void {
+    if (this.startShowIntro(then)) return;
     const o = this.rule && moorBoss(this.k);
     if (!this.rule || !o) {
       then();
@@ -1111,7 +1208,11 @@ export class BranchScene extends Phaser.Scene {
 
   private countIn(): void {
     this.startIn = 1.2;
-    const goal = this.rule ? tx('branch.boss.goal', { name: tx(`branch.boss.${this.rule.name}.name`), n: this.k.boss!.total }) : tx('branch.rules.one', { n: this.k.target });
+    const goal = this.k.show
+      ? tx(`branch.boss.${this.k.show.name}.goal`, { n: this.k.show.total })
+      : this.rule
+        ? tx('branch.boss.goal', { name: tx(`branch.boss.${this.rule.name}.name`), n: this.k.boss!.total })
+        : tx('branch.rules.one', { n: this.k.target });
     const menu = this.k.spec.menu.map((d) => tx(`branch.dish.${d}`)).join(' · ');
     const go = text(this, W / 2, 300, `${goal}\n${menu}`, 36, TXT.gold, true)
       .setStroke('#2a1430', 10).setAlign('center').setWordWrapWidth(1000).setDepth(150);
@@ -1172,9 +1273,28 @@ export class BranchScene extends Phaser.Scene {
           break;
         case 'fine': sfx('reject'); this.float(e.orderId, tx('branch.fine', { n: e.coins }), TXT.bad); break;
         case 'hotTip': this.float(e.orderId, tx('branch.hot', { n: e.coins }), TXT.pink, -40); break;
-        case 'course': sfx('coin'); this.float(e.orderId, `+${e.coins}`, TXT.gold); break;
-        case 'bossFull': this.float(e.orderId, `+${e.coins}`, TXT.good, -40); this.leave(e.orderId, true); break;
+        case 'course': sfx('coin'); this.float(e.orderId, `+${e.coins}`, TXT.gold); this.bossFeels(e.orderId, 'eat'); break;
+        case 'bossFull':
+          this.float(e.orderId, `+${e.coins}`, TXT.good, -40);
+          this.bossFeels(e.orderId, 'eat');
+          if (!this.k.show) this.leave(e.orderId, true);
+          break;
         case 'bossHungry': sfx('angry'); this.bossFeels(e.orderId, 'angry'); break;
+        case 'show': {
+          // smoke over the whole cast, then the new bodies in it (a split, or the smoke clearing on a phase)
+          const at = new Map<number, number>();
+          if (this.fx) for (const v of this.orders.values()) if (this.inShow(v.o)) at.set(v.o.id, v.c.x);
+          this.syncShow();
+          if (this.fx) {
+            const done = new Set<number>();
+            for (const v of this.orders.values()) {
+              if (this.inShow(v.o) && !done.has(v.o.id)) { this.fx.puff({ x: v.c.x, y: this.g.custY }, `show-${v.o.id}`); done.add(v.o.id); }
+            }
+            for (const [id, x] of at) if (!done.has(id)) this.fx.puff({ x, y: this.g.custY }, `show-${id}`);
+          }
+          isekaiSfx('smoke');
+          break;
+        }
         case 'ready':
           if (this.b === 'isekai' && e.station === 'cauldron') {
             isekaiSfx('bubble');
@@ -1188,6 +1308,20 @@ export class BranchScene extends Phaser.Scene {
         case 'wave': this.cameras.main.shake(300, 0.004); this.toast(tx('branch.wave'), TXT.pink, 300); break;
         case 'end': this.finish(); break;
         default: break;
+      }
+    }
+  }
+
+  /** The cast on screen follows the cast in the kitchen: bodies arrive and vanish at a phase change. */
+  private syncShow(): void {
+    if (!this.k.show) return;
+    const alive = new Set(this.k.orders.map((o) => o.id));
+    for (const o of this.k.orders) if (o.cast && !this.orders.has(o.id)) this.addOrder(o.id);
+    for (const [id, v] of [...this.orders]) {
+      if (v.o.cast && !alive.has(id)) {
+        this.fx?.clear(id);
+        v.c.destroy();
+        this.orders.delete(id);
       }
     }
   }
@@ -1215,9 +1349,9 @@ export class BranchScene extends Phaser.Scene {
     this.fx.auras(list, dtMs);
   }
 
-  private bossFeels(id: number, mood: 'happy' | 'angry'): void {
+  private bossFeels(id: number, mood: FeelMood): void {
     const v = this.orders.get(id);
-    if (v && this.moored(v)) v.flash = { mood, ms: mood === 'happy' ? BOSS_HAPPY_MS : BOSS_CROSS_MS };
+    if (v && (this.moored(v) || this.inShow(v.o))) v.flash = { mood, ms: mood === 'angry' ? BOSS_CROSS_MS : BOSS_HAPPY_MS };
   }
 
   // ---------------- drawing ----------------
@@ -1258,6 +1392,9 @@ export class BranchScene extends Phaser.Scene {
     this.drawTimeBar(left);
     this.hud.bar.clear();
     bar(this.hud.bar, 560, HUD_H / 2 + 20, 400, 8, Math.min(1, k.coins / Math.max(1, k.target)), COLORS.lettuce);
+    if (this.k.show && this.stage) {
+      this.stage.syncSign(this.k.show, tx('branch.boss.served', { n: this.k.show.served, of: this.k.show.total }));
+    }
     for (const v of this.slots) this.drawSlot(v);
     this.plates.forEach((v, i) => this.drawPlate(v, i));
     for (const v of this.orders.values()) {
@@ -1509,6 +1646,7 @@ export class BranchScene extends Phaser.Scene {
   }
 
   private orderX(o: Order): number {
+    if (this.inShow(o)) return showPlace(this.k.show!.name, o.spot, o.cast!.role).x;
     if (this.k.gimmick.kind === 'drift' && o.kind !== 'boss') return o.x;
     if (this.k.gimmick.kind === 'drift') return o.x;
     return spotX(o.spot, this.k.gimmick.kind === 'wave' && this.waveLayout());
@@ -1542,7 +1680,8 @@ export class BranchScene extends Phaser.Scene {
     }
     const patience = this.add.graphics();
     const own = !!this.rule && o.kind === 'boss';
-    const bubble = this.add.container(0, own ? BOSS_MENU.y : this.g.bubbleY).setScale(own ? BOSS_MENU.scale : 1);
+    const sp = this.inShow(o) ? showPlace(this.k.show!.name, o.spot, o.cast!.role) : null;
+    const bubble = this.add.container(sp ? sp.menuX : 0, sp ? sp.menuY : own ? BOSS_MENU.y : this.g.bubbleY).setScale(sp ? SHOW_BUBBLE_SCALE : own ? BOSS_MENU.scale : 1);
     c.add([patience, bubble]);
     // a quirk's badge sits at the head of the patience bar, below every menu
     const badge = o.guest ? drawGuestIcon(this, -138, this.g.bubbleY + 62, o.guest.id, 40) : null;
@@ -1550,10 +1689,21 @@ export class BranchScene extends Phaser.Scene {
     const v: OrderView = { o, c, badge, who: null, mood: '', bubble, bubbleSig: '', patience, boat, leaving: false, departing: false, depSpeed: 0, flash: null };
     this.orders.set(id, v);
     if (!drift || o.kind === 'boss') {
-      c.setAlpha(0).setY(30);
-      this.tweens.add({ targets: c, alpha: 1, y: 0, duration: 250 });
+      // a show's cast arrives in its smoke puff instead of a fade: no tween is left half-done behind them
+      if (this.inShow(o)) c.setAlpha(1).setY(0);
+      else {
+        c.setAlpha(0).setY(30);
+        this.tweens.add({ targets: c, alpha: 1, y: 0, duration: 250 });
+      }
     }
     if (o.kind === 'critic') this.toast(t('tip.critic.title'), TXT.gold, 300);
+  }
+
+  /** A cast member's picture for the pose the moment calls for; crew with one picture keep it as it is. */
+  private personShow(v: OrderView, poseKey: string | null): Obj | null {
+    if (!this.stage || !this.inShow(v.o)) return null;
+    const key = poseKey ? `${v.o.who}_${poseKey}` : v.o.who;
+    return this.stage.person(v, key, this.stage.placeOf(this.k.show!.name, v.o));
   }
 
   /** The customer's picture; in a boat they sit behind its hull, low enough that it hides their legs. */
@@ -1626,12 +1776,35 @@ export class BranchScene extends Phaser.Scene {
     }
     else if (Math.abs(v.c.x - x) > 1) v.c.x += (x - v.c.x) * 0.2;
     if (v.flash && (v.flash.ms -= this.frameDt) <= 0) v.flash = null;
-    const mood = v.flash ? v.flash.mood : o.guest?.powered ? 'angry' : this.k.gimmick.kind === 'drift' && o.kind !== 'boss' ? (o.x < 580 ? 'wait1' : o.x < 960 ? 'wait2' : 'angry') : frac > 0.6 ? 'wait1' : frac > 0.3 ? 'wait2' : 'angry';
+    const show = this.inShow(o) ? this.k.show! : null;
+    const sFlash: ShowFlash | null = v.flash ? (v.flash.mood === 'happy' ? 'eat' : v.flash.mood) : null;
+    const sPose = show ? showPose(show, o, sFlash) : null;
+    const mood = show
+      ? `${sPose ?? ''}|${sFlash ?? ''}`
+      : v.flash
+        ? v.flash.mood
+        : o.guest?.powered
+          ? 'angry'
+          : this.k.gimmick.kind === 'drift' && o.kind !== 'boss'
+            ? o.x < 580
+              ? 'wait1'
+              : o.x < 960
+                ? 'wait2'
+                : 'angry'
+            : frac > 0.6
+              ? 'wait1'
+              : frac > 0.3
+                ? 'wait2'
+                : 'angry';
     if (mood !== v.mood) {
       v.mood = mood;
       v.who?.destroy();
-      v.who = this.person(v, mood);
+      v.who = show ? this.personShow(v, sPose) : this.person(v, mood as 'happy' | 'wait1' | 'wait2' | 'angry');
       this.setRide(v, rideMood(o.x));
+    }
+    if (show && v.who instanceof Phaser.GameObjects.Image) {
+      // one picture only: a shake instead of a face when patience runs out
+      v.who.setX(showRestless(o) ? Math.sin(this.time.now / 45) * 3 : 0);
     }
     const sig = o.dishes.join(',');
     if (sig !== v.bubbleSig) {
@@ -1641,7 +1814,7 @@ export class BranchScene extends Phaser.Scene {
       // nothing left to bring (a boat customer served in full, waiting on the boat): no bubble at all
       if (n > 0) {
         // on a boat the order bubble is bigger: the boats move, and the dish has to be read at a glance
-        const big = !!v.boat || this.seats.has(o.id) || this.moored(v);
+        const big = !!v.boat || this.seats.has(o.id) || this.moored(v) || !!show;
         const { w, h, step } = menuCard(n, big);
         const g = this.add.graphics();
         g.fillStyle(o.kind === 'critic' ? 0xffe08a : o.kind === 'boss' ? 0xffc0d0 : 0xffffff, 0.96).fillRoundedRect(-w / 2, -h / 2, w, h, 16);
@@ -1654,7 +1827,12 @@ export class BranchScene extends Phaser.Scene {
       // it fits; boats come closer together now, so alternate bubbles stagger a little and stay readable
     }
     v.patience.clear();
-    if (!(this.k.gimmick.kind === 'drift' && o.kind !== 'boss')) {
+    if (show) {
+      if (o.dishes.length > 0) {
+        const b = showBar(showPlace(show.name, o.spot, o.cast!.role));
+        bar(v.patience, b.x, b.y, 120, 10, frac, frac > 0.3 ? COLORS.lettuce : COLORS.tomato);
+      }
+    } else if (!(this.k.gimmick.kind === 'drift' && o.kind !== 'boss')) {
       // in a boat the bar sits under the order beside the head, off the face
       const [bx, by, bw] = v.boat ? [v.bubble.x - 50, v.bubble.y + 50, 100] : this.moored(v) ? [0, BOSS_MENU.bar, 130] : [-60, this.g.bubbleY + 46, 120];
       bar(v.patience, bx, by, bw, 10, frac, frac > 0.3 ? COLORS.lettuce : COLORS.tomato);
@@ -1663,7 +1841,7 @@ export class BranchScene extends Phaser.Scene {
 
   private leave(id: number, happy: boolean): void {
     const v = this.orders.get(id);
-    if (!v) return;
+    if (!v || this.inShow(v.o)) return;
     v.leaving = true;
     this.fx?.clear(id);
     v.bubble.setVisible(false);
@@ -1818,8 +1996,14 @@ export class BranchScene extends Phaser.Scene {
       if (i < stars) this.tweens.add({ targets: s, scale: { from: 0, to: s.scale }, delay: 200 + i * 250, duration: 300, ease: 'Back.out' });
       items.push(s);
     }
-    items.push(text(this, W / 2, H / 2 + 10, `+${coins}  (${tx('branch.rules.one', { n: k.target })})`, 32, '#ffffff', true).setDepth(192));
-    if (this.rule && k.boss) {
+    items.push(text(this, W / 2, H / 2 + 10, k.show ? `+${coins}  (${tx('branch.boss.coins', { n: k.target })})` : `+${coins}  (${tx('branch.rules.one', { n: k.target })})`, 32, '#ffffff', true).setDepth(192));
+    if (k.show && k.boss) {
+      const name = k.show.name;
+      const full = k.boss.phase === 'full';
+      const left = k.show.total - k.show.served;
+      const line = tx(full ? 'branch.boss.full' : `branch.boss.${name}.hungry`, { name: tx(`branch.boss.${name}.name`), n: left });
+      items.push(text(this, W / 2, H / 2 + 58, line, 28, full ? TXT.good : TXT.bad, true).setDepth(192));
+    } else if (this.rule && k.boss) {
       const full = k.boss.phase === 'full';
       const left = k.orders.find((o) => o.kind === 'boss')?.coursesLeft ?? k.boss.total;
       const line = tx(full ? 'branch.boss.full' : 'branch.boss.hungry', { name: tx(`branch.boss.${this.rule.name}.name`), n: left });
