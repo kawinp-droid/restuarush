@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
+import { pickDrop, type DropZone } from './dropPick';
 import { createPointerOwner } from './pointerOwner';
 
 export interface DropTarget {
   id: string;
   bounds: () => Phaser.Geom.Rectangle | null;
+  /** Where targets lie on each other, the highest rank under the finger wins (see pickDrop). */
+  rank?: number;
 }
 
 export interface DragOpts {
@@ -102,17 +105,13 @@ export interface SourceOpts {
   tapSlop?: number;
 }
 
-/** Drop target under a point: the nearest one whose (padded) box contains it. */
+/** Drop target under a point: the nearest one whose (padded) box contains it, ranked ones first. */
 export function targetAt(targets: DropTarget[], x: number, y: number): DropTarget | undefined {
-  let best: DropTarget | undefined;
-  let bestD = Infinity;
-  for (const t of targets) {
+  const zones = targets.flatMap((t): DropZone<DropTarget>[] => {
     const b = t.bounds();
-    if (!b || !Phaser.Geom.Rectangle.Contains(new Phaser.Geom.Rectangle(b.x - PAD, b.y - PAD, b.width + PAD * 2, b.height + PAD * 2), x, y)) continue;
-    const d = Phaser.Math.Distance.Between(x, y, b.centerX, b.centerY);
-    if (d < bestD) { bestD = d; best = t; }
-  }
-  return best;
+    return b ? [{ t, x: b.x, y: b.y, w: b.width, h: b.height }] : [];
+  });
+  return pickDrop(zones, x, y, PAD);
 }
 
 /**

@@ -7,6 +7,11 @@ describe('boat lanes', () => {
     expect([3, 7, 8, 12].map((b) => l.of(b))).toEqual(['near', 'far', 'near', 'far']);
   });
 
+  it('keeps every boat far while a boss is moored in front', () => {
+    const l = new BoatLanes(true);
+    expect([3, 7, 8].map((b) => l.of(b))).toEqual(['far', 'far', 'far']);
+  });
+
   it('keeps a boat, and both its riders, in the lane it came in on', () => {
     const l = new BoatLanes();
     l.of(1);

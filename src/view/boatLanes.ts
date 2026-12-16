@@ -11,10 +11,13 @@ export const LANES: Record<Lane, { scale: number; lift: number; depth: number }>
 export class BoatLanes {
   private lanes = new Map<number, Lane>();
 
+  /** `farOnly`: a boss is moored in the near lane, so everyone else passes behind him. */
+  constructor(private farOnly = false) {}
+
   of(boat: number): Lane {
     let lane = this.lanes.get(boat);
     if (!lane) {
-      lane = this.lanes.size % 2 ? 'far' : 'near';
+      lane = this.farOnly || this.lanes.size % 2 ? 'far' : 'near';
       this.lanes.set(boat, lane);
     }
     return lane;
