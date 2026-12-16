@@ -1,8 +1,9 @@
-import { BOSS_BONUS, BOSS_PAY, BOSS_TARGET, bossCourses } from '../boss';
+import { BOSS_BONUS, BOSS_PAY, BOSS_TARGET, bossCourses, type BossKind } from '../boss';
 import { EPS, MAX_DT, TIP_RATE } from '../config';
 import { comboMultiplier, starsFor } from '../economy';
 import { createRng, pick, type Rng } from '../rng';
 import type { Stars } from '../types';
+import { bossRule, perLoop, type BranchBossRule } from './bosses';
 import { BATCH_PORTIONS, BRANCHES, branchDish, ICE, needsTwoMachines, type BranchDef, type StationDef, type BranchId } from './data';
 import {
   createGimmick, driftRoom, TOUR_CHANCE, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
@@ -58,8 +59,12 @@ export interface Order {
   patience: number;
   patienceMax: number;
   kind: 'normal' | 'critic' | 'boss';
-  /** Boss: courses still to eat after this one's dish. */
+  /** Boss: courses still to eat, the one he is waiting for included (a boss with his own rules: dishes). */
   coursesLeft: number;
+  /** A boss with his own rules: he has already waited out the dish he wants now. */
+  late?: boolean;
+  /** A boss who goes through the whole menu: the dishes still to come, next one first. */
+  deck?: string[];
   /** Amphawa: the boat's x (design px). */
   x: number;
   /** Amphawa: the boat they ride in (the id of the first order aboard); a solo boat is their own id. */
@@ -145,6 +150,12 @@ export const BRANCH_BOSS_SPAWN = 1.8;
 export const BRANCH_BOSS_MAX: Partial<Record<BranchId, number>> = { amphawa: 5 };
 export const branchBossCourses = (kind: Parameters<typeof bossCourses>[0], level: number, b: BranchId): number =>
   Math.min(BRANCH_BOSS_MAX[b] ?? Infinity, Math.max(3, Math.ceil(bossCourses(kind, level) * BOSS_COURSE_SHARE)));
+const bossTotal = (spec: BranchLevelSpec, kind: BossKind): number => {
+  const rule = bossRule(spec.branch, kind);
+  return rule ? perLoop(rule.dishes, spec.level) : branchBossCourses(kind, spec.level, spec.branch);
+};
+/** This level's boss's own rules; null on an ordinary level and for a main-shop boss. */
+const ruleOf = (k: Kitchen): BranchBossRule | null => (k.spec.boss ? bossRule(k.spec.branch, k.spec.boss) : null);
 export const PLATE_MAX = 4;
 
 const emptySlot = (): Slot => ({ part: null, phase: 'empty', t: 0, portions: 0, got: [] });
@@ -173,7 +184,7 @@ export function createKitchen(spec: BranchLevelSpec, stats: BranchStats, seed: n
     coins: 0, combo: 0, lost: 0, orders: [], stations,
     plates: Array.from({ length: Math.max(1, stats.plates) }, () => ({ parts: [], hotLeft: null })),
     nextSpawnIn: FIRST_SPAWN_SEC, nextOrderId: 1, criticAt,
-    boss: spec.boss ? { total: branchBossCourses(spec.boss, spec.level, spec.branch), phase: 'coming' } : null,
+    boss: spec.boss ? { total: bossTotal(spec, spec.boss), phase: 'coming' } : null,
     gimmick,
     ended: false, abandoned: false,
   };
@@ -405,11 +416,12 @@ function serveDish(k: Kitchen, dish: string, orderId: number, plate: number, use
 
 function bossAte(k: Kitchen, o: Order, dish: string): KitchenEvent[] {
   k.combo += 1;
-  const coins = Math.round(payout(k, orderPrice(k, [dish]), o.patience / o.patienceMax) * BOSS_PAY);
+  const coins = Math.round(payout(k, orderPrice(k, [dish]), (o.patience / o.patienceMax) * bossTip(k, o)) * BOSS_PAY);
   k.coins += coins;
   if (o.coursesLeft > 1) {
     o.coursesLeft -= 1;
-    nextCourse(k, o);
+    // the rest of a set ordered together is still on its way
+    if (o.dishes.length === 0) nextCourse(k, o);
     return [{ type: 'course', orderId: o.id, coins, left: o.coursesLeft }];
   }
   o.coursesLeft = 0;
@@ -423,7 +435,49 @@ function bossAte(k: Kitchen, o: Order, dish: string): KitchenEvent[] {
 const partCount = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + branchDish(k.spec.branch, id).parts.length, 0);
 const patienceFor = (k: Kitchen, dishes: readonly string[]): number => k.spec.patienceSec * k.stats.patienceMult * gimmickPatience(k) * (1 + PATIENCE_PER_PART * (partCount(k, dishes) - 1));
 
+/** What a boss's own rules make of his tip. */
+function bossTip(k: Kitchen, o: Order): number {
+  const rule = ruleOf(k);
+  if (!rule) return 1;
+  if (o.late && !rule.lateTip) return 0;
+  return rule.tip * (o.patience > o.patienceMax / 2 ? rule.quickTip : 1);
+}
+
+/** The whole menu in a new order, dishes with more parts likely first, and not `last` at once again. */
+function shuffledMenu(k: Kitchen, last: string | undefined): string[] {
+  const rest = [...k.spec.menu];
+  const out: string[] = [];
+  while (rest.length > 0) {
+    const open = rest.filter((d) => out.length > 0 || d !== last || rest.length === 1);
+    const weight = (d: string): number => partCount(k, [d]) ** 2;
+    let at = k.rng() * open.reduce((a, d) => a + weight(d), 0);
+    const d = open.find((x) => (at -= weight(x)) < 0) ?? open[open.length - 1];
+    rest.splice(rest.indexOf(d), 1);
+    out.push(d);
+  }
+  return out;
+}
+
+/** The next dishes of a boss with his own rules. */
+function ruledCourse(k: Kitchen, o: Order, rule: BranchBossRule): void {
+  const n = Math.min(rule.atOnce, o.coursesLeft);
+  o.late = false;
+  o.dishes = Array.from({ length: n }, () => {
+    if (!rule.varied) return pick(k.rng, k.spec.menu);
+    if (!o.deck?.length) o.deck = shuffledMenu(k, o.all[0]);
+    return o.deck.shift()!;
+  });
+  o.all = [...o.dishes];
+  o.patienceMax = patienceFor(k, o.dishes) * perLoop(rule.patience, k.spec.level);
+  o.patience = o.patienceMax;
+}
+
 function nextCourse(k: Kitchen, o: Order): void {
+  const rule = ruleOf(k);
+  if (rule) {
+    ruledCourse(k, o, rule);
+    return;
+  }
   const d = pick(k.rng, k.spec.menu);
   o.dishes = [d];
   o.all = [d];
@@ -449,6 +503,24 @@ export function newOrder(k: Kitchen, spot: number, kind: Order['kind'], dishes?:
   return o;
 }
 
+/** A boss with his own rules comes before the round starts (his intro is shown then); null when there is none to come. */
+export function moorBoss(k: Kitchen): Order | null {
+  const rule = ruleOf(k);
+  if (!rule || k.boss?.phase !== 'coming') return null;
+  const o = newOrder(k, Math.max(0, freeSpot(k)), 'boss', []);
+  o.who = `br_${k.spec.branch}_boss_${rule.name}`;
+  o.coursesLeft = k.boss.total;
+  nextCourse(k, o);
+  k.boss.phase = 'here';
+  return o;
+}
+
+/** How much longer the other customers take to come while the boss is here. */
+const bossCrowd = (k: Kitchen): number => {
+  const rule = ruleOf(k);
+  return rule ? perLoop(rule.crowd, k.spec.level) : BRANCH_BOSS_SPAWN;
+};
+
 function trySpawn(k: Kitchen, events: KitchenEvent[]): void {
   if (k.nextSpawnIn > EPS) return;
   const spot = freeSpot(k);
@@ -468,7 +540,7 @@ function trySpawn(k: Kitchen, events: KitchenEvent[]): void {
   const critic = k.criticAt !== null && k.time >= k.criticAt - EPS;
   if (critic) k.criticAt = null;
   const o = newOrder(k, spot, critic ? 'critic' : 'normal');
-  const wait = (): number => pace * (k.boss?.phase === 'here' ? BRANCH_BOSS_SPAWN : 1) * (0.75 + 0.5 * k.rng());
+  const wait = (): number => pace * (k.boss?.phase === 'here' ? bossCrowd(k) : 1) * (0.75 + 0.5 * k.rng());
   k.nextSpawnIn = wait();
   events.push({ type: 'arrive', orderId: o.id });
   // Amphawa: a tour boat comes in with both its customers aboard, and takes two customers' wait
@@ -504,6 +576,8 @@ export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
   if (k.ended) return [];
   const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
   const events: KitchenEvent[] = [];
+  const moored = moorBoss(k);
+  if (moored) events.push({ type: 'arrive', orderId: moored.id });
   k.time = Math.min(k.seconds, k.time + dt);
   for (const s of k.def.stations) k.stations[s.id].forEach((slot, i) => tickStation(k, s, slot, i, dt, events));
   events.push(...gimmickTick(k, dt));
@@ -511,6 +585,12 @@ export function tickKitchen(k: Kitchen, rawDt: number): KitchenEvent[] {
     o.patience = Math.max(0, o.patience - dt);
     if (o.patience > EPS || !leavesByPatience(k, o)) continue;
     k.combo = Math.floor(k.combo * k.stats.comboKeep);
+    if (o.kind === 'boss' && ruleOf(k)?.late === 'same') {
+      o.late = true;
+      o.patience = o.patienceMax;
+      events.push({ type: 'bossHungry', orderId: o.id });
+      continue;
+    }
     if (o.kind === 'boss') {
       // too slow: hungrier again, and a new course
       o.coursesLeft = Math.min(k.boss!.total, o.coursesLeft + 1);
