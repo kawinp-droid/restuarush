@@ -56,7 +56,7 @@ def max_side(key):
         return 460
     if '_tray_' in key or '_bin_' in key or key == 'br_ice_bucket':
         return 280
-    if '_boat_' in key:
+    if '_boat_' in key or '_guest_' in key:
         return 520
     return 240
 
@@ -270,11 +270,45 @@ def extra():
     print('extra trays and machines written')
 
 
+# Amphawa's customer boats (amphawa-customers-2.jpg): one row per boat, moods ok / happy / angry.
+# Rows are (top, bottom, left edge of the ok cell); the moods repeat every RIDE_STEP px.
+RIDES = {
+    'guest_1': (146, 285, 310), 'guest_2': (285, 420, 310), 'guest_3': (420, 556, 310), 'guest_4': (556, 692, 310),
+    'boat_long': (692, 820, 305), 'boat_row': (820, 958, 330), 'boat_awning': (962, 1108, 330),
+}
+RIDE_STEP = 554.5
+RIDE_W = 520
+
+
+def rides():
+    """One box per boat for all three moods, so the hull does not move when the mood changes."""
+    with open(cut.MANIFEST, encoding='utf-8') as f:
+        manifest = json.load(f)
+    sheet = cut.key_out(Image.open(os.path.join(SRC, 'amphawa-customers-2.jpg')).convert('RGB'))
+    for name, (top, bottom, left) in RIDES.items():
+        got = [sheet.crop((round(left + i * RIDE_STEP), top, round(left + i * RIDE_STEP) + RIDE_W, bottom)) for i in range(3)]
+        boxes = [g.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox() for g in got]
+        print(name, boxes)
+        box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+        for mood, img in zip(('ok', 'happy', 'angry'), got):
+            save(f'br_amphawa_{name}_{mood}', img.crop(box), manifest, 92)
+    for old in [f'br_amphawa_guest_{n}' for n in range(1, 5)] + [f'br_amphawa_boat_{x}' for x in ('awning', 'long', 'cover', 'classic')]:
+        manifest.pop(old, None)
+        path = os.path.join(cut.ROOT, 'public', 'assets', f'{old}.webp')
+        if os.path.exists(path):
+            os.remove(path)
+    with open(cut.MANIFEST, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(dict(sorted(manifest.items())), f, separators=(',', ':'))
+    print('amphawa rides written')
+
+
 if __name__ == '__main__':
     import sys
     if '--ice' in sys.argv:
         ice()
     elif '--extra' in sys.argv:
         extra()
+    elif '--rides' in sys.argv:
+        rides()
     else:
-        main(), ice(), extra()
+        main(), ice(), extra(), rides()

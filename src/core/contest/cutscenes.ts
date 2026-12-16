@@ -58,8 +58,8 @@ const counter = (b: BranchId): Layer[] => [
 /** Amphawa's customers come by boat, each boat as the finished picture the kitchen uses: rider and
  *  boatman are part of it, and the pier's counter is in front, as in the kitchen. */
 const byBoat = (i: number, from: Point, to: Point, delay = 0, size = 1): Layer[] => {
-  const style = (['awning', 'long', 'cover'] as const)[i % 3];
-  return [{ key: `br_amphawa_boat_${style}`, from, to, w: 330 * size, h: 127 * size, delay }];
+  const style = (['awning', 'long', 'row'] as const)[i % 3];
+  return [{ key: `br_amphawa_boat_${style}_happy`, from, to, w: 440 * size, h: 135 * size, delay }];
 };
 
 function branchOpening(b: BranchId): Shot[] {
@@ -75,7 +75,7 @@ function branchOpening(b: BranchId): Shot[] {
   };
   // the first customer: one person comes up to the counter (by boat at Amphawa), as big as the rooftop's critic
   const first: Layer[] = b === 'amphawa'
-    ? [{ key: 'br_amphawa_guest_1', from: { x: -260, y: 380 }, to: { x: 800, y: 380 }, w: 322, h: 226 }, ...counter(b)]
+    ? [{ key: 'br_amphawa_guest_1_ok', from: { x: -300, y: 390 }, to: { x: 800, y: 390 }, w: 480, h: 200 }, ...counter(b)]
     : [{ key: `${BRANCHES[b].customers[0]}_happy`, from: { x: 1450, y: 420 }, to: { x: 800, y: 420 }, w: 230, h: 300 }, ...counter(b)];
   return [
     { bg: `cut_ext_${b}`, layers: [], camera: { zoomFrom: 1, zoomTo: 1.15 }, say: { who: '', textKey: 'branch.cut.ext' }, sec: 3 },

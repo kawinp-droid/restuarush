@@ -4,8 +4,14 @@ import { BRANCHES, BRANCH_IDS, binArt, ICE, ICE_ART, machineArt, type BranchId }
 export const STATION_PICS: Record<BranchId, number> = { beach: 5, kyoto: 4, rooftop: 4, amphawa: 6 };
 export const MOODS = ['happy', 'wait1', 'wait2', 'angry'] as const;
 export type Mood = (typeof MOODS)[number];
-export const BOATS = ['awning', 'long', 'cover'] as const;
+/** Amphawa's customer boats: tour boats (two orders aboard) and solo boats, each in three moods. */
+export const BOATS = ['awning', 'long', 'row'] as const;
 export const GUESTS = [1, 2, 3, 4] as const;
+export const RIDE_MOODS = ['ok', 'happy', 'angry'] as const;
+export type RideMood = (typeof RIDE_MOODS)[number];
+/** Past here a boat still waiting for its food is fed up: the shop is falling behind it. */
+export const RIDE_ANGRY_X = 960;
+export const rideMood = (x: number): RideMood => (x < RIDE_ANGRY_X ? 'ok' : 'angry');
 export const CUT_PLAYER = ['suitcase', 'wow', 'apron', 'cheer'] as const;
 
 /** Every picture of one branch's kitchen (docs: art-src/branches/<branch>). */
@@ -23,7 +29,7 @@ export function branchArtKeys(b: BranchId): string[] {
     ...Object.values(d.bins).flat().map((it) => binArt(b, it)),
     ...d.stations.map((s) => machineArt(b, s.id)),
     ...d.customers.flatMap((c) => MOODS.map((m) => `${c}_${m}`)),
-    ...(b === 'amphawa' ? [...BOATS.map((x) => `br_amphawa_boat_${x}`), ...GUESTS.map((n) => `br_amphawa_guest_${n}`), 'br_amphawa_fan', ...(['boiler', 'griddle', 'charcoal'] as const).flatMap((s) => [1, 2, 3].map((n) => `br_amphawa_machine_${s}_${n}`))] : []),
+    ...(b === 'amphawa' ? [...RIDE_MOODS.flatMap((m) => [...BOATS.map((x) => `br_amphawa_boat_${x}_${m}`), ...GUESTS.map((n) => `br_amphawa_guest_${n}_${m}`)]), 'br_amphawa_fan', ...(['boiler', 'griddle', 'charcoal'] as const).flatMap((s) => [1, 2, 3].map((n) => `br_amphawa_machine_${s}_${n}`))] : []),
   ])];
 }
 

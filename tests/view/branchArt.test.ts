@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCHES, BRANCH_IDS, itemArt, potItems } from '../../src/core/branch/data';
 import raster from '../../src/rasterArt.json';
-import { branchArtKeys, branchCutKeys, leavesBranch, MOODS } from '../../src/view/branchArtKeys';
+import { branchArtKeys, branchCutKeys, leavesBranch, MOODS, RIDE_MOODS, rideMood } from '../../src/view/branchArtKeys';
 
 const R = raster as Record<string, unknown>;
 
@@ -18,7 +18,17 @@ describe('branch art', () => {
   });
 
   it('amphawa has its boats', () => {
-    expect(branchArtKeys('amphawa')).toEqual(expect.arrayContaining(['br_amphawa_boat_awning', 'br_amphawa_boat_long', 'br_amphawa_boat_cover', 'br_amphawa_guest_1']));
+    const size = raster as Record<string, { w: number; h: number }>;
+    for (const name of ['boat_awning', 'boat_long', 'boat_row', 'guest_1', 'guest_2', 'guest_3', 'guest_4']) {
+      const moods = RIDE_MOODS.map((m) => `br_amphawa_${name}_${m}`);
+      expect(branchArtKeys('amphawa')).toEqual(expect.arrayContaining(moods));
+      // the same box for every mood: the hull must not jump when the rider's mood changes
+      for (const k of moods) expect([size[k].w, size[k].h], k).toEqual([size[moods[0]].w, size[moods[0]].h]);
+    }
+  });
+
+  it('a boat still waiting gets fed up once the shop is falling behind it', () => {
+    expect([-320, 500, 959, 960, 1300].map(rideMood)).toEqual(['ok', 'ok', 'ok', 'angry', 'angry']);
   });
 
   it('leaving the branch screens frees the pictures', () => {
