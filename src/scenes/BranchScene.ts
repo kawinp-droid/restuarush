@@ -33,6 +33,7 @@ import { TutorialView } from '../view/TutorialView';
 import { block, stretchPanel, tray, type Box } from '../view/StationZones';
 import { H, W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
+import { IsekaiFx, type Aura } from '../view/isekaiFx';
 import { bar, burst, button, COLORS, panel, shade, text, TXT, wrapWords } from '../view/ui';
 
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
@@ -140,6 +141,10 @@ export class BranchScene extends Phaser.Scene {
   private intro: BossIntro | null = null;
   private outro: { v: OrderView; t: number; speed: number; then: () => void } | null = null;
   private pauseBtn!: Phaser.GameObjects.Container;
+  /** The isekai branch's effects; null in the other shops. */
+  private fx: IsekaiFx | null = null;
+  /** Each station's machine pictures, for the effects that move them. */
+  private machinePics = new Map<string, Phaser.GameObjects.Image[]>();
 
   constructor() {
     super('Branch');
@@ -171,6 +176,8 @@ export class BranchScene extends Phaser.Scene {
     this.row = new BossRow();
     this.intro = null;
     this.outro = null;
+    this.fx = null;
+    this.machinePics = new Map();
   }
 
   create(): void {
@@ -188,6 +195,10 @@ export class BranchScene extends Phaser.Scene {
     const { left, right } = edges(this);
     this.lay = branchLayout(this.b, Math.min(this.k.plates.length, this.b === 'amphawa' ? 3 : 4), left, right, Object.fromEntries(Object.entries(this.k.stations).map(([id, a]) => [id, a.length])));
     this.g = this.lay.geo;
+    if (this.b === 'isekai') {
+      this.fx = new IsekaiFx(this, this.g.bubbleY, HUD_H + 10);
+      this.events.once('shutdown', () => this.fx?.destroy());
+    }
     this.buildRoom();
     this.buildHud();
     this.buildStations();
@@ -306,6 +317,7 @@ export class BranchScene extends Phaser.Scene {
           const mine = stand.machine ? stand.slots : stand.slots.filter((sp) => Math.abs(sp.x - m.x) < m.w / 2);
           lastSurface = Math.max(surface, this.g.machineTop + 40);
           for (const sp of mine) sp.y = lastSurface;
+          this.machinePics.set(st.id, [...(this.machinePics.get(st.id) ?? []), pic]);
         }
         pics.push(pic);
       }
@@ -673,7 +685,14 @@ export class BranchScene extends Phaser.Scene {
     const own = this.b === 'isekai' ? LOAD_SFX[v.st.id] : undefined;
     if (own) isekaiSfx(own);
     else sfx(v.st.kind === 'grill' ? 'sizzle' : 'tap');
+    this.machineFx(v);
     return true;
+  }
+
+  private machineFx(v: SlotView): void {
+    if (!this.fx) return;
+    const near = [...(this.machinePics.get(v.st.id) ?? [])].sort((a, b) => Math.abs(a.x - v.x) - Math.abs(b.x - v.x))[0];
+    this.fx.machine(v.st.id, v, near ?? null);
   }
 
   private putOnPlate(p: number, part: string): boolean {
@@ -899,7 +918,10 @@ export class BranchScene extends Phaser.Scene {
     const k = this.k;
     restoreKitchen(k, kitchen);
     const at = new Map([...this.orders.values()].filter((v) => !v.leaving).map((v) => [v.o.id, v.c.x]));
-    for (const v of this.orders.values()) v.c.destroy();
+    for (const v of this.orders.values()) {
+      this.fx?.clear(v.o.id);
+      v.c.destroy();
+    }
     this.orders.clear();
     for (const o of k.orders) {
       this.addOrder(o.id);
@@ -1119,8 +1141,14 @@ export class BranchScene extends Phaser.Scene {
         case 'course': sfx('coin'); this.float(e.orderId, `+${e.coins}`, TXT.gold); break;
         case 'bossFull': this.float(e.orderId, `+${e.coins}`, TXT.good, -40); this.leave(e.orderId, true); break;
         case 'bossHungry': sfx('angry'); this.bossFeels(e.orderId, 'angry'); break;
-        case 'ready': if (this.b === 'isekai' && e.station === 'cauldron') isekaiSfx('bubble'); else sfx('ready'); break;
-        case 'guest': isekaiSfx(MOMENT_SFX[e.what]); break;
+        case 'ready':
+          if (this.b === 'isekai' && e.station === 'cauldron') {
+            isekaiSfx('bubble');
+            const pot = this.slots.find((s) => s.st.id === e.station && s.i === e.slot);
+            if (pot) this.machineFx(pot);
+          } else sfx('ready');
+          break;
+        case 'guest': isekaiSfx(MOMENT_SFX[e.what]); this.guestFx(e.orderId, e.what); break;
         case 'burnt': sfx('angry'); break;
         case 'waveSoon': this.toast(tx('branch.waveSoon'), TXT.gold, 300); break;
         case 'wave': this.cameras.main.shake(300, 0.004); this.toast(tx('branch.wave'), TXT.pink, 300); break;
@@ -1128,6 +1156,28 @@ export class BranchScene extends Phaser.Scene {
         default: break;
       }
     }
+  }
+
+  private guestFx(id: number, what: GuestMoment): void {
+    const v = this.orders.get(id);
+    if (!this.fx || !v) return;
+    this.drawOrder(v); // the picture they change into is the one the effect plays on
+    const at = (o: OrderView): { x: number; y: number } => ({ x: o.c.x, y: this.g.custY });
+    const rest = [...this.orders.values()].filter((x) => x !== v && !x.leaving && x.o.kind !== 'boss');
+    this.fx.moment(what, at(v), rest.map(at), id, v.who instanceof Phaser.GameObjects.Image ? v.who : null);
+  }
+
+  /** A fighter who changed burns; the demon's mist reaches whoever stands next to him. */
+  private drawAuras(dtMs: number): void {
+    if (!this.fx) return;
+    const here = [...this.orders.values()].filter((v) => !v.leaving && v.o.kind !== 'boss');
+    const list: Aura[] = [];
+    for (const v of here) {
+      const at = { x: v.c.x, y: this.g.custY };
+      if (v.o.guest?.powered) list.push({ orderId: v.o.id, kind: 'fire', at });
+      if (here.some((d) => d.o.guest?.id === 'demon' && Math.abs(d.o.spot - v.o.spot) <= 1)) list.push({ orderId: v.o.id, kind: 'mist', at });
+    }
+    this.fx.auras(list, dtMs);
   }
 
   private bossFeels(id: number, mood: 'happy' | 'angry'): void {
@@ -1181,6 +1231,7 @@ export class BranchScene extends Phaser.Scene {
     }
     this.layoutBubbles();
     this.syncBoatHull();
+    this.drawAuras(dtMs);
   }
 
   /** Amphawa drift customers: two orders in one boat (Order.boat, set as it comes in) ride the tour
@@ -1535,7 +1586,7 @@ export class BranchScene extends Phaser.Scene {
     }
     else if (Math.abs(v.c.x - x) > 1) v.c.x += (x - v.c.x) * 0.2;
     if (v.flash && (v.flash.ms -= this.frameDt) <= 0) v.flash = null;
-    const mood = v.flash ? v.flash.mood : this.k.gimmick.kind === 'drift' && o.kind !== 'boss' ? (o.x < 580 ? 'wait1' : o.x < 960 ? 'wait2' : 'angry') : frac > 0.6 ? 'wait1' : frac > 0.3 ? 'wait2' : 'angry';
+    const mood = v.flash ? v.flash.mood : o.guest?.powered ? 'angry' : this.k.gimmick.kind === 'drift' && o.kind !== 'boss' ? (o.x < 580 ? 'wait1' : o.x < 960 ? 'wait2' : 'angry') : frac > 0.6 ? 'wait1' : frac > 0.3 ? 'wait2' : 'angry';
     if (mood !== v.mood) {
       v.mood = mood;
       v.who?.destroy();
@@ -1574,6 +1625,7 @@ export class BranchScene extends Phaser.Scene {
     const v = this.orders.get(id);
     if (!v) return;
     v.leaving = true;
+    this.fx?.clear(id);
     v.bubble.setVisible(false);
     v.badge?.setVisible(false);
     v.patience.clear();
