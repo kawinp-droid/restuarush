@@ -11,8 +11,8 @@ import type { BranchLevelSpec } from './levels';
  * - kyoto: a hot dish served while it still steams earns a tip,
  * - rooftop: VIP prices, shorter patience, the critic twice as often, mistakes cost coins,
  * - amphawa: customers drift by on boats left to right at one steady speed for every boat, and leave off the right edge,
- * - isekai: every customer has a quirk of their own (isekai/guests.ts). `blessed`: the next order to
- *   arrive tips double; `due`: characters met for the first time, still to visit this round.
+ * - isekai: every customer has a quirk of their own (isekai/guests.ts). `blessed`: the next customer
+ *   served in full tips double (never the knight or a boss); `due`: characters met for the first time, still to visit this round.
  */
 export type GimmickState =
   | { kind: 'wave'; at: number; warned: boolean; done: boolean }

@@ -1167,7 +1167,7 @@ export class BranchScene extends Phaser.Scene {
     this.fx.moment(what, at(v), rest.map(at), id, v.who instanceof Phaser.GameObjects.Image ? v.who : null);
   }
 
-  /** A fighter who changed burns; the demon's mist reaches whoever stands next to him. */
+  /** A fighter who changed burns; the demon's mist reaches whoever stands next to him; a wizard about to change his mind shakes his wand. */
   private drawAuras(dtMs: number): void {
     if (!this.fx) return;
     const here = [...this.orders.values()].filter((v) => !v.leaving && v.o.kind !== 'boss');
@@ -1175,6 +1175,7 @@ export class BranchScene extends Phaser.Scene {
     for (const v of here) {
       const at = { x: v.c.x, y: this.g.custY };
       if (v.o.guest?.powered) list.push({ orderId: v.o.id, kind: 'fire', at });
+      if (v.o.guest?.wandIn !== undefined && !v.o.guest.changed) list.push({ orderId: v.o.id, kind: 'wand', at });
       if (here.some((d) => d.o.guest?.id === 'demon' && Math.abs(d.o.spot - v.o.spot) <= 1)) list.push({ orderId: v.o.id, kind: 'mist', at });
     }
     this.fx.auras(list, dtMs);

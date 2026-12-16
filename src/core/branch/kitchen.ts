@@ -9,7 +9,7 @@ import {
   createGimmick, driftRoom, TOUR_CHANCE, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
   gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
 } from './gimmicks';
-import { guestDishes, guestPatience, guestPay, guestServed, guestTick, guestTimeout, guestWho, pickGuest, type GuestId, type GuestMoment } from './isekai/guests';
+import { guestDishes, guestPatience, guestPay, guestsAt, guestServed, guestTick, guestTimeout, guestWho, pickGuest, type GuestId, type GuestMoment } from './isekai/guests';
 import { BRANCH_PAY_MULT, type BranchLevelSpec } from './levels';
 
 /**
@@ -81,7 +81,7 @@ export interface Order {
    */
   held?: number;
   /** Isekai: the character, and what their quirk has done so far. A customer without it has no quirk. */
-  guest?: { id: GuestId; powered?: boolean; revived?: boolean; warned?: boolean; changed?: boolean };
+  guest?: { id: GuestId; powered?: boolean; revived?: boolean; /** The wizard's wand is shaking: seconds until the dish changes. */ wandIn?: number; changed?: boolean };
 }
 
 export interface Plate {
@@ -503,7 +503,7 @@ export function newOrder(k: Kitchen, spot: number, kind: Order['kind'], dishes?:
   const guest = k.gimmick.kind === 'guests' && kind === 'normal' && !dishes ? pickGuest(k) : null;
   const drawn = dishes ?? Array.from({ length: n }, () => pick(k.rng, k.spec.menu));
   const ds = guest ? guestDishes(k, guest, drawn) : drawn;
-  const who = guest ? guestWho(guest) : kind === 'critic' ? 'critic' : pick(k.rng, k.def.customers);
+  const who = guest ? guestWho(guest) : kind === 'critic' ? 'critic' : pick(k.rng, k.gimmick.kind === 'guests' ? guestsAt(k.spec.level).map(guestWho) : k.def.customers);
   const patienceMax = patienceFor(k, ds) * (kind === 'critic' ? CRITIC_PATIENCE : 1) * (guest ? guestPatience(guest) : 1);
   const id = k.nextOrderId++;
   const o: Order = { id, boat: id, who, dishes: [...ds], all: [...ds], patience: patienceMax, patienceMax, kind, coursesLeft: 0, x: 0, spot };

@@ -18,7 +18,7 @@ export function createBudget(max = MAX_PARTICLES): { take(n: number): number; gi
 
 type Pt = { x: number; y: number };
 type Thing = Phaser.GameObjects.GameObject;
-export type Aura = { orderId: number; kind: 'fire' | 'mist'; at: Pt };
+export type Aura = { orderId: number; kind: 'fire' | 'mist' | 'wand'; at: Pt };
 
 /** Behind the customers, and so behind every menu. */
 const BACK = 9.8;
@@ -46,6 +46,7 @@ export class IsekaiFx {
   /** What is on screen for whom, to take away when they go. */
   private owned = new Map<string, Set<Thing>>();
   private auraT = new Map<string, number>();
+  private wands = new Map<string, Phaser.GameObjects.Graphics>();
 
   /** `menuY`: middle of the order menus; `top`: the first free line under the clock strip. */
   constructor(private scene: Phaser.Scene, private menuY: number, private top: number) {
@@ -63,7 +64,7 @@ export class IsekaiFx {
       // these two happen as their customer leaves, so they outlive them
       case 'bless': this.beam(at, 0xffdf70, 700, 'shop'); this.feathers(at, 'shop'); break;
       case 'curse': this.cloud(at, 'shop'); break;
-      case 'wandSoon': this.wandSoon(at, own); break;
+      case 'wandSoon': break; // drawn as an aura, so a pause or a practice round cannot lose it
       case 'wand': this.drop(own); this.smoke(at, own); break;
     }
   }
@@ -78,13 +79,15 @@ export class IsekaiFx {
     }
     for (const a of list) {
       const key = `${a.orderId}:${a.kind}`;
-      const every = a.kind === 'fire' ? 70 : 170;
+      const every = a.kind === 'fire' ? 70 : a.kind === 'wand' ? 80 : 170;
       let t = (this.auraT.get(key) ?? every) + Math.min(dtMs, 100);
       while (t >= every) {
         t -= every;
         if (a.kind === 'fire') this.flame(a.at, key);
+        else if (a.kind === 'wand') this.wandStar(a.at, key);
         else this.mist(a.at, key);
       }
+      if (a.kind === 'wand') this.wand(a.at, key);
       this.auraT.set(key, t);
     }
   }
@@ -92,7 +95,7 @@ export class IsekaiFx {
   /** The customer went: nothing of theirs stays behind. */
   clear(orderId: number): void {
     this.drop(`${orderId}`);
-    for (const kind of ['fire', 'mist']) {
+    for (const kind of ['fire', 'mist', 'wand']) {
       this.auraT.delete(`${orderId}:${kind}`);
       this.drop(`${orderId}:${kind}`);
     }
@@ -227,15 +230,24 @@ export class IsekaiFx {
   }
 
   /** The wand shakes beside the wizard: about to happen. */
-  private wandSoon(at: Pt, own: string): void {
+  private wand(at: Pt, key: string): void {
     const p = { x: at.x + 74, y: at.y + 24 };
-    const wand = this.scene.add.graphics({ x: p.x, y: p.y }).setDepth(FRONT).setAngle(-14);
-    wand.lineStyle(9, 0x2a1430, 1).lineBetween(-16, 24, 8, -14).lineStyle(5, 0xb9845a, 1).lineBetween(-16, 24, 8, -14);
-    this.keep(wand, own);
-    this.scene.tweens.add({ targets: wand, angle: 14, duration: 125, yoyo: true, repeat: 5, onComplete: () => wand.destroy() });
-    for (let i = 0; i < 14; i++) {
-      this.bit({ tex: 'isk_star', x: p.x + 8, y: p.y - 18, depth: FRONT, ms: 380, delay: i * 80, scale: 0.6, to: { x: p.x + 8 + between(-34, 34), y: p.y - 18 + between(-24, 30), scale: 0.1, angle: 120 }, tint: i % 2 ? 0xffe46b : 0xc9a0ff, owner: own });
+    const there = this.wands.get(key);
+    if (there) {
+      there.setPosition(p.x, p.y);
+      return;
     }
+    const wand = this.scene.add.graphics({ x: p.x, y: p.y }).setDepth(FRONT).setAngle(-14);
+    this.wands.set(key, wand);
+    wand.once('destroy', () => this.wands.delete(key));
+    wand.lineStyle(9, 0x2a1430, 1).lineBetween(-16, 24, 8, -14).lineStyle(5, 0xb9845a, 1).lineBetween(-16, 24, 8, -14);
+    this.keep(wand, key);
+    this.scene.tweens.add({ targets: wand, angle: 14, duration: 125, yoyo: true, repeat: -1 });
+  }
+
+  private wandStar(at: Pt, key: string): void {
+    const x = at.x + 82, y = at.y + 6;
+    this.bit({ tex: 'isk_star', x, y, depth: FRONT, ms: 380, scale: 0.6, to: { x: x + between(-34, 34), y: y + between(-24, 30), scale: 0.1, angle: 120 }, tint: Math.random() < 0.5 ? 0xffe46b : 0xc9a0ff, owner: key });
   }
 
   /** The one puff that does cover a menu, for the blink in which it becomes another dish. */

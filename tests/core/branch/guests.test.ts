@@ -241,10 +241,10 @@ describe('quirks', () => {
 
   it('wizard: changes at a quarter of the patience used up, and not at all when served first', () => {
     const k = quiet();
-    const o = put(k, 'wizard', 0, ['bone_meat'], 0.751);
+    put(k, 'wizard', 0, ['bone_meat'], 0.751);
     expect(moments(tickKitchen(k, 1e-6))).toEqual(['wandSoon']);
-    o.patience = o.patienceMax * 0.75;
-    expect(moments(tickKitchen(k, 1e-6))).toEqual(['wand']);
+    expect(moments(run(k, 1.4))).toEqual([]);
+    expect(moments(run(k, 0.15))).toEqual(['wand']);
     const q = quiet();
     const p = put(q, 'wizard', 0, ['bone_meat'], 0.751);
     tickKitchen(q, 1e-6);
@@ -252,11 +252,44 @@ describe('quirks', () => {
     expect(moments(run(q, 5))).toEqual([]);
   });
 
+  it('wizard: the wand always shakes for 1.5 s first, whatever the others do to the patience', () => {
+    const wait = (k: Kitchen): Record<string, number> => {
+      const at: Record<string, number> = {};
+      for (let i = 0; i < 200 && at.wand === undefined; i++) for (const m of moments(tickKitchen(k, TICK))) at[m] = k.time;
+      return at;
+    };
+    // a goddess leaves angry and takes the patience far past the point of changing
+    const cursed = quiet();
+    put(cursed, 'wizard', 0, ['bone_meat'], 0.86);
+    put(cursed, 'goddess', 1, ['bone_meat'], 0);
+    const a = wait(cursed);
+    expect(a.wand - a.wandSoon).toBeCloseTo(1.5, 1);
+    // a boost while it shakes
+    const boosted = quiet();
+    const o = put(boosted, 'wizard', 0, ['bone_meat'], 0.751);
+    const start = boosted.time;
+    expect(moments(tickKitchen(boosted, TICK))).toEqual(['wandSoon']);
+    o.patience = o.patienceMax * 0.95;
+    expect(wait(boosted).wand - start).toBeCloseTo(1.55, 1);
+    // the demon next door
+    const drained = quiet();
+    put(drained, 'wizard', 0, ['bone_meat'], 0.85);
+    put(drained, 'demon', 1);
+    const c = wait(drained);
+    expect(c.wand - c.wandSoon).toBeCloseTo(1.5, 1);
+  });
+
+  it('a practice customer is somebody the player has met', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      expect(['br_isekai_cust_1', 'br_isekai_cust_2']).toContain(practiceOrder(kitchen(1, seed), 'bone_meat').who);
+    }
+  });
+
   it('the old dish of a wizard who changed is refused, kept, and good for someone else', () => {
     const k = quiet();
     const o = put(k, 'wizard', 0, ['bone_meat'], 0.74);
     for (const p of branchDish('isekai', 'bone_meat').parts) addToPlate(k, 0, p);
-    tickKitchen(k, TICK);
+    run(k, 1.6);
     expect(o.guest!.changed).toBe(true);
     expect(serve(k, 0, o.id)).toEqual([]);
     expect(plateDish(k, 0)).toBe('bone_meat');
@@ -332,7 +365,7 @@ it('a practice guide mid-round leaves every quirk as it was', () => {
   const k = quiet();
   Object.assign(k.gimmick, { blessed: true, due: ['demon'] });
   put(k, 'fighter', 0, ['bone_meat'], 0.2).guest!.powered = true;
-  put(k, 'wizard', 1, ['bone_meat'], 0.78).guest!.warned = true;
+  put(k, 'wizard', 1, ['bone_meat'], 0.78).guest!.wandIn = 1.2;
   put(k, 'truck', 2, ['bone_meat'], 0.3).guest!.revived = true;
   const before = JSON.parse(JSON.stringify({ orders: k.orders, gimmick: k.gimmick }));
   const snap = snapKitchen(k);

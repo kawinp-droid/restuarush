@@ -124,12 +124,15 @@ export function guestTick(k: Kitchen, dt: number): KitchenEvent[] {
     } else if (g?.id === 'demon') {
       for (const x of others(k, o)) if (Math.abs(x.spot - o.spot) === 1) drain(x, DEMON_DRAIN * dt);
     } else if (g?.id === 'wizard' && !g.changed) {
-      const change = o.patienceMax * (1 - WAND_AT);
-      if (!g.warned && o.patience <= change + WAND_WARN_SEC) {
-        g.warned = true;
+      // the warning runs on the clock: others may move the patience meanwhile
+      if (g.wandIn === undefined) {
+        if (o.patience > o.patienceMax * (1 - WAND_AT) + WAND_WARN_SEC) continue;
+        g.wandIn = WAND_WARN_SEC;
         out.push(moment('wandSoon', o));
+        continue;
       }
-      if (o.patience > change) continue;
+      g.wandIn -= dt;
+      if (g.wandIn > 1e-6) continue;
       g.changed = true;
       o.dishes = [pick(k.rng, k.spec.menu.filter((d) => !o.dishes.includes(d)))];
       o.all = [...o.dishes];
