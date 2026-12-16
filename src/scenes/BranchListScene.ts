@@ -5,6 +5,7 @@ import { branchGateOpen, branchListOrder, branchStars, buyBranch } from '../core
 import { t, type TextKey } from '../i18n';
 import { playMusic } from '../music';
 import { getSave, updateSave } from '../saveStore';
+import { listCards } from '../view/branchLayout';
 import { W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
 import { burst, button, COLORS, nightBg, panel, shade, text, TXT } from '../view/ui';
@@ -14,10 +15,25 @@ import { RASTER } from '../view/art';
 
 const tx = (k: string, vars?: Record<string, string | number>) => t(k as TextKey, vars);
 
-const CARD_W = 290;
 const CARD_H = 430;
 /** A colour per branch for its card. */
 const TINT: Record<BranchId, number> = { beach: 0x2aa6c9, kyoto: 0xb8344a, rooftop: 0x3a3a7a, amphawa: 0x3f8f4a, isekai: 0x7a48b8 };
+
+/** Thai has no spaces between words: break a line at any word, so a long run stays inside a narrow card. */
+function wrapWords(width: number): (s: string, label: Phaser.GameObjects.Text) => string[] {
+  return (s, label) => {
+    const Seg = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: 'word' }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
+    const words = Seg ? Array.from(new Seg('th', { granularity: 'word' }).segment(s), (x) => x.segment) : s.split(/(?= )/);
+    const lines = [''];
+    for (const w of words) {
+      const longer = lines[lines.length - 1] + w;
+      // a closing mark never starts a line
+      if (/[\p{L}\p{N}]/u.test(w) && label.context.measureText(longer.trim()).width > width) lines.push(w);
+      else lines[lines.length - 1] = longer;
+    }
+    return lines.map((l) => l.trim()).filter((l) => l.length > 0);
+  };
+}
 
 /** The branches: locked (needs a main level), for sale, or open with its stars. */
 export class BranchListScene extends Phaser.Scene {
@@ -49,36 +65,38 @@ export class BranchListScene extends Phaser.Scene {
     }, { w: 130, h: 70, size: 30, fill: 0xffffff });
     coinBadge(this, save.coins);
     text(this, W / 2, 680, tx('branch.coinsNote'), 22, TXT.soft);
-    branchListOrder(save).forEach((b, i) => this.card(b, W / 2 + (i - 1.5) * (CARD_W + 16), 390));
+    const order = branchListOrder(save);
+    const cards = listCards(order.length, edges(this).right - L);
+    order.forEach((b, i) => this.card(b, cards[i].x, 390, cards[i].w));
   }
 
-  private card(b: BranchId, x: number, y: number): void {
+  private card(b: BranchId, x: number, y: number, cardW: number): void {
     const save = getSave();
     const br = save.branches[b];
     const def = BRANCHES[b];
     const gate = branchGateOpen(save, b);
     const fill = br.unlocked ? TINT[b] : gate ? shade(TINT[b], 0.7) : 0x3a3456;
     const g = this.add.graphics();
-    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-CARD_W / 2 - 3, -CARD_H / 2 - 3, CARD_W + 6, CARD_H + 6, 24);
-    g.fillStyle(fill, 1).fillRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 22);
-    g.lineStyle(2, shade(fill, 1.5), 1).strokeRoundedRect(-CARD_W / 2 + 6, -CARD_H / 2 + 6, CARD_W - 12, CARD_H - 12, 18);
+    g.fillStyle(COLORS.ink, 1).fillRoundedRect(-cardW / 2 - 3, -CARD_H / 2 - 3, cardW + 6, CARD_H + 6, 24);
+    g.fillStyle(fill, 1).fillRoundedRect(-cardW / 2, -CARD_H / 2, cardW, CARD_H, 22);
+    g.lineStyle(2, shade(fill, 1.5), 1).strokeRoundedRect(-cardW / 2 + 6, -CARD_H / 2 + 6, cardW - 12, CARD_H - 12, 18);
     const parts: Phaser.GameObjects.GameObject[] = [g];
     // the branch's own picture fills the card, darker while it is not open
     const bgKey = `br_${b}_bg`;
     if (this.textures.exists(bgKey)) {
       const img = this.add.image(0, 0, bgKey);
-      img.setScale(Math.max((CARD_W - 8) / img.width, (CARD_H - 8) / img.height));
-      const mask = this.make.graphics({}, false).fillStyle(0xffffff).fillRoundedRect(x - CARD_W / 2 + 4, y - CARD_H / 2 + 4, CARD_W - 8, CARD_H - 8, 19);
+      img.setScale(Math.max((cardW - 8) / img.width, (CARD_H - 8) / img.height));
+      const mask = this.make.graphics({}, false).fillStyle(0xffffff).fillRoundedRect(x - cardW / 2 + 4, y - CARD_H / 2 + 4, cardW - 8, CARD_H - 8, 19);
       img.setMask(mask.createGeometryMask());
       const shadeG = this.add.graphics();
-      shadeG.fillStyle(0x140d24, br.unlocked ? 0.25 : 0.6).fillRoundedRect(-CARD_W / 2 + 4, -CARD_H / 2 + 4, CARD_W - 8, CARD_H - 8, 19);
+      shadeG.fillStyle(0x140d24, br.unlocked ? 0.25 : 0.6).fillRoundedRect(-cardW / 2 + 4, -CARD_H / 2 + 4, cardW - 8, CARD_H - 8, 19);
       // a dark band behind the words so they read over the picture
-      shadeG.fillStyle(0x140d24, 0.55).fillRect(-CARD_W / 2 + 4, -CARD_H / 2 + 14, CARD_W - 8, 62);
-      shadeG.fillStyle(0x140d24, 0.55).fillRect(-CARD_W / 2 + 4, 0, CARD_W - 8, 84);
+      shadeG.fillStyle(0x140d24, 0.55).fillRect(-cardW / 2 + 4, -CARD_H / 2 + 14, cardW - 8, 62);
+      shadeG.fillStyle(0x140d24, 0.55).fillRect(-cardW / 2 + 4, 0, cardW - 8, 84);
       parts.push(img, shadeG);
     }
     parts.push(text(this, 0, -CARD_H / 2 + 44, tx(`branch.name.${b}`), 30, '#ffffff', true).setStroke('#2a1430', 6));
-    parts.push(text(this, 0, 42, tx(`branch.gimmick.${def.gimmick}`), 17, '#ffffff', true).setStroke('#2a1430', 4).setWordWrapWidth(CARD_W - 30).setAlign('center'));
+    parts.push(text(this, 0, 42, tx(`branch.gimmick.${def.gimmick}`), 17, '#ffffff', true).setStroke('#2a1430', 4).setWordWrapCallback(wrapWords(cardW - 20)).setAlign('center'));
     let label: string;
     let onTap: () => void;
     if (br.unlocked) {
@@ -91,9 +109,9 @@ export class BranchListScene extends Phaser.Scene {
       label = tx('branch.locked', { n: def.unlockLevel });
       onTap = () => sfx('reject');
     }
-    const c = this.add.container(x, y, parts).setSize(CARD_W, CARD_H);
+    const c = this.add.container(x, y, parts).setSize(cardW, CARD_H);
     const btn = button(this, x, y + CARD_H / 2 - 56, label, onTap, {
-      w: CARD_W - 40, h: 70, size: br.unlocked ? 30 : 22, fill: br.unlocked ? COLORS.lettuce : gate ? COLORS.mustard : COLORS.grey,
+      w: cardW - 40, h: 70, size: br.unlocked ? 30 : 22, fill: br.unlocked ? COLORS.lettuce : gate ? COLORS.mustard : COLORS.grey,
     });
     if (!br.unlocked && !gate) btn.setAlpha(0.8);
     c.setInteractive({ useHandCursor: true }).on('pointerup', onTap);

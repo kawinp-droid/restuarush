@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCH_IDS, BRANCHES } from '../../src/core/branch/data';
-import { BIN_H, BIN_Y, branchGeo, branchLayout } from '../../src/view/branchLayout';
-import { H } from '../../src/view/layout';
+import { BIN_H, BIN_Y, branchGeo, branchLayout, listCards } from '../../src/view/branchLayout';
+import { H, W } from '../../src/view/layout';
+
+describe('branch list cards', () => {
+  it('four stay where they were', () => {
+    expect(listCards(4)).toEqual([0, 1, 2, 3].map((i) => ({ x: W / 2 + (i - 1.5) * 306, w: 290 })));
+  });
+
+  it('a wide phone has room for five as wide as ever', () => {
+    const cards = listCards(5, 1558);
+    expect(cards.map((c) => c.w)).toEqual([290, 290, 290, 290, 290]);
+    expect(cards[0].x - 145).toBeGreaterThanOrEqual(W / 2 - 1558 / 2 + 12);
+  });
+
+  it('five fit the screen side by side, at least 12 apart', () => {
+    const cards = listCards(BRANCH_IDS.length);
+    expect(cards).toHaveLength(5);
+    expect(cards[0].x - cards[0].w / 2).toBeGreaterThanOrEqual(12);
+    expect(cards[4].x + cards[4].w / 2).toBeLessThanOrEqual(W - 12);
+    cards.slice(1).forEach((c, i) => expect(c.x - c.w / 2 - (cards[i].x + cards[i].w / 2)).toBeGreaterThanOrEqual(12));
+  });
+});
 
 describe('branch kitchen layout', () => {
   it('Amphawa: less water, bigger machines, spots and trays (phones)', () => {

@@ -1,5 +1,12 @@
-import { H } from './layout';
+import { H, W } from './layout';
 import { BRANCHES, binsOf, type BranchId, type StationDef } from '../core/branch/data';
+
+/** The branch list's cards in one row on a screen `width` wide: 290 each, narrower when they don't all fit. */
+export function listCards(n: number, width = W): { x: number; w: number }[] {
+  const gap = 290 * n + 16 * (n - 1) + 24 > width ? 12 : 16;
+  const w = Math.min(290, Math.floor((width - 24 - gap * (n - 1)) / n));
+  return Array.from({ length: n }, (_, i) => ({ x: W / 2 + (i - (n - 1) / 2) * (w + gap), w }));
+}
 
 /**
  * Each branch's stands left to right, from its gameplay example picture (art-src/branches/*_example):
