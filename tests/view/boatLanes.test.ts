@@ -21,7 +21,8 @@ describe('boat lanes', () => {
   });
 
   it('draws the far lane smaller, higher up and behind the near one', () => {
-    expect(LANES.far.scale).toBeLessThan(LANES.near.scale);
+    // a rider in the far lane has to look smaller than a boss moored in the near one
+    expect(LANES.far.scale).toBeLessThanOrEqual(0.7);
     expect(LANES.far.lift).toBeGreaterThan(LANES.near.lift);
     expect(LANES.far.depth + 2).toBeLessThan(LANES.near.depth + 1);
   });

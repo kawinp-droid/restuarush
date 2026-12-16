@@ -97,14 +97,22 @@ export class BranchMapScene extends Phaser.Scene {
       if (best >= n) objs.push(text(this, W / 2 + 380, y, '✓', 36, TXT.good, true));
       return objs;
     });
-    layer.add([dim, panel(this, W / 2, H / 2 - up / 2, 860, 520 + up),
-      text(this, W / 2, H / 2 - 200 - up, tx('branch.rules.title', { name, n: level }), 42, boss ? TXT.gold : '#ffffff', true),
+    const title = text(this, W / 2, H / 2 - 200 - up, tx('branch.rules.title', { name, n: level }), 42, boss ? TXT.gold : '#ffffff', true);
+    const menuText = text(this, W / 2, H / 2 + 8, tx('branch.rules.menu', { list: menu }), 24, TXT.soft, true).setWordWrapWidth(780).setAlign('center');
+    const hint = own ? [text(this, W / 2, H / 2 - 48, `${tx(`branch.boss.${own.name}.name`)}: ${tx(`branch.boss.${own.name}.hint`)}`, 27, TXT.pink, true)] : [];
+    if (own) {
+      // English runs longer: the title keeps off the boss's boat, and his line and the menu stay in their own rows
+      title.setX(Math.min(W / 2, W / 2 + 170 - title.width / 2));
+      for (const h of hint) h.setScale(Math.min(1, 780 / h.width));
+      if (menuText.height > 75) menuText.setWordWrapWidth(940).setScale(780 / 940);
+    }
+    layer.add([dim, panel(this, W / 2, H / 2 - up / 2, 860, 520 + up), title,
       ...(own ? [
         this.add.image(W / 2 + 340, H / 2 - 290, `br_${this.b}_boss_${own.name}_ok`).setScale(0.28),
-        text(this, W / 2, H / 2 - 44, `${tx(`branch.boss.${own.name}.name`)}: ${tx(`branch.boss.${own.name}.hint`)}`, 27, TXT.pink, true),
+        ...hint,
       ] : boss ? [this.add.image(W / 2 + 340, H / 2 - 180, `boss_${spec.boss}_ok`).setScale(0.35)] : []),
       ...rowObjs,
-      text(this, W / 2, H / 2 + 8, tx('branch.rules.menu', { list: menu }), 24, TXT.soft, true).setWordWrapWidth(780).setAlign('center'),
+      menuText,
     ]);
     for (let i = 0; i < 3; i++) layer.add(this.add.image(W / 2 + (i - 1) * 60, H / 2 + 76, i < best ? 'star_on' : 'star_off').setDisplaySize(50, 50));
     layer.add(button(this, W / 2 - 150, H / 2 + 170, t('common.back'), () => { layer.destroy(); this.rules = null; }, { w: 240, h: 80, size: 30, fill: 0xffffff }));
