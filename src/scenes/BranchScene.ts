@@ -1466,7 +1466,7 @@ export class BranchScene extends Phaser.Scene {
     v.sig = sig;
     v.layer.removeAll(true);
     if (dish) {
-      v.layer.add(branchImage(this, 0, -14, `br_${this.b}_dish_${dish}`, v.w * 0.95, 104) as Obj);
+      v.layer.add(branchImage(this, 0, -14, `br_${this.b}_dish_${dish}`, v.w * (this.g.plain ? 0.8 : 0.95), 104) as Obj);
       burst(this, v.x, v.y, 8);
     } else {
       const n = p.parts.length;

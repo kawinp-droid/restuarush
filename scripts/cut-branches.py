@@ -495,7 +495,8 @@ def isekai():
         solid = [(0, im.height // 4, im.width, im.height // 2)] if sheet == 'A' else []
         for i, img in enumerate(isekai_people(im, solid)):
             save(f'br_isekai_cust_{who[i // 4]}_{MOODS[i % 4]}', img, manifest)
-    d = src('D')
+    # sheet K: the dishes without a plate under them (the kitchen's own plates carry them); it took over from D
+    d = src('K')
     third = d.height * 2 // 3
     dishes = cut.key_out(d)
     dishes.paste(glass_key(d.crop((0, third, d.width, d.height)), [(d.width * 2 // 3, 0, d.width, d.height)]), (0, third))

@@ -145,6 +145,7 @@ These notes cover release history and the decisions the owner made. Rules for wo
 - Effects are all code (`src/view/isekaiFx.ts`), at most 80 particles at once. Auras are worked out every frame from the orders in the shop, so they come back by themselves after a pause or a practice round. Headless shots of effects: step the game by hand (`game.step(t, 16.67)`), since freezing the loop skews its clock.
 - Sounds: 13 synth versions in `src/audio.ts`; `src/audioSamples.ts` plays a real file instead when one is there and falls back on a missing file or an HTML answer.
 - Sheet E (ingredients): `split_rows` gives the lowest row first; `cut-branches.py --isekai` reverses it.
+- Dishes come from sheet K, drawn without a plate (the kitchen's plates carry them); sheet D, F and G are no longer cut.
 - Plain counter (isekai only, `BranchGeo.plain` in `src/view/branchLayout.ts`): one wooden counter, no counter blocks, boxes or machine names; each ingredient is a square tray (sheet J, `buildCell` in `BranchScene.ts`) with its name under it. Another branch needs square trays of its own (the tall ones get squashed), `plain` in its geometry, and a check that its trays end on the screen.
 - Left to do: the branch's own bosses (plan: `docs/superpowers/plans/2026-12-16-isekai-bosses.md`) (levels 10/20/30/40 are ordinary rounds meanwhile: take `isekai` out of `NO_BOSS` in `src/core/branch/levels.ts`; the owner's rule is that no main-shop customer, critic or boss, comes to this branch) and the real sound files.
 
