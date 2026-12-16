@@ -115,3 +115,23 @@ describe('branch kitchen layout', () => {
     });
   }
 });
+
+it('isekai: the plates stand in one row, never over each other, on a table no wider than with two', () => {
+  for (const n of [2, 3, 4]) for (const [left, right] of [[0, 1280], [-139, 1419]]) {
+    const t = branchLayout('isekai', n, left, right).table;
+    expect(new Set(t.plates.map((p) => p.y)).size).toBe(1);
+    expect(t.plates[1].x - t.plates[0].x).toBeGreaterThanOrEqual(80);
+    expect(t.w).toBeCloseTo(branchLayout('isekai', 2, left, right).table.w);
+  }
+});
+
+it('isekai: every tray ends on the screen, with at least as much of it to tap as before (124 px)', () => {
+  for (const plates of [2, 3, 4]) for (const [left, right] of [[0, 1280], [-139, 1419]]) {
+    const lay = branchLayout('isekai', plates, left, right);
+    for (const bin of [...lay.stations.flatMap((s) => s.bins), ...lay.table.bins]) expect(bin.y + bin.h / 2).toBeLessThanOrEqual(720);
+    for (const bin of lay.stations.flatMap((s) => s.bins)) {
+      expect(bin.h).toBeGreaterThanOrEqual(124);
+      expect(bin.y - bin.h / 2).toBeGreaterThanOrEqual(lay.geo.machineBottom);
+    }
+  }
+});

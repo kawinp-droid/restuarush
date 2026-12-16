@@ -6,6 +6,8 @@ import { FONT, INK } from './ui';
 import { chefTextureForKey } from './chef';
 import { getSave } from '../saveStore';
 
+/** Trays cut to a plain dish of food while the kitchen is drawn (BranchScene) start with this; they go with the branch's pictures. */
+export const CELL_KEY = 'br_cell_';
 export { ALL_BRANCH_KEYS, branchArtKeys, branchCutKeys, leavesBranch };
 
 const isBackground = (key: string): boolean => key.endsWith('_bg') || key.startsWith('cut_ext_') || key.startsWith('cut_arrive_');
@@ -37,6 +39,7 @@ export function loadBranchArt(scene: Phaser.Scene, b: BranchId, done: (ok: boole
 /** Free every branch picture (phones have little graphics memory). */
 export function dropBranchArt(scene: Phaser.Scene): void {
   for (const key of ALL_BRANCH_KEYS) if (scene.textures.exists(key)) scene.textures.remove(key);
+  for (const key of scene.textures.getTextureKeys()) if (key.startsWith(CELL_KEY)) scene.textures.remove(key);
 }
 
 /** Free the branch pictures after `scene` closes, when the next screen is not a branch screen. */

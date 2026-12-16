@@ -21,7 +21,7 @@ import { syncShop } from '../net/ranking';
 import { musicJingle, playSong, setMusicTempo, stopMusic } from '../music';
 import { LAST_CALL_SEC, lastCall } from '../core/lastCall';
 import { getSave, updateSave } from '../saveStore';
-import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
+import { CELL_KEY, branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { GUESTS, rideMood, type RideMood } from '../view/branchArtKeys';
 import { fit } from '../view/art';
 import { BossIntro } from '../view/bossIntro';
@@ -261,7 +261,19 @@ export class BranchScene extends Phaser.Scene {
     else block(this.add.graphics().setDepth(depth), box, c.color);
   }
 
+  /** One plain wooden counter under the whole kitchen: nothing on it competes with the food. */
+  private oneCounter(): void {
+    const scr = edges(this);
+    const g = this.add.graphics().setDepth(2);
+    const x = scr.left - 4, w = scr.right - scr.left + 8, y = this.g.blockTop;
+    g.fillStyle(0x6f4c43, 1).fillRect(x, y, w, H - y);
+    g.fillStyle(0x8d6555, 1).fillRect(x, y, w, 10);
+    g.fillStyle(0x4a3033, 0.55).fillRect(x, y + 10, w, 4);
+    for (const ly of [548, 640]) g.fillStyle(0x5f4039, 1).fillRect(x, ly, w, 3);
+  }
+
   private buildStations(): void {
+    if (this.g.plain) this.oneCounter();
     const used = stationsFor(this.b, this.k.spec.menu);
     // a station that shares its partner's picture cooks on the same top
     let lastSurface = this.g.slotY;
@@ -273,7 +285,8 @@ export class BranchScene extends Phaser.Scene {
       const pics: Phaser.GameObjects.GameObject[] = [];
       // Amphawa's floor is the pier deck in its background picture: no counter block behind its
       // stations (the tall pastel panels read as stray tray pictures behind the machines)
-      if (this.b !== 'amphawa') this.counterBlock([stand.x, this.g.blockTop, stand.w, this.g.blockBottom - this.g.blockTop], COUNTER_OF[st.kind]);
+      // (a plain kitchen stands on one counter instead, see oneCounter)
+      if (this.b !== 'amphawa' && !this.g.plain) this.counterBlock([stand.x, this.g.blockTop, stand.w, this.g.blockBottom - this.g.blockTop], COUNTER_OF[st.kind]);
       // Amphawa's vintage sheet comes in 1/2/3 sizes: grill stations pick by spot count, and a
       // two-machine boiler is one wide divided pot instead of the same pot drawn twice
       const variantKey = (n: number): string => {
@@ -323,7 +336,7 @@ export class BranchScene extends Phaser.Scene {
       }
       const sy = stand.slots[0]?.y ?? this.g.slotY;
       const cx = stand.x + stand.w / 2;
-      text(this, cx, this.g.machineBottom - 12, tx(`branch.station.${st.id}`), this.g.label, '#ffffff', true).setStroke('#2a1430', 5).setDepth(26);
+      if (!this.g.plain) text(this, cx, this.g.machineBottom - 12, tx(`branch.station.${st.id}`), this.g.label, '#ffffff', true).setStroke('#2a1430', 5).setDepth(26);
       for (const bin of stand.bins) this.buildBin(bin, binOpen(this.b, st.id, bin.item, this.k.spec.menu));
       if (!on) {
         for (const pic of pics) (pic as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.45);
@@ -413,7 +426,7 @@ export class BranchScene extends Phaser.Scene {
     // a plate tray raised over the shop counter is drawn in front of it, as the machines are
     const up = blockTop < this.g.blockTop ? 19 : 0;
     // Amphawa's plates sit straight on the deck: no counter block or empty tray inset behind them
-    if (this.b !== 'amphawa') {
+    if (this.b !== 'amphawa' && !this.g.plain) {
       this.counterBlock([tb.x, blockTop, tb.w, this.g.blockBottom - blockTop], TABLE, 2 + up);
       // the plates sit on a tray inset in the counter, as in the main shop
       const box: Box = [tb.x + 8, tb.top, tb.w - 16, tb.bottom - tb.top];
@@ -422,9 +435,9 @@ export class BranchScene extends Phaser.Scene {
     }
     const step = tb.plates.length > 1 ? Math.abs(tb.plates[1].x - tb.plates[0].x) || 186 : 186;
     // a shorter plate tray (two rows of sauce trays below) takes smaller plates
-    const rowH = (tb.bottom - tb.top) / (tb.plates.length > 2 ? 2 : 1);
+    const rowH = (tb.bottom - tb.top) / (tb.plates.length > 2 && !this.g.plain ? 2 : 1);
     // Amphawa's plates run wider than their spacing (they overlap a little), so the dish on them reads on a phone.
-    const pw = this.b === 'amphawa' ? Math.min(132, rowH * 1.6) : Math.min(170, step - 14, rowH * 1.6);
+    const pw = this.b === 'amphawa' ? Math.min(132, rowH * 1.6) : Math.min(170, step - (this.g.plain ? 6 : 14), rowH * 1.6);
     tb.plates.forEach((spot, i) => {
       if (i >= this.k.plates.length) return;
       const { x, y } = spot;
@@ -445,7 +458,7 @@ export class BranchScene extends Phaser.Scene {
       });
     });
     // the sauce box: one steel box of small pots in front of the table
-    if (tb.bins.length) {
+    if (tb.bins.length && !this.g.plain) {
       const xs = tb.bins.map((b) => b.x);
       const ys = tb.bins.map((b) => b.y);
       const half = tb.binW / 2 + 6;
@@ -470,11 +483,54 @@ export class BranchScene extends Phaser.Scene {
     return pic;
   }
 
+  /** A tray as a plain dish of food with its name under it, all of it on screen. */
+  private buildCell(bin: Bin, on: boolean): void {
+    const it = bin.item, w = Math.min(bin.w, 124), nameH = 24, h = bin.h - nameH;
+    const top = bin.y - bin.h / 2, cy = top + h / 2;
+    const key = binArt(this.b, it);
+    const pic = this.add.image(bin.x, cy, this.cellTexture(key, w, h)).setDisplaySize(w, h).setDepth(26);
+    const label = text(this, bin.x, top + h + 12, tx(`branch.part.${it}`), 17, '#ffffff', true).setDepth(27);
+    if (label.width > bin.w + 6) label.setScale((bin.w + 6) / label.width);
+    if (!on) { pic.setAlpha(0.35); label.setAlpha(0.4); return; }
+    const zone = this.add.zone(bin.x, bin.y, bin.w, bin.h).setInteractive({ useHandCursor: true });
+    this.binSource(zone, bin);
+  }
+
+  /** The food of a tray picture without its steel frame, cut to a rounded `w`x`h` with a thin rim. */
+  private cellTexture(key: string, w: number, h: number): string {
+    const out = `${CELL_KEY}${key}_${Math.round(w)}x${Math.round(h)}`;
+    if (this.textures.exists(out)) return out;
+    if (!this.textures.exists(key)) return '__WHITE';
+    const k = 2, src = this.textures.get(key).getSourceImage() as HTMLImageElement;
+    const tex = this.textures.createCanvas(out, Math.round(w * k), Math.round(h * k))!;
+    const c = tex.getContext();
+    const W2 = tex.width, H2 = tex.height, rim = 3 * k;
+    const ix = src.width * 0.13, iy = src.height * 0.1, iw = src.width - ix * 2, ih = src.height - iy * 2;
+    const sc = Math.max(W2 / iw, H2 / ih);
+    const sw = W2 / sc, sh = H2 / sc;
+    // (arcTo, not roundRect: older iPhones lack it)
+    const a = rim / 2, r = 14 * k, x1 = W2 - a, y1 = H2 - a;
+    c.beginPath();
+    c.moveTo(a + r, a);
+    c.arcTo(x1, a, x1, y1, r);
+    c.arcTo(x1, y1, a, y1, r);
+    c.arcTo(a, y1, a, a, r);
+    c.arcTo(a, a, x1, a, r);
+    c.closePath();
+    c.save(); c.clip();
+    c.drawImage(src, ix + (iw - sw) / 2, iy + (ih - sh) / 2, sw, sh, 0, 0, W2, H2);
+    c.restore();
+    c.lineWidth = rim; c.strokeStyle = '#f4e6d4'; c.stroke();
+    tex.refresh();
+    return out;
+  }
+
   /** One bin of an item: a tray picture or the ice bucket stands as it is, anything else sits in a pot. */
   private buildBin(bin: Bin, on: boolean): void {
     const it = bin.item;
     const w = bin.w;
     const key = binArt(this.b, it);
+    if (this.g.plain) return this.buildCell(bin, on);
     const small = bin.h < this.g.binH;
     const standing = key.includes('_tray_') || key.includes('_bin_') || it === ICE;
     if (!standing) {
@@ -500,7 +556,11 @@ export class BranchScene extends Phaser.Scene {
       label.setAlpha(0.5);
       return;
     }
-    const zone = this.add.zone(bin.x, bin.y, w, bin.h).setInteractive({ useHandCursor: true });
+    this.binSource(this.add.zone(bin.x, bin.y, w, bin.h).setInteractive({ useHandCursor: true }), bin);
+  }
+
+  private binSource(zone: Phaser.GameObjects.Zone, bin: Bin): void {
+    const it = bin.item;
     makeSource(this, zone, {
       ghost: (gx, gy) => this.ghostOf(it, gx, gy),
       canDrag: () => this.live(),
@@ -1362,9 +1422,14 @@ export class BranchScene extends Phaser.Scene {
     const fill = s.phase === 'burnt' ? 0x3a2a2a : s.phase === 'ready' ? 0xd8ffd8 : s.phase === 'filling' ? 0xe6f4ff : 0x5a5470;
     // a pot or a dessert case keeps its picture: the spot on it is a light badge, not a lid
     const soft = v.st.kind === 'fill';
-    g.fillStyle(COLORS.ink, soft ? 0.16 : 0.5).fillCircle(v.x, v.y + 4, v.r + 2);
-    g.fillStyle(fill, soft ? 0.55 : 0.95).fillCircle(v.x, v.y, v.r);
-    g.lineStyle(3, 0xffffff, 0.35).strokeCircle(v.x, v.y, v.r - 3);
+    if (this.g.plain && s.phase === 'empty') {
+      g.fillStyle(0xffffff, 0.12).fillCircle(v.x, v.y, v.r - 6);
+      g.lineStyle(3, 0xffffff, 0.55).strokeCircle(v.x, v.y, v.r - 6);
+    } else {
+      g.fillStyle(COLORS.ink, soft ? 0.16 : 0.5).fillCircle(v.x, v.y + 4, v.r + 2);
+      g.fillStyle(fill, soft ? 0.55 : 0.95).fillCircle(v.x, v.y, v.r);
+      g.lineStyle(3, 0xffffff, 0.35).strokeCircle(v.x, v.y, v.r - 3);
+    }
     const st = v.st;
     if (s.phase === 'cooking' || s.phase === 'ready') {
       const total = st.cookSec * (this.k.stats.cookMult[st.id] ?? 1);

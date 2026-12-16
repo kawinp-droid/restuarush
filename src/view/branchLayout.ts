@@ -59,6 +59,8 @@ export interface BranchGeo {
   label: number;
   /** Customers: where they stand, their order bubble, and the size of a boat and its passenger. */
   custY: number; bubbleY: number; boatScale: number;
+  /** One plain counter, trays without frames and wholly on screen, names under them: less to look at. */
+  plain?: boolean;
 }
 
 const BASE_GEO: BranchGeo = {
@@ -81,8 +83,11 @@ const AMPHAWA_GEO: BranchGeo = {
   sauceH: 132, slotR: 58, label: 25, custY: 216, bubbleY: 104, boatScale: 0.85,
 };
 
+/** Isekai's pictures are busy already: its trays end where the screen does, their names included. */
+const ISEKAI_GEO: BranchGeo = { ...BASE_GEO, binY: 655, binH: 126, plain: true };
+
 export const branchGeo = (b: BranchId): BranchGeo =>
-  b === 'amphawa' ? AMPHAWA_GEO : b === 'rooftop' ? { ...BASE_GEO, slotR: 38 } : BASE_GEO;
+  b === 'amphawa' ? AMPHAWA_GEO : b === 'isekai' ? ISEKAI_GEO : b === 'rooftop' ? { ...BASE_GEO, slotR: 38 } : BASE_GEO;
 
 const BIN_STEP = 104;
 /** A tray is never wider than this, however wide its counter. */
@@ -117,7 +122,8 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   const sauces = binsOf(b, 'plates');
   // Amphawa's plates run in one horizontal row instead of a 2x2 block, three at most.
   const plateCount = b === 'amphawa' ? Math.max(1, Math.min(3, plates)) : plates;
-  const grid = b === 'amphawa' ? { cols: plateCount, rows: 1 } : plateGrid(plateCount);
+  // A plain counter's plates stand in one row too, however many.
+  const grid = b === 'amphawa' || g.plain ? { cols: plateCount, rows: 1 } : plateGrid(plateCount);
   const spotsOf = (st: StationDef): number => slots[st.id] ?? st.slots;
   // many sauces stand in two rows of trays; the trash can stands at the end
   // (Amphawa always runs a single tray row: its sauces stay one line with the trash can last)
@@ -132,7 +138,7 @@ export function branchLayout(b: BranchId, plates: number, left: number, right: n
   // and its pots may grow fatter, crowding the neighbouring stands a little.
   const sauceStep = b === 'amphawa' ? (binRows > 1 ? 145 : 112) : b === 'rooftop' ? 128 : BIN_STEP;
   // Amphawa's plate tray is wide enough for its plates to sit apart instead of hiding each other
-  const tableW = Math.max(grid.cols * (b === 'amphawa' ? 168 : PLATE_STEP) + PAD * 2, (binCols + extra) * sauceStep + PAD * 2);
+  const tableW = Math.max((g.plain ? Math.min(2, grid.cols) : grid.cols) * (b === 'amphawa' ? 168 : PLATE_STEP) + PAD * 2, (binCols + extra) * sauceStep + PAD * 2);
   const station = (id: string): StationDef => def.stations.find((s) => s.id === id)!;
   const natural = (id: string): number => {
     if (id === 'plates') return tableW;
