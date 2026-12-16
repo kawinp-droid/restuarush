@@ -1,11 +1,22 @@
 import type { IsekaiFx } from '../isekaiFx';
 import type { IntroAct } from '../introAct';
 import { actAt, type IntroFrame } from '../introTimeline';
+import { FOOT } from './showView';
 
 /** The boss's drawn body, as far as an entrance needs it. */
 export interface ActBody {
   texture: { key: string };
   setTexture(key: string): unknown;
+}
+
+/** The room's backdrop picture, as far as an entrance needs it (the pirates swap it for their empty ship). */
+export interface PirateBg {
+  setTexture(key: string): unknown;
+  setScale(x: number, y?: number): unknown;
+  width: number;
+  height: number;
+  displayWidth: number;
+  displayHeight: number;
 }
 
 /** What an entrance act moves: the boss's order container and the effects around him. */
@@ -23,6 +34,21 @@ export interface ActCtx {
   puffSound?: () => void;
   squelchSound?: () => void;
   roarSound?: () => void;
+  bellSound?: () => void;
+  splashSound?: () => void;
+  /** The counter line on screen (the waterline the pirates' ship moors at). */
+  counterY?: number;
+  /** The room backdrop, for an act that changes the scenery for good. */
+  bg?: PirateBg | null;
+}
+
+/** The pirates' ship, as far as their entrance needs it (sails in crewed, then is taken away). */
+export interface ActShip {
+  displayWidth: number;
+  displayHeight: number;
+  setPosition(x: number, y: number): unknown;
+  setVisible(v: boolean): unknown;
+  destroy?(): unknown;
 }
 
 /** The dragon's shadow overhead: one dark picture the entrance moves about and takes away. */
@@ -255,7 +281,122 @@ export class DragonAct implements IntroAct {
   }
 }
 
-/** Anybody else, for now: he simply fades in at his place (his own entrance comes with his rules). */
+/** One moment of the pirate captain's entrance, from how far he is through it (see `actAt`). */
+export interface PirateFrame {
+  /** How far the ship has sailed in (eased 0..1). */
+  sail: number;
+  /** Moored: the bell and the splash are due. */
+  moor: boolean;
+  /** The captain's jump from the bow: 0 aboard, 1 ashore. */
+  jump: number;
+  /** Feet on the ground: the backdrop becomes the empty ship. */
+  land: boolean;
+}
+
+const PIRATE_MOOR = 0.55;
+const PIRATE_JUMP_AT = 0.6;
+const PIRATE_LAND = 0.82;
+
+export function pirateFrame(p: number): PirateFrame {
+  const q = clamp(p);
+  const s = clamp(q / PIRATE_MOOR);
+  return {
+    sail: 1 - (1 - s) ** 3,
+    moor: q >= PIRATE_MOOR,
+    jump: clamp((q - PIRATE_JUMP_AT) / (PIRATE_LAND - PIRATE_JUMP_AT)),
+    land: q >= PIRATE_LAND,
+  };
+}
+
+/** The captain's ship sails in behind the shop; he jumps down from the bow, and the empty ship stays as the backdrop. */
+export class PirateAct implements IntroAct {
+  readonly focus: { x: number; y: number };
+  private moored = false;
+  private landed = false;
+  private swapped = false;
+  private aboard = false;
+
+  constructor(private ctx: ActCtx, private ship: ActShip) {
+    this.focus = { x: ctx.x, y: ctx.y };
+  }
+
+  update(_f: IntroFrame, t: number, short: boolean): void {
+    const { ctx, ship } = this;
+    const fr = pirateFrame(actAt(t, short));
+    const waterY = ctx.counterY ?? ctx.y + 99;
+    const w = ship.displayWidth;
+    const h = ship.displayHeight;
+    // her mooring puts her bow just past the captain's place; she sails in from off the left, bobbing
+    const moorX = ctx.x + 90 + 70 - w / 2;
+    const shipX = moorX - 900 + 900 * fr.sail;
+    const shipY = waterY - h / 2 + 24 + Math.sin(t * 2.1) * 2.5;
+    ship.setVisible(!this.landed);
+    ship.setPosition(shipX, shipY);
+    const bowX = shipX + w / 2 - 70;
+    if (fr.moor && !this.moored) {
+      this.moored = true;
+      ctx.bellSound?.();
+      ctx.splashSound?.();
+      ctx.fx?.splash({ x: bowX, y: waterY - 12 }, 'intro');
+    }
+    const body = ctx.who();
+    if (!this.aboard) {
+      this.aboard = true;
+      if (body) body.setTexture(body.texture.key.replace(/_ok$/, '_in'));
+    }
+    // his feet on the deck: the deck line runs about a fifth down her picture
+    const deckOff = shipY + h * 0.2 - (waterY + FOOT);
+    if (fr.land) {
+      if (!this.landed) this.land(body, waterY);
+    } else if (fr.jump > 0) {
+      const u = fr.jump;
+      ctx.c.setX(bowX + (ctx.x - bowX) * u);
+      ctx.c.setY(deckOff * (1 - u) - Math.sin(Math.PI * u) * 120);
+    } else {
+      ctx.c.setX(bowX);
+      ctx.c.setY(deckOff);
+    }
+    ctx.c.setAlpha(1);
+  }
+
+  /** Ashore: his own picture, a puff of dust, and the empty ship takes over the backdrop. */
+  private land(body: ActBody | null, waterY: number): void {
+    this.landed = true;
+    const { ctx } = this;
+    ctx.c.setX(ctx.x);
+    ctx.c.setY(0);
+    if (body) body.setTexture(body.texture.key.replace(/_in$/, '_ok'));
+    ctx.fx?.puff({ x: ctx.x, y: waterY + 8 }, 'intro');
+    this.ship.setVisible(false);
+    this.swapBg();
+  }
+
+  /** The empty ship stays behind the counter for the whole round (also when the entrance is skipped). */
+  private swapBg(): void {
+    if (this.swapped) return;
+    this.swapped = true;
+    const bg = this.ctx.bg;
+    if (!bg) return;
+    const w = bg.displayWidth;
+    const h = bg.displayHeight;
+    bg.setTexture('br_isekai_boss_boat_empty');
+    const s = Math.max(w / bg.width, h / bg.height);
+    bg.setScale(s, s);
+  }
+
+  end(): void {
+    const { ctx } = this;
+    ctx.c.setAlpha(1);
+    ctx.c.setX(ctx.x);
+    ctx.c.setY(0);
+    const body = ctx.who();
+    if (body) body.setTexture(body.texture.key.replace(/_in$/, '_ok'));
+    if (!this.landed) this.swapBg();
+    this.ship.destroy?.();
+  }
+}
+
+/** Anybody else: he simply fades in at his place. */
 export class FadeAct implements IntroAct {
   readonly focus: { x: number; y: number };
 

@@ -7,6 +7,7 @@ import type { BranchLevelSpec } from '../levels';
 import { onLoop, SHOW_OF, SHOW_PATIENCE, SHOW_PAY, SHOW_TARGET, type ShowName } from './bossNumbers';
 import { dragon } from './dragon';
 import { ninja } from './ninja';
+import { pirates } from './pirates';
 import { slime } from './slime';
 
 /**
@@ -34,6 +35,10 @@ export interface BossShow {
   secret?: string;
   /** The dragon: the dishes guessed wrong so far, the ones crossed out. */
   wrong?: string[];
+  /** The pirates: his crew still to come aboard, in the order they take a seat. */
+  crew?: string[];
+  /** The pirates: how many of his four meat dishes the captain has eaten so far. */
+  captain?: number;
 }
 
 export interface BossPlay {
@@ -51,7 +56,7 @@ export interface BossPlay {
 export const PHASE_SEC = 1.5;
 export const ENDING_SEC = 1.8;
 
-const PLAYS: Partial<Record<ShowName, BossPlay>> = { ninja, slime, dragon };
+const PLAYS: Partial<Record<ShowName, BossPlay>> = { ninja, slime, dragon, pirates };
 const playOf = (name: ShowName): BossPlay => PLAYS[name] ?? ninja;
 
 export const showName = (spec: Pick<BranchLevelSpec, 'branch' | 'boss'>): ShowName | null => (spec.branch === 'isekai' && spec.boss ? SHOW_OF[spec.boss as BossKind] : null);

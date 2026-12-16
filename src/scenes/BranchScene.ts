@@ -29,6 +29,7 @@ import { BoatAct } from '../view/introAct';
 import { FadeAct, type ActBody } from '../view/isekai/act';
 import { dragonIntro } from '../view/isekai/dragonIntro';
 import { ninjaIntro } from '../view/isekai/ninjaIntro';
+import { pirateIntro } from '../view/isekai/pirateIntro';
 import { slimeIntro } from '../view/isekai/slimeIntro';
 import { ShowStage } from '../view/isekai/showStage';
 import { place as showPlace, pose as showPose, restless as showRestless, showBar, SHOW_ART, type Flash as ShowFlash } from '../view/isekai/showView';
@@ -156,6 +157,8 @@ export class BranchScene extends Phaser.Scene {
   private fx: IsekaiFx | null = null;
   /** A boss level of the inn: how the cast is drawn and counted; null elsewhere. */
   private stage: ShowStage | null = null;
+  /** The room's backdrop picture (the pirates' entrance leaves their empty ship here instead). */
+  private roomBg: Phaser.GameObjects.Image | null = null;
   /** Each station's machine pictures, for the effects that move them. */
   private machinePics = new Map<string, Phaser.GameObjects.Image[]>();
 
@@ -251,6 +254,7 @@ export class BranchScene extends Phaser.Scene {
   /** The branch's view on the wall, the shop counter the customers stand behind, the kitchen floor. */
   private buildRoom(): void {
     const bg = branchImage(this, W / 2, this.g.counterY / 2 + 20, `br_${this.b}_bg`, FULL.w, this.g.counterY + 40);
+    this.roomBg = bg instanceof Phaser.GameObjects.Image ? bg : null;
     if (this.b === 'amphawa' && bg instanceof Phaser.GameObjects.Image) {
       // The picture's own bare planks across its foot (below 61% of its height) are the kitchen
       // floor: scale it so that deck's top edge lands exactly on the shop counter line and its foot
@@ -1146,6 +1150,10 @@ export class BranchScene extends Phaser.Scene {
       puffSound: () => isekaiSfx('smoke'),
       squelchSound: () => isekaiSfx('squelch'),
       roarSound: () => isekaiSfx('roar'),
+      bellSound: () => isekaiSfx('bell'),
+      splashSound: () => isekaiSfx('splash'),
+      counterY: this.g.counterY,
+      bg: this.roomBg,
     };
     const texts = { title: say('title'), name: say('name'), quote: say('quote'), hint: say('hint'), skip: tx('branch.boss.skip') };
     const short = getSave().branches[this.b].tips.includes(id);
@@ -1159,6 +1167,14 @@ export class BranchScene extends Phaser.Scene {
         now.bubble.setVisible(true);
         this.tweens.add({ targets: now.bubble, scale: { from: 0.3, to: SHOW_BUBBLE_SCALE }, duration: 250, ease: 'Back.out' });
       }
+      if (show.name === 'pirates') {
+        // the crew comes aboard the counter now the ship has moored and her captain is ashore
+        this.syncShow();
+        for (const v of this.orders.values()) {
+          if (v.o.cast?.role === 'crew' && this.fx) this.fx.puff({ x: v.c.x, y: this.g.custY }, `show-${v.o.id}`);
+        }
+        isekaiSfx('bell');
+      }
       then();
     };
     this.intro = show.name === 'ninja'
@@ -1167,7 +1183,9 @@ export class BranchScene extends Phaser.Scene {
         ? slimeIntro(this, ctx, texts, short, done)
         : show.name === 'dragon'
           ? dragonIntro(this, ctx, texts, short, done)
-          : new BossIntro(this, {
+          : show.name === 'pirates'
+            ? pirateIntro(this, ctx, texts, short, done)
+            : new BossIntro(this, {
               act: new FadeAct(ctx),
               art: `br_isekai_boss_${SHOW_ART[show.name]}_in`,
               boss: show.name,
@@ -1305,6 +1323,22 @@ export class BranchScene extends Phaser.Scene {
               isekaiSfx('roar');
               isekaiSfx('flame');
             }
+            break;
+          }
+          // a fed crewman walks out and the next comes aboard: smoke where he stood and where his replacement sits, and the ship's bell
+          if (e.what === 'crew') {
+            const at = new Map<number, number>();
+            for (const v of this.orders.values()) if (this.inShow(v.o)) at.set(v.o.id, v.c.x);
+            this.syncShow();
+            if (this.fx) {
+              for (const v of this.orders.values()) {
+                if (this.inShow(v.o) && !at.has(v.o.id)) this.fx.puff({ x: v.c.x, y: this.g.custY }, `show-${v.o.id}`);
+              }
+              for (const [id, x] of at) {
+                if (!this.orders.has(id)) this.fx.puff({ x, y: this.g.custY }, `show-${id}`);
+              }
+            }
+            isekaiSfx('bell');
             break;
           }
           // smoke over the whole cast, then the new bodies in it (a split, the goblins or the change into a man)
