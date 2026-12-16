@@ -1,0 +1,401 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the first four branches play exactly as before > amphawa level 1 1`] = `
+[
+  {
+    "coins": 747,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 589,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 591,
+    "full": false,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > amphawa level 8 1`] = `
+[
+  {
+    "coins": 688,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 713,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 663,
+    "full": false,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > amphawa level 10 1`] = `
+[
+  {
+    "coins": 1726,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1713,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1406,
+    "full": true,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > amphawa level 25 1`] = `
+[
+  {
+    "coins": 1063,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 723,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 1026,
+    "full": false,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > amphawa level 60 1`] = `
+[
+  {
+    "coins": 1858,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1645,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1801,
+    "full": true,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > beach level 1 1`] = `
+[
+  {
+    "coins": 312,
+    "full": false,
+    "stars": 2,
+  },
+  {
+    "coins": 331,
+    "full": false,
+    "stars": 2,
+  },
+  {
+    "coins": 367,
+    "full": false,
+    "stars": 2,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > beach level 8 1`] = `
+[
+  {
+    "coins": 347,
+    "full": false,
+    "stars": 1,
+  },
+  {
+    "coins": 347,
+    "full": false,
+    "stars": 1,
+  },
+  {
+    "coins": 410,
+    "full": false,
+    "stars": 1,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > beach level 10 1`] = `
+[
+  {
+    "coins": 767,
+    "full": true,
+    "stars": 2,
+  },
+  {
+    "coins": 851,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 816,
+    "full": true,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > beach level 25 1`] = `
+[
+  {
+    "coins": 601,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 318,
+    "full": false,
+    "stars": 0,
+  },
+  {
+    "coins": 398,
+    "full": false,
+    "stars": 1,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > beach level 60 1`] = `
+[
+  {
+    "coins": 896,
+    "full": true,
+    "stars": 1,
+  },
+  {
+    "coins": 786,
+    "full": true,
+    "stars": 1,
+  },
+  {
+    "coins": 1283,
+    "full": true,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > kyoto level 1 1`] = `
+[
+  {
+    "coins": 414,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 413,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 279,
+    "full": false,
+    "stars": 1,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > kyoto level 8 1`] = `
+[
+  {
+    "coins": 525,
+    "full": false,
+    "stars": 1,
+  },
+  {
+    "coins": 715,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 646,
+    "full": false,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > kyoto level 10 1`] = `
+[
+  {
+    "coins": 1054,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 979,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1130,
+    "full": true,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > kyoto level 25 1`] = `
+[
+  {
+    "coins": 739,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 625,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 982,
+    "full": false,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > kyoto level 60 1`] = `
+[
+  {
+    "coins": 1249,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1278,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1529,
+    "full": true,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > rooftop level 1 1`] = `
+[
+  {
+    "coins": 567,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 502,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 440,
+    "full": false,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > rooftop level 8 1`] = `
+[
+  {
+    "coins": 654,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 713,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 614,
+    "full": false,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > rooftop level 10 1`] = `
+[
+  {
+    "coins": 1259,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1130,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1246,
+    "full": true,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > rooftop level 25 1`] = `
+[
+  {
+    "coins": 472,
+    "full": false,
+    "stars": 1,
+  },
+  {
+    "coins": 616,
+    "full": false,
+    "stars": 3,
+  },
+  {
+    "coins": 970,
+    "full": false,
+    "stars": 3,
+  },
+]
+`;
+
+exports[`the first four branches play exactly as before > rooftop level 60 1`] = `
+[
+  {
+    "coins": 1671,
+    "full": true,
+    "stars": 3,
+  },
+  {
+    "coins": 1157,
+    "full": false,
+    "stars": 0,
+  },
+  {
+    "coins": 1657,
+    "full": true,
+    "stars": 3,
+  },
+]
+`;
