@@ -72,7 +72,9 @@ export function createGimmick(b: BranchDef, spec: BranchLevelSpec, seed: number)
 
 export const gimmickPrice = (k: Kitchen, dish: string): number => branchDish(k.spec.branch, dish).price * (k.gimmick.kind === 'vip' ? VIP_PRICE : 1);
 export const gimmickPatience = (k: Kitchen): number => (k.gimmick.kind === 'vip' ? VIP_PATIENCE : 1);
-export const gimmickCriticChance = (g: GimmickState, base: number): number => (g.kind === 'vip' ? Math.min(1, base * VIP_CRITIC) : base);
+/** The isekai inn (guests) has only its own customers: the main shop's critic never comes. */
+export const gimmickCriticChance = (g: GimmickState, base: number): number =>
+  (g.kind === 'guests' ? 0 : g.kind === 'vip' ? Math.min(1, base * VIP_CRITIC) : base);
 /** Coins a mistake costs here (rooftop only). */
 export const gimmickFine = (k: Kitchen): number => (k.gimmick.kind === 'vip' ? VIP_FINE : 0);
 

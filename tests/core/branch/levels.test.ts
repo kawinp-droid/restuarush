@@ -38,13 +38,17 @@ describe('branch level specs', () => {
     expect(BRANCH_START_EQUIV).toEqual({ beach: 30, kyoto: 34, rooftop: 37, amphawa: 40, isekai: 44 });
   });
 
-  it('Amphawa: boats come oftener, and its star target is the branch\'s lowest multiplier', () => {
+  it('Amphawa: boats come oftener, and its star target multiplier is below the beach\'s', () => {
     expect(BRANCH_SPAWN_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 0.85, isekai: 1 });
     expect(BRANCH_TARGET_MULT.amphawa).toBeLessThan(BRANCH_TARGET_MULT.beach);
   });
 
-  it.each(BRANCH_IDS)('%s boss every 10 levels like the main shop', (b) => {
+  it.each(BRANCH_IDS.filter((b) => b !== 'isekai'))('%s boss every 10 levels like the main shop', (b) => {
     for (const l of [1, 9, 10, 20, 30, 40, 50, 55]) expect(branchLevelSpec(b, l).boss).toBe(bossKind(l));
     expect(branchLevelSpec(b, 10).seconds).toBeGreaterThan(branchLevelSpec(b, 9).seconds);
+  });
+
+  it('isekai: ordinary rounds until its own bosses come', () => {
+    for (const l of [10, 20, 30, 40, 50]) expect(branchLevelSpec('isekai', l)).toMatchObject({ boss: null, seconds: branchLevelSpec('isekai', 9).seconds });
   });
 });

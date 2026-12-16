@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bossKind } from '../../../src/core/boss';
 import { BRANCH_IDS } from '../../../src/core/branch/data';
+import { branchLevelSpec } from '../../../src/core/branch/levels';
 import { playBranchLikeAHuman } from './branchHuman';
 
 const LEVELS = [1, 5, 10, 20, 30, 50, 80, 120];
@@ -14,7 +14,7 @@ describe.each(BRANCH_IDS)('%s balance', (b) => {
     const mean = (r: { stars: number }[]) => r.reduce((a, x) => a + x.stars, 0) / r.length;
     expect(mean(good)).toBeGreaterThanOrEqual(2);
     expect(mean(avg)).toBeGreaterThanOrEqual(1);
-    if (bossKind(level)) expect(good.filter((r) => r.full).length).toBeGreaterThanOrEqual(8);
+    if (branchLevelSpec(b, level).boss) expect(good.filter((r) => r.full).length).toBeGreaterThanOrEqual(8);
   }, 60000);
 });
 
@@ -28,7 +28,7 @@ describe('amphawa at a relaxed pace', () => {
 
 /** The quirks (wizard, demon lord, goddess) come in up to level 18; after that the pace tightens to its floor. */
 describe('isekai up to level 290', () => {
-  it.each([1, 3, 6, 9, 12, 15, 18, 25, 40, 60, 90, 120, 160, 200, 250, 290])('level %i: 2 stars for a good player, 1 for an average one, 1.6 at a relaxed pace', (level) => {
+  it.each([1, 3, 6, 9, 12, 15, 18, 25, 35, 40, 45, 51, 60, 90, 120, 160, 200, 250, 290])('level %i: 2 stars for a good player, 1 for an average one, 1.6 at a relaxed pace', (level) => {
     const mean = (speed: number) => SEEDS.reduce((a, s) => a + playBranchLikeAHuman('isekai', level, s, speed).stars, 0) / SEEDS.length;
     expect(mean(1.5)).toBeGreaterThanOrEqual(2);
     expect(mean(1.2)).toBeGreaterThanOrEqual(1);
