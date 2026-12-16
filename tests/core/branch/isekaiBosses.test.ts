@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { branchDish } from '../../../src/core/branch/data';
 import { SHOW_SECONDS } from '../../../src/core/branch/isekai/bossNumbers';
-import { PHASE_SEC } from '../../../src/core/branch/isekai/show';
+import { ENDING_SEC, PHASE_SEC } from '../../../src/core/branch/isekai/show';
 import {
   addToPlate, createKitchen, defaultBranchStats, load, moorBoss, roundStars, serve, tickKitchen, type Kitchen, type KitchenEvent, type Order,
 } from '../../../src/core/branch/kitchen';
@@ -229,5 +229,140 @@ describe('the slime king', () => {
     expect(k.orders).not.toContain(g1);
     expect(k.orders).not.toContain(g2);
     expect(k.show!.phase).toBe(3);
+  });
+});
+
+describe('the dragon', () => {
+  const MENU = branchLevelSpec('isekai', 30).menu;
+
+  it('sits alone behind the whole menu with one secret dish on his mind', () => {
+    const k = opened(30);
+    expect(MENU).toHaveLength(9);
+    expect(MENU).toContain(k.show!.secret);
+    expect(k.orders).toHaveLength(1);
+    expect(k.orders[0]).toMatchObject({ who: 'br_isekai_boss_dragon', spot: 2, dishes: MENU, cast: { role: 'boss', full: false } });
+    expect(k.show).toMatchObject({ total: 9, served: 0, wrong: [] });
+  });
+
+  it('draws the secret again every round, and every one of the nine comes up', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) seen.add(opened(30, seed).show!.secret!);
+    expect([...seen].sort()).toEqual([...MENU].sort());
+  });
+
+  it('for each of the nine secrets: a wrong dish is eaten, paid and crossed out, and never taken twice', () => {
+    for (const secret of MENU) {
+      const k = opened(30);
+      k.show!.secret = secret;
+      const [o] = k.orders;
+      const wrong = MENU.filter((d) => d !== secret);
+      for (const [i, d] of wrong.entries()) {
+        const before = k.coins;
+        const ev = give(k, o, d);
+        expect(shows(ev), d).toEqual(['wrong']);
+        expect(k.coins, d).toBeGreaterThan(before);
+        expect(o.dishes, d).not.toContain(d);
+        expect(k.show!.wrong, d).toHaveLength(i + 1);
+        expect(k.show!.wrong, d).toContain(d);
+        expect(k.boss!.phase, d).toBe('here');
+        expect(o.cast!.full, d).toBe(false);
+        // the same dish again is refused: no pay, no fine, and the plate stays where it was
+        const coins = k.coins;
+        expect(give(k, o, d), d).toEqual([]);
+        expect(k.plates[0].parts, d).toEqual(branchDish('isekai', d).parts);
+        expect(k.coins, d).toBe(coins);
+      }
+      expect(o.dishes).toEqual([secret]);
+      const ev = give(k, o, secret);
+      expect(shows(ev)).toEqual(['right']);
+      expect(ev.filter((e) => e.type === 'bossFull')).toHaveLength(1);
+      expect(ev.some((e) => e.type === 'end')).toBe(false);
+      expect(k.show).toMatchObject({ ending: true, served: 9 });
+      expect(o).toMatchObject({ dishes: [], cast: { role: 'boss', full: true } });
+      const end = run(k, ENDING_SEC + 2 * TICK);
+      expect(starsAtEnd(end), secret).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('guessed right at once, he is done at once and the round bows out on its own', () => {
+    for (const secret of MENU) {
+      const k = opened(30);
+      k.show!.secret = secret;
+      const [o] = k.orders;
+      const ev = give(k, o, secret);
+      expect(shows(ev)).toEqual(['right']);
+      expect(ev.filter((e) => e.type === 'bossFull')).toHaveLength(1);
+      expect(k.show).toMatchObject({ ending: true, served: 1, total: 9 });
+      expect(k.show!.wrong).toEqual([]);
+      // found on the first try: he wants nothing more, the sign comes down, and he keeps his sparkle
+      expect(o).toMatchObject({ dishes: [], cast: { role: 'boss', full: true } });
+      const time = k.time;
+      const mid = run(k, ENDING_SEC - 2 * TICK);
+      expect(k.ended).toBe(false);
+      expect(k.time).toBe(time);
+      expect(starsAtEnd(mid)).toBeUndefined();
+      expect(starsAtEnd(run(k, 4 * TICK))).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('guessing right first never earns fewer coins or stars than guessing right ninth', () => {
+    for (const secret of MENU) {
+      const first = opened(30);
+      first.show!.secret = secret;
+      give(first, first.orders[0], secret);
+      const last = opened(30);
+      last.show!.secret = secret;
+      const o = last.orders[0];
+      for (const d of MENU) if (d !== secret) give(last, o, d);
+      give(last, o, secret);
+      expect(last.show!.ending).toBe(true);
+      expect(first.coins, secret).toBeGreaterThanOrEqual(last.coins);
+      expect(roundStars(first), secret).toBeGreaterThanOrEqual(roundStars(last));
+    }
+  });
+
+  it('gives nothing of the secret away before it is found', () => {
+    const [a, b] = [MENU[0], MENU[8]];
+    const k1 = opened(30);
+    const k2 = opened(30);
+    k1.show!.secret = a;
+    k2.show!.secret = b;
+    const [o1] = k1.orders;
+    const [o2] = k2.orders;
+    const wrong = MENU.filter((d) => d !== a && d !== b);
+    const ev1: KitchenEvent[] = [];
+    const ev2: KitchenEvent[] = [];
+    for (const d of wrong) {
+      ev1.push(...give(k1, o1, d));
+      ev2.push(...give(k2, o2, d));
+    }
+    // everything the screen and the kitchen are given to go on is the same in both worlds
+    const seen = (k: Kitchen): string => JSON.stringify({
+      orders: k.orders, target: k.target, coins: k.coins, total: k.show!.total, served: k.show!.served,
+      phase: k.show!.phase, ending: k.show!.ending, wrong: k.show!.wrong,
+    });
+    expect(seen(k1)).toBe(seen(k2));
+    expect(ev1).toEqual(ev2);
+    expect(ev1.length).toBe(wrong.length * 3);
+  });
+
+  it('time out before he is found: no star, however many coins', () => {
+    const k = opened(30);
+    k.coins = 1e6;
+    expect(starsAtEnd(run(k, k.seconds + 1))).toBe(0);
+    expect(roundStars(k)).toBe(0);
+  });
+
+  it('sulks when kept waiting: combo drops, the menu and his craving stay', () => {
+    const k = opened(30);
+    const [o] = k.orders;
+    k.combo = 5;
+    o.patience = 0.01;
+    const ev = run(k, TICK);
+    expect(ev).toContainEqual({ type: 'bossHungry', orderId: o.id });
+    expect(o.dishes).toEqual(MENU);
+    expect(k.show!.wrong).toEqual([]);
+    expect([k.combo, k.lost]).toEqual([0, 0]);
+    expect(o.patience).toBe(o.patienceMax);
   });
 });

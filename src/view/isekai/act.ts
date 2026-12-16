@@ -22,6 +22,16 @@ export interface ActCtx {
   fx: IsekaiFx | null;
   puffSound?: () => void;
   squelchSound?: () => void;
+  roarSound?: () => void;
+}
+
+/** The dragon's shadow overhead: one dark picture the entrance moves about and takes away. */
+export interface ActShadow {
+  setPosition(x: number, y: number): unknown;
+  setAlpha(a: number): unknown;
+  setAngle(a: number): unknown;
+  setVisible(v: boolean): unknown;
+  destroy?(): unknown;
 }
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
@@ -134,6 +144,114 @@ export class SlimeAct implements IntroAct {
     ctx.c.setScale(1, 1);
     const body = ctx.who();
     if (body) body.setTexture(body.texture.key.replace(/_bounce$/, '_ok'));
+  }
+}
+
+/** One moment of the dragon's entrance: his shadow sweeps overhead, falters, and he drops face first. */
+export interface DragonFrame {
+  /** The dragon himself at the counter: 0 while only his shadow is about. */
+  alpha: number;
+  /** Height above his place, in pixels: he drops onto it. */
+  lift: number;
+  /** Face down (the fall pose). */
+  fall: boolean;
+  /** The thud is due now. */
+  land: boolean;
+  /** The shadow, from the dragon's place: where it is and how dark. */
+  shadowX: number;
+  shadowY: number;
+  shadowAngle: number;
+  shadowAlpha: number;
+}
+
+export const DRAGON_SHADOW_ALPHA = 0.55;
+const DRAGON_FLY = 0.55;
+const DRAGON_FLUTTER = 0.7;
+const DRAGON_LAND = 0.9;
+const DRAGON_SWEEP = 520;
+const DRAGON_HIGH = -140;
+const DRAGON_DROP = 190;
+
+export function dragonFrame(p: number): DragonFrame {
+  const q = clamp(p);
+  const away: DragonFrame = { alpha: 0, lift: 0, fall: false, land: false, shadowX: 0, shadowY: DRAGON_HIGH, shadowAngle: 0, shadowAlpha: 0 };
+  if (q < DRAGON_FLY) {
+    // the giant shadow sweeps right, left and back to the middle above the shop
+    const u = q / DRAGON_FLY;
+    return {
+      ...away,
+      shadowX: DRAGON_SWEEP * Math.sin(u * 3 * Math.PI),
+      shadowY: DRAGON_HIGH + 12 * Math.sin(u * 6 * Math.PI),
+      shadowAngle: 10 * Math.cos(u * 3 * Math.PI),
+      shadowAlpha: DRAGON_SHADOW_ALPHA * Math.min(1, 0.4 + q / 0.1),
+    };
+  }
+  if (q < DRAGON_FLUTTER) {
+    // loses his balance: shakes above the middle, tipping to and fro
+    const v = (q - DRAGON_FLY) / (DRAGON_FLUTTER - DRAGON_FLY);
+    return {
+      ...away,
+      shadowX: 64 * Math.sin(v * 6 * Math.PI) * (1 - 0.5 * v),
+      shadowY: DRAGON_HIGH - 14 * Math.sin(v * Math.PI),
+      shadowAngle: 26 * Math.sin(v * 7 * Math.PI) * v,
+      shadowAlpha: DRAGON_SHADOW_ALPHA,
+    };
+  }
+  if (q < DRAGON_LAND) {
+    // falls face first onto his place, faster and faster, while the shadow fades
+    const w = (q - DRAGON_FLUTTER) / (DRAGON_LAND - DRAGON_FLUTTER);
+    return {
+      alpha: clamp(w / 0.12),
+      lift: DRAGON_DROP * (1 - w * w),
+      fall: true,
+      land: false,
+      shadowX: 0,
+      shadowY: DRAGON_HIGH,
+      shadowAngle: 0,
+      shadowAlpha: DRAGON_SHADOW_ALPHA * (1 - w),
+    };
+  }
+  return { alpha: 1, lift: 0, fall: true, land: true, shadowX: 0, shadowY: DRAGON_HIGH, shadowAngle: 0, shadowAlpha: 0 };
+}
+
+/** The dragon: his shadow passes back and forth overhead, he loses his balance and drops face first. */
+export class DragonAct implements IntroAct {
+  readonly focus: { x: number; y: number };
+  private landed = false;
+
+  constructor(private ctx: ActCtx, private shadow: ActShadow | null = null) {
+    this.focus = { x: ctx.x, y: ctx.y };
+  }
+
+  update(_f: IntroFrame, t: number, short: boolean): void {
+    const { ctx } = this;
+    const fr = dragonFrame(actAt(t, short));
+    ctx.c.setAlpha(fr.alpha);
+    ctx.c.setY(-fr.lift);
+    const body = ctx.who();
+    if (body) body.setTexture(body.texture.key.replace(/_(menu|fall)$/, fr.fall ? '_fall' : '_menu'));
+    if (this.shadow) {
+      this.shadow.setPosition(ctx.x + fr.shadowX, ctx.y + fr.shadowY);
+      this.shadow.setAlpha(fr.shadowAlpha);
+      this.shadow.setAngle(fr.shadowAngle);
+      this.shadow.setVisible(fr.shadowAlpha > 0.01);
+    }
+    if (fr.land && !this.landed) {
+      this.landed = true;
+      // a wide cloud of dust where he hits the floor, and a grumble about it
+      for (const dx of [-96, 0, 96]) ctx.fx?.puff({ x: ctx.x + dx, y: ctx.y + 64 }, `intro-${dx}`);
+      ctx.roarSound?.();
+    }
+  }
+
+  end(): void {
+    const { ctx } = this;
+    ctx.c.setAlpha(1);
+    ctx.c.setY(0);
+    const body = ctx.who();
+    if (body) body.setTexture(body.texture.key.replace(/_fall$/, '_menu'));
+    this.shadow?.destroy?.();
+    this.shadow = null;
   }
 }
 

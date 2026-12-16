@@ -27,6 +27,7 @@ import { fit } from '../view/art';
 import { BossIntro } from '../view/bossIntro';
 import { BoatAct } from '../view/introAct';
 import { FadeAct, type ActBody } from '../view/isekai/act';
+import { dragonIntro } from '../view/isekai/dragonIntro';
 import { ninjaIntro } from '../view/isekai/ninjaIntro';
 import { slimeIntro } from '../view/isekai/slimeIntro';
 import { ShowStage } from '../view/isekai/showStage';
@@ -212,7 +213,7 @@ export class BranchScene extends Phaser.Scene {
       this.fx = new IsekaiFx(this, this.g.bubbleY, HUD_H + 10);
       this.events.once('shutdown', () => this.fx?.destroy());
       if (this.k.show) {
-        this.stage = new ShowStage(this, this.g.counterY);
+        this.stage = new ShowStage(this, this.g.counterY, spec.menu);
         this.events.once('shutdown', () => this.stage?.destroy());
       }
     }
@@ -655,7 +656,8 @@ export class BranchScene extends Phaser.Scene {
           id: `order:${v.o.id}`,
           bounds: (): Phaser.Geom.Rectangle | null => {
             if (!v.c.active) return null;
-            const card = menuCard(Math.max(1, v.o.dishes.length), true);
+            // the dragon's card is a single sign, whatever is left of his nine
+            const card = name === 'dragon' ? { w: 112, h: 106 } : menuCard(Math.max(1, v.o.dishes.length), true);
             const left = Math.min(v.c.x - p.w / 2, v.c.x + p.menuX - card.w / 2);
             const right = Math.max(v.c.x + p.w / 2, v.c.x + p.menuX + card.w / 2);
             const top = Math.min(p.menuY - card.h / 2, this.g.custY - p.h / 2);
@@ -1125,7 +1127,7 @@ export class BranchScene extends Phaser.Scene {
     this.addOrder(o.id);
     const v = this.orders.get(o.id)!;
     this.tweens.killTweensOf(v.c);
-    v.c.setAlpha(show.name === 'ninja' || show.name === 'slime' ? 0 : 1).setY(0);
+    v.c.setAlpha(show.name === 'pirates' ? 1 : 0).setY(0);
     v.bubble.setVisible(false);
     v.patience.setVisible(false);
     this.pauseBtn.setVisible(false);
@@ -1143,6 +1145,7 @@ export class BranchScene extends Phaser.Scene {
       fx: this.fx,
       puffSound: () => isekaiSfx('smoke'),
       squelchSound: () => isekaiSfx('squelch'),
+      roarSound: () => isekaiSfx('roar'),
     };
     const texts = { title: say('title'), name: say('name'), quote: say('quote'), hint: say('hint'), skip: tx('branch.boss.skip') };
     const short = getSave().branches[this.b].tips.includes(id);
@@ -1162,14 +1165,16 @@ export class BranchScene extends Phaser.Scene {
       ? ninjaIntro(this, ctx, texts, short, done)
       : show.name === 'slime'
         ? slimeIntro(this, ctx, texts, short, done)
-        : new BossIntro(this, {
-            act: new FadeAct(ctx),
-            art: `br_isekai_boss_${SHOW_ART[show.name]}_${show.name === 'dragon' ? 'menu' : show.name === 'pirates' ? 'in' : 'bounce'}`,
-            boss: show.name,
-            texts,
-            short,
-            done,
-          });
+        : show.name === 'dragon'
+          ? dragonIntro(this, ctx, texts, short, done)
+          : new BossIntro(this, {
+              act: new FadeAct(ctx),
+              art: `br_isekai_boss_${SHOW_ART[show.name]}_in`,
+              boss: show.name,
+              texts,
+              short,
+              done,
+            });
     this.draw();
     this.intro.update(0);
     return true;
@@ -1279,12 +1284,29 @@ export class BranchScene extends Phaser.Scene {
         case 'hotTip': this.float(e.orderId, tx('branch.hot', { n: e.coins }), TXT.pink, -40); break;
         case 'course': sfx('coin'); this.float(e.orderId, `+${e.coins}`, TXT.gold); this.bossFeels(e.orderId, 'eat'); break;
         case 'bossFull':
-          this.float(e.orderId, `+${e.coins}`, TXT.good, -40);
+          if (e.coins > 0) this.float(e.orderId, `+${e.coins}`, TXT.good, -40);
           this.bossFeels(e.orderId, 'eat');
           if (!this.k.show) this.leave(e.orderId, true);
           break;
         case 'bossHungry': sfx('angry'); this.bossFeels(e.orderId, 'angry'); break;
         case 'show': {
+          // the dragon tasting a wrong dish, or his fire when the secret is found
+          if (e.what === 'wrong' || e.what === 'right') {
+            this.bossFeels(e.orderId, e.what);
+            if (e.what === 'right') {
+              const v = this.orders.get(e.orderId);
+              if (this.fx && v) {
+                // fire breathes out from him and sweeps across the kitchen
+                for (const [dx, dy] of [[0, -36], [-190, -18], [190, -18]]) {
+                  this.fx.flames({ x: v.c.x + dx, y: this.g.custY - 48 + dy }, `show-${v.o.id}`);
+                }
+              }
+              this.cameras.main.shake(260, 0.004);
+              isekaiSfx('roar');
+              isekaiSfx('flame');
+            }
+            break;
+          }
           // smoke over the whole cast, then the new bodies in it (a split, the goblins or the change into a man)
           const at = new Map<number, number>();
           if (this.fx) for (const v of this.orders.values()) if (this.inShow(v.o)) at.set(v.o.id, v.c.x);
@@ -1815,13 +1837,22 @@ export class BranchScene extends Phaser.Scene {
       // one picture only: a shake instead of a face when patience runs out
       v.who.setX(showRestless(o) ? Math.sin(this.time.now / 45) * 3 : 0);
     }
-    const sig = o.dishes.join(',');
+    // the dragon's order is one hidden dish: a sign with a question mark, whatever is left of his menu
+    const hidden = show?.name === 'dragon';
+    const sig = hidden ? (o.dishes.length > 0 ? '?' : '') : o.dishes.join(',');
     if (sig !== v.bubbleSig) {
       v.bubbleSig = sig;
       v.bubble.removeAll(true);
       const n = o.dishes.length;
-      // nothing left to bring (a boat customer served in full, waiting on the boat): no bubble at all
-      if (n > 0) {
+      if (hidden) {
+        if (n > 0) {
+          const g = this.add.graphics();
+          g.fillStyle(0xffc0d0, 0.96).fillRoundedRect(-54, -52, 108, 104, 18);
+          g.lineStyle(3, COLORS.ink, 0.6).strokeRoundedRect(-54, -52, 108, 104, 18);
+          v.bubble.add(g);
+          v.bubble.add(text(this, 0, -3, '?', 72, TXT.gold, true).setStroke('#2a1430', 9));
+        }
+      } else if (n > 0) {
         // on a boat the order bubble is bigger: the boats move, and the dish has to be read at a glance
         const big = !!v.boat || this.seats.has(o.id) || this.moored(v) || !!show;
         const { w, h, step } = menuCard(n, big);

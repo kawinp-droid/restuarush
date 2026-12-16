@@ -5,6 +5,7 @@ import { branchDish } from '../data';
 import { newOrder, patienceFor, payout, type Kitchen, type KitchenEvent, type Order } from '../kitchen';
 import type { BranchLevelSpec } from '../levels';
 import { onLoop, SHOW_OF, SHOW_PATIENCE, SHOW_PAY, SHOW_TARGET, type ShowName } from './bossNumbers';
+import { dragon } from './dragon';
 import { ninja } from './ninja';
 import { slime } from './slime';
 
@@ -29,6 +30,10 @@ export interface BossShow {
   pause: number;
   /** Everybody has eaten: the round ends when the pause is over. */
   ending: boolean;
+  /** The dragon's craving this round; nothing on screen may show it before `ending`. */
+  secret?: string;
+  /** The dragon: the dishes guessed wrong so far, the ones crossed out. */
+  wrong?: string[];
 }
 
 export interface BossPlay {
@@ -46,7 +51,7 @@ export interface BossPlay {
 export const PHASE_SEC = 1.5;
 export const ENDING_SEC = 1.8;
 
-const PLAYS: Partial<Record<ShowName, BossPlay>> = { ninja, slime };
+const PLAYS: Partial<Record<ShowName, BossPlay>> = { ninja, slime, dragon };
 const playOf = (name: ShowName): BossPlay => PLAYS[name] ?? ninja;
 
 export const showName = (spec: Pick<BranchLevelSpec, 'branch' | 'boss'>): ShowName | null => (spec.branch === 'isekai' && spec.boss ? SHOW_OF[spec.boss as BossKind] : null);

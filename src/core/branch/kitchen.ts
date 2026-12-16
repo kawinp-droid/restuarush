@@ -108,7 +108,7 @@ export type KitchenEvent =
   | { type: 'hotTip'; orderId: number; coins: number }
   | { type: 'guest'; what: GuestMoment; orderId: number }
   /** Isekai boss level: a turn in the story, for the screen to draw. */
-  | { type: 'show'; what: 'phase' | 'split' | 'summon' | 'transform'; orderId: number }
+  | { type: 'show'; what: 'phase' | 'split' | 'summon' | 'transform' | 'wrong' | 'right'; orderId: number }
   | { type: 'end'; coins: number; stars: Stars };
 
 export interface Kitchen {
@@ -331,10 +331,10 @@ export function binPlate(k: Kitchen, plate: number): void {
 
 const orderPrice = (k: Kitchen, dishes: readonly string[]): number => dishes.reduce((a, id) => a + gimmickPrice(k, id), 0);
 
-/** `q`: what a customer's quirk makes of the whole payment and of the tip alone. */
-export function payout(k: Kitchen, base: number, frac: number, q = { pay: 1, tip: 1 }): number {
+/** `q`: what a customer's quirk makes of the whole payment and of the tip alone; `combo`: the streak to pay at (the kitchen's own by default). */
+export function payout(k: Kitchen, base: number, frac: number, q = { pay: 1, tip: 1 }, combo = k.combo): number {
   const tip = base * TIP_RATE * frac * k.stats.tipMult * q.tip;
-  return Math.round((base + tip) * q.pay * comboMultiplier(k.combo) * BRANCH_PAY_MULT[k.spec.branch]);
+  return Math.round((base + tip) * q.pay * comboMultiplier(combo) * BRANCH_PAY_MULT[k.spec.branch]);
 }
 
 /** Amphawa only: does this order ride a boat whose pay is settled per boat, not per customer? */

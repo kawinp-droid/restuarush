@@ -3,8 +3,8 @@ import { branchEn, branchTh } from '../../src/i18nBranch';
 import raster from '../../src/rasterArt.json';
 import { branchArtKeys } from '../../src/view/branchArtKeys';
 import { actAt, introFrame } from '../../src/view/introTimeline';
-import { ninjaFrame, slimeFrame } from '../../src/view/isekai/act';
-import { place, pose, restless, showBar, showCenterY, type Seen } from '../../src/view/isekai/showView';
+import { dragonFrame, ninjaFrame, slimeFrame } from '../../src/view/isekai/act';
+import { dragonSlots, place, pose, restless, showBar, showCenterY, type Seen } from '../../src/view/isekai/showView';
 
 const R = raster as Record<string, { w: number; h: number }>;
 const guest = (over: Partial<Seen> & { role?: string; full?: boolean } = {}): Seen => ({
@@ -52,6 +52,7 @@ describe('the inn\'s boss levels on screen', () => {
     for (const who of [
       'ninja_seal', 'slime_human', 'dragon_fall', 'captain_in', 'crew_8', 'crew_mage', 'boat_crewed',
       'slime_bounce', 'slime_order', 'crew_goblin', 'crew_elder', 'crew_ogre', 'crew_pink', 'crew_shade',
+      'dragon_menu', 'dragon_eat', 'dragon_wrong', 'dragon_right', 'dragon_sulk',
     ]) expect(keys).toContain(`br_isekai_boss_${who}`);
     for (const k of keys.filter((x) => x.startsWith('br_isekai_boss_'))) expect(R[k], k).toBeTruthy();
   });
@@ -103,6 +104,58 @@ describe('the inn\'s boss levels on screen', () => {
     expect(pose(show('slime', { phase: 3, pause: 1 }), guest(), null)).toBe('ok');
     expect(pose(show('slime', { phase: 3 }), guest(), null)).toBe('human');
     expect(pose(show('slime', { phase: 3, ending: true }), guest({ dishes: [], full: true }), null)).toBe('human');
+  });
+
+  it('the dragon entrance: a giant shadow sweeps to and fro, falters, and he drops face first', () => {
+    const start = dragonFrame(0);
+    expect(start).toMatchObject({ alpha: 0, fall: false, land: false });
+    expect(start.shadowAlpha).toBeGreaterThan(0);
+    // off to the right, then back past the middle to the left, then home above himself
+    expect(dragonFrame(0.55 / 6).shadowX).toBeGreaterThan(300);
+    expect(dragonFrame(0.55 / 2).shadowX).toBeLessThan(-300);
+    expect(Math.abs(dragonFrame(0.55 - 1e-9).shadowX)).toBeLessThan(1);
+    // loses his balance above the middle: still only a shadow, wobbling
+    const falter = dragonFrame(0.63);
+    expect(Math.abs(falter.shadowX)).toBeLessThan(100);
+    expect(Math.abs(falter.shadowAngle)).toBeGreaterThan(0);
+    expect(falter.alpha).toBe(0);
+    // falls face first: himself, dropping faster and faster, the shadow fading
+    const high = dragonFrame(0.71);
+    const low = dragonFrame(0.8);
+    expect(low).toMatchObject({ alpha: 1, fall: true, land: false });
+    expect(high.fall).toBe(true);
+    expect(high.lift).toBeGreaterThan(low.lift);
+    expect(low.lift).toBeGreaterThan(10);
+    expect(low.shadowAlpha).toBeLessThan(dragonFrame(0.6).shadowAlpha);
+    // flat on the floor
+    expect(dragonFrame(1)).toMatchObject({ alpha: 1, lift: 0, fall: true, land: true, shadowAlpha: 0 });
+  });
+
+  it('the dragon looks at his menu, sulks when kept waiting, and shows his guess', () => {
+    const two = ['red_potion', 'bone_meat'];
+    expect(pose(show('dragon'), guest({ dishes: two }), null)).toBe('menu');
+    expect(pose(show('dragon'), guest({ dishes: two, patience: 2 }), null)).toBe('sulk');
+    expect(pose(show('dragon'), guest({ dishes: two }), 'eat')).toBe('eat');
+    expect(pose(show('dragon'), guest({ dishes: two }), 'wrong')).toBe('wrong');
+    expect(pose(show('dragon'), guest({ dishes: two }), 'right')).toBe('right');
+    expect(pose(show('dragon'), guest({ dishes: [], full: true }), null)).toBe('right');
+    expect(pose(show('dragon'), guest({ dishes: two, patience: 2 }), 'angry')).toBe('sulk');
+  });
+
+  it('the dragon row: nine dishes in a line, crossed out one by one, the secret lit only once it is found', () => {
+    const menu = ['red_potion', 'bone_meat', 'honey_toast', 'slime_bun', 'guild_ramen', 'blue_potion', 'slime_jelly', 'hero_curry', 'dragon_omurice'];
+    const row = dragonSlots(menu, ['bone_meat', 'hero_curry'], null);
+    expect(row.map((s) => s.dish)).toEqual(menu);
+    expect(row.map((s) => s.crossed)).toEqual([false, true, false, false, false, false, false, true, false]);
+    expect(row.every((s) => !s.lit)).toBe(true);
+    expect(row[4].x).toBe(640);
+    for (let i = 1; i < row.length; i++) expect(row[i].x - row[i - 1].x).toBe(76);
+    expect(row[0].x - 34).toBeGreaterThan(0);
+    expect(row[8].x + 34).toBeLessThan(1280);
+    const found = dragonSlots(menu, ['bone_meat'], 'slime_bun');
+    expect(found.filter((s) => s.lit).map((s) => s.dish)).toEqual(['slime_bun']);
+    expect(found[3]).toMatchObject({ crossed: false, lit: true });
+    expect(found[1]).toMatchObject({ crossed: true, lit: false });
   });
 
   it('the bar sits under the menu, and the picture ends at the counter', () => {

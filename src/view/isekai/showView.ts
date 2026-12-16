@@ -79,5 +79,29 @@ export const showCenterY = (counterY: number, picH: number): number => counterY 
 /** Where the patience bar goes: centred under the menu card. */
 export const showBar = (p: Place): { x: number; y: number } => ({ x: p.menuX - 60, y: p.barY });
 
+/** The dragon's row along the top: the nine dishes, their places, the wrong guesses crossed out. */
+export const DRAGON_SLOT = 76;
+export const DRAGON_ROW_Y = 100;
+export const DRAGON_SLOT_SIZE = { w: 68, h: 62 };
+
+export interface DragonSlot {
+  dish: string;
+  x: number;
+  /** Guessed wrong: crossed out, never to be sent again. */
+  crossed: boolean;
+  /** The dish he turned out to crave; lit only once he is found (never before). */
+  lit: boolean;
+}
+
+export function dragonSlots(menu: readonly string[], wrong: readonly string[], found: string | null): DragonSlot[] {
+  const list = menu.slice(0, 9);
+  return list.map((dish, i) => ({
+    dish,
+    x: MID + (i - (list.length - 1) / 2) * DRAGON_SLOT,
+    crossed: wrong.includes(dish),
+    lit: found !== null && found === dish,
+  }));
+}
+
 /** The picture name behind a show's poses (`pirates` are drawn as the captain). */
 export const SHOW_ART: Record<ShowName, string> = { ninja: 'ninja', slime: 'slime', dragon: 'dragon', pirates: 'captain' };
