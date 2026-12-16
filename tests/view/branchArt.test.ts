@@ -27,6 +27,20 @@ describe('branch art', () => {
     }
   });
 
+  it('amphawa has its four bosses, each in three moods of one size so the boat never jumps', () => {
+    const keys = branchArtKeys('amphawa');
+    for (const n of ['tycoon', 'lady', 'tour', 'chef']) {
+      const size = RIDE_MOODS.map((m) => {
+        const k = `br_amphawa_boss_${n}_${m}`;
+        expect(keys).toContain(k);
+        const a = (raster as Record<string, { w: number; h: number }>)[k];
+        return a && `${a.w}x${a.h}`;
+      });
+      expect(size[0]).toBeTruthy();
+      expect(new Set(size).size).toBe(1);
+    }
+  });
+
   it('a boat still waiting gets fed up once the shop is falling behind it', () => {
     expect([-320, 500, 959, 960, 1300].map(rideMood)).toEqual(['ok', 'ok', 'ok', 'angry', 'angry']);
   });

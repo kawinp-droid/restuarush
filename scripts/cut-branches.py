@@ -56,7 +56,7 @@ def max_side(key):
         return 460
     if '_tray_' in key or '_bin_' in key or key == 'br_ice_bucket':
         return 280
-    if '_boat_' in key or '_guest_' in key:
+    if '_boat_' in key or '_guest_' in key or '_boss_' in key:
         return 1200
     return 240
 
@@ -293,6 +293,27 @@ RIDES = {
     'amphawa-tours.jpg': (570, 566, {'boat_long': (205, 480, 278), 'boat_row': (520, 775, 278), 'boat_awning': (805, 1090, 278)}),
 }
 RIDE_SCALE = 1.7
+# The four bosses, cut the same way; the sheet's own title and labels fall outside the cells.
+BOSSES = {
+    'amphawa-bosses.jpg': (524, 496, {'boss_tycoon': (172, 416, 424), 'boss_lady': (418, 648, 424), 'boss_chef': (650, 880, 424), 'boss_tour': (896, 1110, 424)}),
+}
+
+
+def no_smoking(im):
+    """The angry tycoon's cigarette and its smoke come off; the cheek behind it is drawn back in."""
+    from PIL import ImageDraw
+    x, y, w, h, k = 1660, 215, 200, 155, 5
+    big = im.crop((x, y, x + w, y + h)).resize((w * k, h * k), Image.BICUBIC)
+    d = ImageDraw.Draw(big)
+    green = im.getpixel((x + 160, y + 60))
+    d.polygon([(596, 392), (598, 330), (640, 215), (735, 195), (735, 300), (660, 360), (640, 395)], fill=green)
+    d.polygon([(552, 352), (620, 380), (622, 412), (598, 412), (548, 388)], fill=green)
+    d.polygon([(512, 358), (556, 350), (553, 372), (544, 396), (526, 396), (508, 380)], fill=big.getpixel((530, 340)))
+    d.line([(559, 340), (556, 366), (546, 390), (530, 408)], fill=(48, 26, 20), width=6, joint='curve')
+    out = im.copy()
+    # only what changed goes back, so the rest of the sheet keeps its own pixels
+    out.paste(big.resize((w, h), Image.LANCZOS).crop((100, 38, 148, 84)), (x + 100, y + 38))
+    return out
 
 
 def ride_key(im):
@@ -334,8 +355,12 @@ def rides():
     from scipy import ndimage as nd
     with open(cut.MANIFEST, encoding='utf-8') as f:
         manifest = json.load(f)
-    for sheet, (step, width, rows) in RIDES.items():
-        rgb, alpha = ride_key(Image.open(os.path.join(SRC, sheet)))
+    for sheet, (step, width, rows) in {**RIDES, **BOSSES}.items():
+        im = Image.open(os.path.join(SRC, sheet)).convert('RGB')
+        rgb, alpha = ride_key(no_smoking(im) if sheet in BOSSES else im)
+        if sheet in BOSSES:  # the angry lady's fan is drawn see-through, so the screen shines through it
+            fan = rgb[480:560, 1764:1840]
+            fan[..., 1] = np.minimum(fan[..., 1], fan[..., 0] * 0.94)
         # whole shapes go to the row their middle is in: a paddle may reach down past its own row
         lab, count = nd.label(alpha > 0.25, np.ones((3, 3)))
         spots = nd.find_objects(lab)
@@ -355,7 +380,7 @@ def rides():
             l, t = min(b[0] for b in boxes) - 2, max(0, min(b[1] for b in boxes) - 2)
             r, b = max(b[2] for b in boxes) + 2, min(alpha.shape[0], max(b[3] for b in boxes) + 2)
             for mood, (x0, a, _) in zip(('ok', 'happy', 'angry'), got):
-                if name in ('boat_row', 'boat_awning'):  # these paddles are drawn cut off flat: fade them into the water
+                if name in ('boat_row', 'boat_awning') or sheet in BOSSES:  # these paddles are drawn cut off flat: fade them into the water
                     end = max(b[3] for b in boxes)
                     a = a * np.clip((end - np.arange(a.shape[0])) / 14, 0, 1)[:, None]
                 img = ride_big(rgb[t:b, x0 + l:x0 + r], a[t:b, x0 + l:x0 + r], RIDE_SCALE)
