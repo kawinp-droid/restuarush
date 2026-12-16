@@ -1,3 +1,10 @@
+/** The drawn card of an order menu of `n` dishes: lay menus out by this, not by the container's
+ *  `getBounds`, which sees only the dish pictures and not the card round them. */
+export function menuCard(n: number, big: boolean): { w: number; h: number; step: number } {
+  const step = big ? 92 : 74;
+  return { w: (big ? 24 : 20) + n * step, h: big ? 96 : 80, step };
+}
+
 /** Middle of a tour rider's menu, `w` wide: outside the pair, beside the rider it belongs to
  *  (seat 0 is the left rider, seat 1 the right one). */
 export function pairMenuX(seat: number, riderX: number, w: number): number {

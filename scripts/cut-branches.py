@@ -57,7 +57,7 @@ def max_side(key):
     if '_tray_' in key or '_bin_' in key or key == 'br_ice_bucket':
         return 280
     if '_boat_' in key or '_guest_' in key:
-        return 520
+        return 1200
     return 240
 
 
@@ -139,6 +139,21 @@ def stations(b, rgba):
     return [x.crop(solid_bbox(x)) for x in out]
 
 
+def no_slivers(img):
+    """Drops scraps of the neighbouring picture left along the edge of a cut-out dish."""
+    import numpy as np
+    from scipy import ndimage as nd
+    a = np.array(img.convert('RGBA'))
+    lab, n = nd.label(a[..., 3] > 0, np.ones((3, 3)))
+    size = np.bincount(lab.ravel(), minlength=n + 1)[1:]
+    for i, (ys, xs) in enumerate(nd.find_objects(lab)):
+        edge = ys.start <= 2 or xs.start <= 2 or ys.stop >= a.shape[0] - 2 or xs.stop >= a.shape[1] - 2
+        if edge and size[i] < size.max() * 0.03:
+            a[lab == i + 1] = 0
+    out = Image.fromarray(a)
+    return out.crop(out.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox())
+
+
 def save(key, img, manifest, quality=86):
     m = max_side(key)
     s = min(1.0, m / max(img.size))
@@ -202,7 +217,7 @@ def main():
             for key, img in zip(['br_amphawa_boat_classic', 'br_amphawa_boat_awning'], cells(load(b, 'amphawa_boats.jpeg'), 2, 2)):
                 sprites[key] = img
         for key, img in sprites.items():
-            save(key, img, manifest)
+            save(key, no_slivers(img), manifest)
         save_bg(f'br_{b}_bg', Image.open(os.path.join(SRC, f'branch_{b}', BG[b])), 1600, manifest)
         n += len(sprites) + 1
     # cutscenes: outsides, arrivals (2×2 in branch order) and the player's four poses
@@ -272,26 +287,79 @@ def extra():
 
 # Amphawa's customer boats (amphawa-customers-2.jpg): one row per boat, moods ok / happy / angry.
 # Rows are (top, bottom, left edge of the ok cell); the moods repeat every RIDE_STEP px.
+# sheet -> (x from one mood to the next, width of a cell, {name: (top, bottom, left)})
 RIDES = {
-    'guest_1': (146, 285, 310), 'guest_2': (285, 420, 310), 'guest_3': (420, 556, 310), 'guest_4': (556, 692, 310),
-    'boat_long': (692, 820, 305), 'boat_row': (820, 958, 330), 'boat_awning': (962, 1108, 330),
+    'amphawa-solo.jpg': (527, 490, {'guest_1': (205, 434, 394), 'guest_2': (434, 655, 394), 'guest_3': (655, 878, 394), 'guest_4': (878, 1100, 394)}),
+    'amphawa-tours.jpg': (570, 566, {'boat_long': (205, 480, 278), 'boat_row': (520, 775, 278), 'boat_awning': (805, 1090, 278)}),
 }
-RIDE_STEP = 554.5
-RIDE_W = 520
+RIDE_SCALE = 1.7
+
+
+def ride_key(im):
+    """Float RGB + alpha for small art on pure green. Edge pixels have the screen's share of their colour
+    taken back out, which keeps the dark outline; the faintest ones borrow from the nearest solid pixel."""
+    import numpy as np
+    from scipy import ndimage as nd
+    px = np.asarray(im.convert('RGB')).astype(float)
+    ge = px[..., 1] - np.maximum(px[..., 0], px[..., 2])
+    screen = ge > 88  # the greenest leaf peaks around 70
+    near = nd.distance_transform_edt(~screen) <= 3.5
+    alpha = np.where(near, np.clip((225 - ge) / 205, 0, 1), 1.0)
+    a = np.maximum(alpha, 0.3)[..., None]
+    rgb = np.clip((px - (1 - a) * np.array([8.0, 250.0, 4.0])) / a, 0, 255)
+    pale = np.minimum(px[..., 0], px[..., 2]) > 150  # angry puffs of steam: white, tinted by the screen
+    rgb[..., 1] = np.where(near | pale, np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2])), rgb[..., 1])
+    puff = pale & (ge > 20)
+    rgb[puff] = px[..., 1][puff][:, None]
+    alpha = np.where(puff, 1.0, alpha)
+    iy, ix = nd.distance_transform_edt(alpha < 0.55, return_indices=True)[1]
+    return rgb[iy, ix], alpha
+
+
+def ride_big(rgb, alpha, scale):
+    """Enlarged here with a smooth filter and a firm edge; the game would stretch the small one into steps."""
+    import numpy as np
+    size = (round(alpha.shape[1] * scale), round(alpha.shape[0] * scale))
+    up = lambda c: np.asarray(Image.fromarray(c.astype('float32')).resize(size, Image.BICUBIC))
+    a = np.clip((up(alpha) - 0.5) * 1.7 + 0.5, 0, 1)
+    out = Image.fromarray(np.dstack([np.clip(up(rgb[..., i]), 0, 255) for i in range(3)]).astype('uint8'))
+    out = out.filter(ImageFilter.UnsharpMask(radius=2.2, percent=90, threshold=2))
+    out.putalpha(Image.fromarray((a * 255).astype('uint8')))
+    return out
 
 
 def rides():
     """One box per boat for all three moods, so the hull does not move when the mood changes."""
+    import numpy as np
+    from scipy import ndimage as nd
     with open(cut.MANIFEST, encoding='utf-8') as f:
         manifest = json.load(f)
-    sheet = cut.key_out(Image.open(os.path.join(SRC, 'amphawa-customers-2.jpg')).convert('RGB'))
-    for name, (top, bottom, left) in RIDES.items():
-        got = [sheet.crop((round(left + i * RIDE_STEP), top, round(left + i * RIDE_STEP) + RIDE_W, bottom)) for i in range(3)]
-        boxes = [g.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox() for g in got]
-        print(name, boxes)
-        box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
-        for mood, img in zip(('ok', 'happy', 'angry'), got):
-            save(f'br_amphawa_{name}_{mood}', img.crop(box), manifest, 92)
+    for sheet, (step, width, rows) in RIDES.items():
+        rgb, alpha = ride_key(Image.open(os.path.join(SRC, sheet)))
+        # whole shapes go to the row their middle is in: a paddle may reach down past its own row
+        lab, count = nd.label(alpha > 0.25, np.ones((3, 3)))
+        spots = nd.find_objects(lab)
+        for name, (top, bottom, left) in rows.items():
+            got = []
+            for i in range(3):
+                x0 = round(left + i * step)
+                mine = [n + 1 for n, (ys, xs) in enumerate(spots)
+                        if top <= (ys.start + ys.stop) / 2 < bottom and x0 <= (xs.start + xs.stop) / 2 < x0 + width
+                        and (ys.stop - ys.start) * (xs.stop - xs.start) > 12]
+                mask = nd.binary_dilation(np.isin(lab, mine), iterations=2)
+                others = (lab > 0) & ~np.isin(lab, mine)
+                ys, xs = np.where(np.isin(lab, mine))
+                got.append((x0, np.where(mask & ~others, alpha, 0), (xs.min() - x0, ys.min(), xs.max() - x0 + 1, ys.max() + 1)))
+            boxes = [g[2] for g in got]
+            print(name, [tuple(map(int, b)) for b in boxes])
+            l, t = min(b[0] for b in boxes) - 2, max(0, min(b[1] for b in boxes) - 2)
+            r, b = max(b[2] for b in boxes) + 2, min(alpha.shape[0], max(b[3] for b in boxes) + 2)
+            for mood, (x0, a, _) in zip(('ok', 'happy', 'angry'), got):
+                if name in ('boat_row', 'boat_awning'):  # these paddles are drawn cut off flat: fade them into the water
+                    end = max(b[3] for b in boxes)
+                    a = a * np.clip((end - np.arange(a.shape[0])) / 14, 0, 1)[:, None]
+                img = ride_big(rgb[t:b, x0 + l:x0 + r], a[t:b, x0 + l:x0 + r], RIDE_SCALE)
+                save(f'br_amphawa_{name}_{mood}', img, manifest, 88)
     for old in [f'br_amphawa_guest_{n}' for n in range(1, 5)] + [f'br_amphawa_boat_{x}' for x in ('awning', 'long', 'cover', 'classic')]:
         manifest.pop(old, None)
         path = os.path.join(cut.ROOT, 'public', 'assets', f'{old}.webp')
