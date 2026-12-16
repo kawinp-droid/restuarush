@@ -125,6 +125,8 @@ export function applyBranchLink(save: SaveData, params: URLSearchParams, dev: bo
 
 export const touchBranch = (save: SaveData, id: BranchId, now: number): SaveData => withBranch(save, id, { ...save.branches[id], lastPlayedAt: now });
 
+/** The id a seen boss entrance is kept under: one per level, so a boss who comes back stronger gets a full entrance again. */
+export const bossTipId = (level: number): string => `boss:${level}`;
 export const seeBranchTip = (save: SaveData, id: BranchId, station: string): SaveData =>
   save.branches[id].tips.includes(station) ? save : withBranch(save, id, { ...save.branches[id], tips: [...save.branches[id].tips, station] });
 
