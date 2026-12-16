@@ -21,7 +21,7 @@ import { syncShop } from '../net/ranking';
 import { musicJingle, playSong, setMusicTempo, stopMusic } from '../music';
 import { LAST_CALL_SEC, lastCall } from '../core/lastCall';
 import { getSave, updateSave } from '../saveStore';
-import { CELL_KEY, branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
+import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { GUESTS, rideMood, type RideMood } from '../view/branchArtKeys';
 import { fit } from '../view/art';
 import { BossIntro } from '../view/bossIntro';
@@ -483,46 +483,19 @@ export class BranchScene extends Phaser.Scene {
     return pic;
   }
 
-  /** A tray as a plain dish of food with its name under it, all of it on screen. */
+  /** A square tray with its name under it, all of it on screen. */
   private buildCell(bin: Bin, on: boolean): void {
     const it = bin.item, w = Math.min(bin.w, 124), nameH = 24, h = bin.h - nameH;
     const top = bin.y - bin.h / 2, cy = top + h / 2;
     const key = binArt(this.b, it);
-    const pic = this.add.image(bin.x, cy, this.cellTexture(key, w, h)).setDisplaySize(w, h).setDepth(26);
+    const pic = this.add.image(bin.x, cy, key).setDepth(26);
+    // the tray keeps its shape, give or take a fifth
+    pic.setDisplaySize(Math.min(w, (pic.width * h * 1.2) / pic.height), h);
     const label = text(this, bin.x, top + h + 12, tx(`branch.part.${it}`), 17, '#ffffff', true).setDepth(27);
     if (label.width > bin.w + 6) label.setScale((bin.w + 6) / label.width);
     if (!on) { pic.setAlpha(0.35); label.setAlpha(0.4); return; }
     const zone = this.add.zone(bin.x, bin.y, bin.w, bin.h).setInteractive({ useHandCursor: true });
     this.binSource(zone, bin);
-  }
-
-  /** The food of a tray picture without its steel frame, cut to a rounded `w`x`h` with a thin rim. */
-  private cellTexture(key: string, w: number, h: number): string {
-    const out = `${CELL_KEY}${key}_${Math.round(w)}x${Math.round(h)}`;
-    if (this.textures.exists(out)) return out;
-    if (!this.textures.exists(key)) return '__WHITE';
-    const k = 2, src = this.textures.get(key).getSourceImage() as HTMLImageElement;
-    const tex = this.textures.createCanvas(out, Math.round(w * k), Math.round(h * k))!;
-    const c = tex.getContext();
-    const W2 = tex.width, H2 = tex.height, rim = 3 * k;
-    const ix = src.width * 0.13, iy = src.height * 0.1, iw = src.width - ix * 2, ih = src.height - iy * 2;
-    const sc = Math.max(W2 / iw, H2 / ih);
-    const sw = W2 / sc, sh = H2 / sc;
-    // (arcTo, not roundRect: older iPhones lack it)
-    const a = rim / 2, r = 14 * k, x1 = W2 - a, y1 = H2 - a;
-    c.beginPath();
-    c.moveTo(a + r, a);
-    c.arcTo(x1, a, x1, y1, r);
-    c.arcTo(x1, y1, a, y1, r);
-    c.arcTo(a, y1, a, a, r);
-    c.arcTo(a, a, x1, a, r);
-    c.closePath();
-    c.save(); c.clip();
-    c.drawImage(src, ix + (iw - sw) / 2, iy + (ih - sh) / 2, sw, sh, 0, 0, W2, H2);
-    c.restore();
-    c.lineWidth = rim; c.strokeStyle = '#f4e6d4'; c.stroke();
-    tex.refresh();
-    return out;
   }
 
   /** One bin of an item: a tray picture or the ice bucket stands as it is, anything else sits in a pot. */

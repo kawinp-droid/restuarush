@@ -511,10 +511,14 @@ def isekai():
     for key, img in zip(ISEKAI_PARTS, things):
         save(f'br_isekai_{key}', despill(img.crop(solid_bbox(img)), 6), manifest)
     bins = [(f'br_isekai_bin_{s}', s in ('herb', 'sprinkles')) for s in ISEKAI_BINS]
-    for sheet, keys in (('F', [(f'br_isekai_tray_{i}', False) for i in range(6)]), ('G', bins)):
-        got = cut.split_columns(cut.key_out(src(sheet)), min_gap=12, min_w=80)
+    # sheet J: square trays, the stations' six above the sauces' seven (it took over from the tall ones on F and G)
+    j = src('J')
+    half = j.height * 581 // 1125
+    stations6 = [(f'br_isekai_tray_{i}', False) for i in range(6)]
+    for row, top, end, keys in (('top', 0, half, stations6), ('bottom', half, j.height, bins)):
+        got = cut.split_columns(cut.key_out(j.crop((0, top, j.width, end))), min_gap=12, min_w=80)
         if len(got) != len(keys):
-            raise SystemExit(f'isekai-{sheet}: found {len(got)} trays, expected {len(keys)}')
+            raise SystemExit(f'isekai-J, {row} row: found {len(got)} trays, expected {len(keys)}')
         for (key, green), img in zip(keys, got):
             save(key, despill(img.crop(solid_bbox(img)), 14 if green else 0), manifest)
     got = cut.split_columns(glass_key(src('H')), min_gap=12, min_w=80)

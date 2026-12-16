@@ -84,7 +84,7 @@ const AMPHAWA_GEO: BranchGeo = {
 };
 
 /** Isekai's pictures are busy already: its trays end where the screen does, their names included. */
-const ISEKAI_GEO: BranchGeo = { ...BASE_GEO, binY: 655, binH: 126, plain: true };
+const ISEKAI_GEO: BranchGeo = { ...BASE_GEO, binY: 655, binH: 126, sauceH: 104, plain: true };
 
 export const branchGeo = (b: BranchId): BranchGeo =>
   b === 'amphawa' ? AMPHAWA_GEO : b === 'isekai' ? ISEKAI_GEO : b === 'rooftop' ? { ...BASE_GEO, slotR: 38 } : BASE_GEO;
