@@ -1,4 +1,5 @@
 import { zzfx, ZZFX } from 'zzfx';
+import { createSampler, type IsekaiSfx } from './audioSamples';
 
 // Original sfx designed in ZzFX's parameter format.
 const SOUNDS = {
@@ -17,6 +18,20 @@ const SOUNDS = {
   go: [0.9, 0, 660, 0.02, 0.12, 0.25, 1, 1.3, 0, 0, 440, 0.06],
   // the shop phone: a fast trill
   ring: [0.45, 0, 1250, 0, 0.32, 0.04, 0, 1, 0, 0, 0, 0, 0, 0, 22],
+  // the isekai branch, until (and whenever) its files are not there: quieter than the alerts above
+  powerup: [0.45, 0, 130, 0.12, 0.35, 0.3, 2, 1.4, 9, 0, 130, 0.12, 0, 0.2],
+  clank: [0.35, 0.02, 1400, 0, 0.02, 0.2, 1, 0.6, -2, 0, -420, 0.03, 0, 0.1, 60],
+  sparkle: [0.35, 0, 1180, 0.01, 0.12, 0.35, 0, 1.2, 0, 0, 390, 0.07, 0.09],
+  slash: [0.4, 0.02, 900, 0.01, 0.04, 0.12, 3, 1.6, -38, 0, 0, 0, 0, 0.6],
+  truck: [0.4, 0, 310, 0.02, 0.28, 0.12, 2, 0.5, 0, 0, 0, 0, 0.19],
+  bless: [0.4, 0, 784, 0.04, 0.2, 0.45, 0, 1, 0, 0, 392, 0.12],
+  curse: [0.4, 0, 260, 0.02, 0.22, 0.35, 2, 1.2, -3, 0, -70, 0.12, 0, 0.3],
+  wand: [0.35, 0, 980, 0.01, 0.12, 0.22, 0, 1.6, 8, 0, 240, 0.05, 0.06],
+  dark: [0.45, 0, 70, 0.12, 0.3, 0.4, 2, 1.6, -0.5, 0, 0, 0, 0, 0.2, 6],
+  bubble: [0.45, 0.05, 260, 0.01, 0.1, 0.12, 0, 1, 14, 0, 160, 0.06, 0.07],
+  flame: [0.35, 0.1, 120, 0.05, 0.18, 0.25, 4, 0.6, 2, 0, 0, 0, 0, 1.6],
+  chomp: [0.45, 0.03, 190, 0, 0.04, 0.09, 2, 1.8, -9, 0, -60, 0.05, 0.1, 0.4],
+  potion: [0.35, 0.03, 420, 0.01, 0.14, 0.1, 0, 1, 10, 0, 90, 0.05, 0.05],
 } satisfies Record<string, number[]>;
 
 export type SfxName = keyof typeof SOUNDS;
@@ -55,4 +70,39 @@ export function unlockAudio(): void {
 
 export function suspendAudio(): void {
   ZZFX.audioContext.suspend().catch(() => {});
+}
+
+/** The recorded sounds sit under the alerts, like their synth versions. */
+const SAMPLE_GAIN = 0.16;
+
+const isekai = createSampler({
+  fetch: async (url) => {
+    const res = await fetch(`${import.meta.env.BASE_URL}${url}`);
+    return res.ok ? res.arrayBuffer() : null;
+  },
+  decode: (data) => ZZFX.audioContext.decodeAudioData(data),
+  start: (buffer) => {
+    // the same context as every other sound: pausing the app silences these too
+    const ctx = ZZFX.audioContext;
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buffer;
+    gain.gain.value = SAMPLE_GAIN;
+    src.connect(gain).connect(ctx.destination);
+    src.start();
+  },
+  synth: sfx,
+  now: () => performance.now() / 1000,
+  muted: () => muted || ZZFX.audioContext.state !== 'running',
+});
+
+/** Only the isekai branch asks for these. Never rejects. */
+export const loadIsekaiSounds = (): Promise<void> => isekai.load();
+
+export function isekaiSfx(name: IsekaiSfx): void {
+  try {
+    isekai.play(name);
+  } catch {
+    // like sfx: never break the game over a sound
+  }
 }

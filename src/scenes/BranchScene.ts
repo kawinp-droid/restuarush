@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { sfx, unlockAudio } from '../audio';
+import { isekaiSfx, loadIsekaiSounds, sfx, unlockAudio } from '../audio';
+import type { IsekaiSfx } from '../audioSamples';
 import { BRANCHES, binOpen, branchPart, branchRecipe, ICE, ICE_ART, isPart, itemArt, binArt, machineArt, stationsFor, type BranchId, type StationDef } from '../core/branch/data';
 import { BoatLanes, LANES } from '../view/boatLanes';
 import { BossRow, bubbleRow, menuCard, pairMenuX } from '../view/bubbleRow';
@@ -10,7 +11,7 @@ import {
   abandonRound, addToPlate, binPlate, blendTakes, boatMates, createKitchen, dishOfParts, load, moorBoss, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
   PLATE_MAX, type Kitchen, type KitchenEvent, type Order,
 } from '../core/branch/kitchen';
-import { GUESTS as ISEKAI_GUESTS, guestCards, guestWho, type GuestId } from '../core/branch/isekai/guests';
+import { GUESTS as ISEKAI_GUESTS, guestCards, guestWho, type GuestId, type GuestMoment } from '../core/branch/isekai/guests';
 import { branchLevelSpec } from '../core/branch/levels';
 import { bossTipId, seeBranchTip, setBranchStars, touchBranch } from '../core/branch/progress';
 import { branchStats } from '../core/branch/upgrades';
@@ -52,6 +53,12 @@ const spotX = (spot: number, wave: boolean): number => (wave ? 120 + spot * 190 
 
 /** The plate table: the main shop's steel counter. */
 const TABLE = { art: 'counter_green', color: 0x92d6a4 };
+/** The inn's own sounds: a quirk at work, somebody remarkable walking in, and its machines. */
+const MOMENT_SFX: Record<GuestMoment, IsekaiSfx> = {
+  power: 'powerup', boost: 'sparkle', slash: 'slash', revive: 'truck', bless: 'bless', curse: 'curse', wandSoon: 'wand', wand: 'wand',
+};
+const ENTER_SFX: Partial<Record<GuestId, IsekaiSfx>> = { knight: 'clank', demon: 'dark' };
+const LOAD_SFX: Record<string, IsekaiSfx> = { dragon: 'flame', mimic: 'chomp', potion: 'potion' };
 /** Each station's counter block, in the main shop's colours (docs/art-request-02). */
 const COUNTER_OF: Record<StationDef['kind'], { art: string; color: number }> = {
   grill: { art: 'counter_steel', color: 0x9a94b8 },
@@ -176,6 +183,7 @@ export class BranchScene extends Phaser.Scene {
     this.lanes = new BoatLanes(!!this.rule);
     updateSave((s) => touchBranch(s, this.b, Date.now()));
     playSong(branchSongFile(this.b));
+    if (this.b === 'isekai') void loadIsekaiSounds();
 
     const { left, right } = edges(this);
     this.lay = branchLayout(this.b, Math.min(this.k.plates.length, this.b === 'amphawa' ? 3 : 4), left, right, Object.fromEntries(Object.entries(this.k.stations).map(([id, a]) => [id, a.length])));
@@ -662,7 +670,9 @@ export class BranchScene extends Phaser.Scene {
       sfx('reject');
       return false;
     }
-    sfx(v.st.kind === 'grill' ? 'sizzle' : 'tap');
+    const own = this.b === 'isekai' ? LOAD_SFX[v.st.id] : undefined;
+    if (own) isekaiSfx(own);
+    else sfx(v.st.kind === 'grill' ? 'sizzle' : 'tap');
     return true;
   }
 
@@ -1086,7 +1096,13 @@ export class BranchScene extends Phaser.Scene {
   private handle(events: KitchenEvent[]): void {
     for (const e of events) {
       switch (e.type) {
-        case 'arrive': this.addOrder(e.orderId); break;
+        case 'arrive': {
+          this.addOrder(e.orderId);
+          const g = this.orders.get(e.orderId)?.o.guest;
+          const enter = g && ENTER_SFX[g.id];
+          if (enter) isekaiSfx(enter);
+          break;
+        }
         case 'paid':
           sfx('coin');
           this.float(e.orderId, `+${e.coins}`, TXT.gold);
@@ -1103,7 +1119,8 @@ export class BranchScene extends Phaser.Scene {
         case 'course': sfx('coin'); this.float(e.orderId, `+${e.coins}`, TXT.gold); break;
         case 'bossFull': this.float(e.orderId, `+${e.coins}`, TXT.good, -40); this.leave(e.orderId, true); break;
         case 'bossHungry': sfx('angry'); this.bossFeels(e.orderId, 'angry'); break;
-        case 'ready': sfx('ready'); break;
+        case 'ready': if (this.b === 'isekai' && e.station === 'cauldron') isekaiSfx('bubble'); else sfx('ready'); break;
+        case 'guest': isekaiSfx(MOMENT_SFX[e.what]); break;
         case 'burnt': sfx('angry'); break;
         case 'waveSoon': this.toast(tx('branch.waveSoon'), TXT.gold, 300); break;
         case 'wave': this.cameras.main.shake(300, 0.004); this.toast(tx('branch.wave'), TXT.pink, 300); break;
