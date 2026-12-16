@@ -56,6 +56,8 @@ def max_side(key):
         return 460
     if '_tray_' in key or '_bin_' in key or key == 'br_ice_bucket':
         return 280
+    if key.startswith('br_isekai_boss_'):
+        return 1500 if '_boat_' in key else 360 if '_crew_' in key else 640
     if '_boat_' in key or '_guest_' in key or '_boss_' in key:
         return 1200
     return 240
@@ -539,6 +541,77 @@ def isekai():
     print('isekai pictures written')
 
 
+# The inn's own bosses (art-request-20): each sheet's grid in reading order. `alone` poses stand in a box of
+# their own; the others of a sheet share one, so nobody jumps when the pose changes. `solid` (share of the
+# sheet) = places with real green in them: goblins, spring onions, salad, the orange tree.
+ISEKAI_BOSSES = {
+    'ninja': dict(grid=(2, 3), poses=['seal', 'ok', 'eat', 'full', 'wait', 'angry'], alone=[],
+                  solid=[(.64, .24, .84, .30), (.18, .56, .36, .63), (.70, .57, .88, .63)]),
+    'slime': dict(grid=(2, 3), poses=['bounce', 'ok', 'order', 'eat', 'angry', 'human'], alone=['bounce', 'human'],
+                  solid=[(.25, .53, .39, .60), (.64, .54, .80, .60)]),
+    'slime-crew': dict(grid=(2, 3), poses=['goblin', 'elder', 'ogre', 'pink', 'shade', 'mage'], alone=None,
+                       solid=[(0, 0, 1, .33), (.26, .57, .37, .62)]),
+    'dragon': dict(grid=(2, 3), poses=['menu', 'fall', 'eat', 'wrong', 'right', 'sulk'], alone=['fall'],
+                   solid=[(.25, .12, .40, .28), (.25, .47, .42, .59)]),
+    'captain': dict(grid=(2, 3), poses=['in', 'ok', 'eat', 'full', 'wait', 'angry'], alone=[], solid=[]),
+    'pirate-crew': dict(grid=(2, 4), poses=['1', '2', '3', '4', '5', '6', '7', '8'], alone=None,
+                        solid=[(0, 0, .5, .25), (.56, .44, .74, .48), (.70, .37, .95, .5), (0, .5, 1, 1)]),
+    'pirate-boat': dict(grid=(1, 2), poses=['empty', 'crewed'], alone=None, solid=[(.2, .1, .95, .45), (.2, .6, .95, .93)]),
+}
+
+
+def boss_sheet(im, grid, poses, alone, solid):
+    """Every pose of a boss sheet. Parts (sparks, puffs, a flying crown) go to the cell their middle is in."""
+    import numpy as np
+    from scipy import ndimage as nd
+    w, h = im.size
+    cols, rows = grid
+    a = np.array(no_lines(glass_key(im, [(int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h)) for x0, y0, x1, y1 in solid])))
+    lab, n = nd.label(a[..., 3] > 25, np.ones((3, 3)))
+    size = np.bincount(lab.ravel(), minlength=n + 1)
+    cell = np.full(n + 1, -1)
+    for i, (ys, xs) in enumerate(nd.find_objects(lab)):
+        if size[i + 1] >= 40:
+            cell[i + 1] = int((ys.start + ys.stop) / 2 * rows // h) * cols + int((xs.start + xs.stop) / 2 * cols // w)
+    owner = cell[lab]
+    got = {}
+    for c, pose in enumerate(poses):
+        mine = owner == c
+        body = int(np.argmax(np.where(cell == c, size, 0)))
+        if size[body] < 20000:
+            raise SystemExit(f'{pose}: nothing found in its cell')
+        ys, xs = np.where(lab == body)
+        my, mx = np.where(mine)
+        foot = ys.max() + 1
+        low = xs[ys > foot - (foot - ys.min()) * 0.35]
+        mid = (low.min() + low.max()) // 2
+        got[pose] = dict(mine=mine, mid=mid, foot=foot, half=max(mid - mx.min(), mx.max() + 1 - mid) + 2, tall=foot - my.min() + 2, under=max(0, my.max() + 1 - foot))
+    shared = [g for p, g in got.items() if alone is not None and p not in alone]
+    out = {}
+    for pose, g in got.items():
+        same = shared if any(x is g for x in shared) else [g]
+        half, tall = max(x['half'] for x in same), max(x['tall'] for x in same)
+        under = 0 if len(same) > 1 else g['under']
+        pic = a.copy()
+        pic[~g['mine']] = 0
+        out[pose] = Image.fromarray(pic).crop((int(g['mid'] - half), int(g['foot'] - tall), int(g['mid'] + half), int(g['foot'] + under)))
+    return out
+
+
+def isekai_bosses():
+    with open(cut.MANIFEST, encoding='utf-8') as f:
+        manifest = json.load(f)
+    for sheet, how in ISEKAI_BOSSES.items():
+        im = Image.open(os.path.join(SRC, 'branch_isekai', 'bosses', f'{sheet}.jpg')).convert('RGB')
+        for pose, img in boss_sheet(im, **how).items():
+            # the slime's people go by name alone, the pirates by number
+            key = {'slime-crew': 'crew_', 'pirate-crew': 'crew_', 'pirate-boat': 'boat_'}.get(sheet, f'{sheet}_') + pose
+            save(f'br_isekai_boss_{key}', img, manifest)
+    with open(cut.MANIFEST, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(dict(sorted(manifest.items())), f, separators=(',', ':'))
+    print('isekai bosses written')
+
+
 if __name__ == '__main__':
     import sys
     if '--ice' in sys.argv:
@@ -549,5 +622,7 @@ if __name__ == '__main__':
         rides()
     elif '--isekai' in sys.argv:
         isekai()
+    elif '--isekai-bosses' in sys.argv:
+        isekai_bosses()
     else:
-        main(), ice(), extra(), rides(), isekai()
+        main(), ice(), extra(), rides(), isekai(), isekai_bosses()
