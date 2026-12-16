@@ -8,7 +8,7 @@ import {
   createGimmick, driftRoom, TOUR_CHANCE, gimmickCriticChance, gimmickFine, gimmickOnArrive, gimmickOnPlateReady, gimmickPatience, gimmickPrice,
   gimmickServeBonus, gimmickTick, leavesByPatience, type GimmickState,
 } from './gimmicks';
-import type { BranchLevelSpec } from './levels';
+import { BRANCH_PAY_MULT, type BranchLevelSpec } from './levels';
 
 /**
  * One round in a branch kitchen: stations cook parts, parts go on plates in any order, a finished
@@ -308,7 +308,7 @@ const orderPrice = (k: Kitchen, dishes: readonly string[]): number => dishes.red
 
 function payout(k: Kitchen, base: number, frac: number): number {
   const tip = base * TIP_RATE * frac * k.stats.tipMult;
-  return Math.round((base + tip) * comboMultiplier(k.combo));
+  return Math.round((base + tip) * comboMultiplier(k.combo) * BRANCH_PAY_MULT[k.spec.branch]);
 }
 
 /** Amphawa only: does this order ride a boat whose pay is settled per boat, not per customer? */

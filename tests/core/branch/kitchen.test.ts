@@ -5,7 +5,7 @@ import {
   abandonRound, addToPlate, branchBossCourses, binPlate, createKitchen, CRITIC_FINE, defaultBranchStats, load, plateDish, plateRuined, roundStars, serve, take,
   tickKitchen, trash, type Kitchen, type Order,
 } from '../../../src/core/branch/kitchen';
-import { branchLevelSpec } from '../../../src/core/branch/levels';
+import { BRANCH_PAY_MULT, branchLevelSpec } from '../../../src/core/branch/levels';
 
 const run = (k: Kitchen, sec: number) => { const ev = []; for (let t = 0; t < sec - 1e-9; t += 0.05) ev.push(...tickKitchen(k, 0.05)); return ev; };
 /** A kitchen with no customers coming (for station timing). */
@@ -249,5 +249,24 @@ describe('boss and the end', () => {
     expect(k.coins).toBe(0);
     expect(roundStars(k)).toBe(0);
     expect(tickKitchen(k, 0.1)).toEqual([]);
+  });
+});
+
+describe('branch pay', () => {
+  it('amphawa pays 10% more than the dish price, and its star target does not follow', () => {
+    expect(BRANCH_PAY_MULT).toEqual({ beach: 1, kyoto: 1, rooftop: 1, amphawa: 1.1 });
+    const paid = (b: 'beach' | 'amphawa', kind: Order['kind'] = 'normal'): number => {
+      const k = quiet(3, b);
+      if (kind === 'boss') k.boss = { phase: 'here', total: 2 } as Kitchen['boss'];
+      const dish = k.spec.menu[0];
+      const o = order(k, [dish], { patience: 0, kind, coursesLeft: kind === 'boss' ? 2 : 0 });
+      fill(k, 0, branchDish(b, dish).parts);
+      serve(k, 0, o.id);
+      return k.coins / branchDish(b, dish).price;
+    };
+    expect(paid('beach')).toBeCloseTo(1, 1);
+    expect(paid('amphawa')).toBeCloseTo(1.1, 1);
+    expect(paid('amphawa', 'boss')).toBeCloseTo(2.2, 1);
+    expect([1, 12, 61].map((l) => branchLevelSpec('amphawa', l).targetCoins)).toEqual([205, 380, 460]);
   });
 });
