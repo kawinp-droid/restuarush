@@ -14,7 +14,8 @@ import { branchStats } from '../core/branch/upgrades';
 import { branchSongFile } from '../core/branch/songs';
 import { t, type TextKey } from '../i18n';
 import { syncShop } from '../net/ranking';
-import { playSong, stopMusic, musicJingle } from '../music';
+import { musicJingle, playSong, setMusicTempo, stopMusic } from '../music';
+import { LAST_CALL_SEC, lastCall } from '../core/lastCall';
 import { getSave, updateSave } from '../saveStore';
 import { branchImage, dropBranchArtWhenLeaving } from '../view/branchArt';
 import { GUESTS } from '../view/branchArtKeys';
@@ -95,7 +96,9 @@ export class BranchScene extends Phaser.Scene {
   private boatGroups: { centerX: number; w: number; style: number; key: number }[] = [];
   /** Per pair key: the furthest anchor its tour boat has reached, so its hull never jumps back. */
   private groupAnchors = new Map<number, number>();
-  private hud!: { coins: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics };
+  private hud!: { coins: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics; timeBar: Phaser.GameObjects.Graphics; lastNum: Phaser.GameObjects.Text };
+  /** Whole seconds left at the last frame, for the end-of-round countdown (-1 before the first). */
+  private lastSec = -1;
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private tipLayer: Phaser.GameObjects.GameObject[] | null = null;
   private finished = false;
@@ -116,6 +119,7 @@ export class BranchScene extends Phaser.Scene {
   init(data: BranchSceneData): void {
     this.b = data.branch;
     this.level = Math.max(1, Math.floor(data.level || 1));
+    this.lastSec = -1;
     this.slots = [];
     this.plates = [];
     this.orders = new Map();
@@ -173,7 +177,9 @@ export class BranchScene extends Phaser.Scene {
     const coins = text(this, 760, HUD_H / 2, '0', 30, TXT.gold, true).setDepth(52);
     const b = this.add.graphics().setDepth(51);
     const time = text(this, edges(this).right - 70, HUD_H / 2, '', 32, '#ffffff', true).setDepth(51);
-    this.hud = { coins, time, bar: b };
+    const timeBar = this.add.graphics().setDepth(50);
+    const lastNum = text(this, W / 2, H / 2 + 40, '', 220, '#ffffff', true).setDepth(145).setAlpha(0).setStroke('#2a1430', 14);
+    this.hud = { coins, time, bar: b, timeBar, lastNum };
   }
 
   /** The branch's view on the wall, the shop counter the customers stand behind, the kitchen floor. */
@@ -1015,13 +1021,38 @@ export class BranchScene extends Phaser.Scene {
 
   private frameDt = 16.7;
 
+  /** The time left as a strip under the HUD, and the end-of-round countdown, as in the main shop. */
+  private drawTimeBar(left: number): void {
+    const { left: L, right: R } = edges(this);
+    const g = this.hud.timeBar.clear();
+    g.fillStyle(COLORS.nightDeep, 0.85).fillRect(L, HUD_H + 1, R - L, 8);
+    g.fillStyle(left <= LAST_CALL_SEC ? COLORS.tomato : left <= 20 ? COLORS.mustard : COLORS.lettuce, 1)
+      .fillRect(L, HUD_H + 1, (R - L) * Phaser.Math.Clamp(1 - this.k.time / this.k.seconds, 0, 1), 8);
+    const beat = lastCall(this.lastSec, left);
+    this.lastSec = left;
+    if (beat.hurry) setMusicTempo(1.25);
+    if (beat.tick) {
+      const { time } = this.hud;
+      sfx('tick');
+      this.tweens.killTweensOf(time);
+      this.tweens.add({ targets: time.setScale(1), scale: 1.3, duration: 110, yoyo: true, ease: 'Quad.Out' });
+    }
+    if (beat.big) {
+      const n = this.hud.lastNum;
+      this.tweens.killTweensOf(n);
+      n.setText(String(left)).setAlpha(0.35).setScale(1.2);
+      this.tweens.add({ targets: n, alpha: 0, scale: 0.9, duration: 900 });
+    }
+  }
+
   private draw(dtMs = 16.7): void {
     this.frameDt = dtMs;
     this.computeSeats();
     const k = this.k;
     this.hud.coins.setText(`${k.coins} / ${k.target}`);
     const left = Math.max(0, Math.ceil(k.seconds - k.time));
-    this.hud.time.setText(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`).setColor(left <= 10 ? TXT.bad : '#ffffff');
+    this.hud.time.setText(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`).setColor(left <= LAST_CALL_SEC ? TXT.bad : '#ffffff');
+    this.drawTimeBar(left);
     this.hud.bar.clear();
     bar(this.hud.bar, 560, HUD_H / 2 + 20, 400, 8, Math.min(1, k.coins / Math.max(1, k.target)), COLORS.lettuce);
     for (const v of this.slots) this.drawSlot(v);
