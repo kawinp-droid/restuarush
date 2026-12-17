@@ -156,6 +156,11 @@ These notes cover release history and the decisions the owner made. Rules for wo
 - During a dish lesson (first time or replayed from the pause menu) only the practice customer can be served (`servable`/`whoWants` in `guide.ts`), in every branch: a replay used to let the dragon taste dishes for free and so give his secret away.
 - v0.11.1: v0.11.0 stopped at the "เน็ตหลุด" screen for everybody, because `rasterArt.json` listed a picture whose file was gone. `tests/view/artFiles.test.ts` now checks every listed file. The dev server hides this: before a deploy, open the built game (`vite preview`) up to the start screen.
 - The app's precache limit is 3 MiB (`vite.config.ts`): the code file passed 2 MiB.
+- Loading (v0.11.2):
+  - A build names each picture by its content (`burger.0a1b2c3d.webp`, `scripts/artHash.ts`), and phones keep them in one `pictures` cache across updates, so an update downloads only redrawn pictures. Always load a picture through `artUrl(key)` (`src/view/artUrl.ts`); a plain path works but is never kept offline.
+  - Not a `?v=` query: GitHub Pages ignores queries and can answer a new one with the old picture. The cache name must not contain "art": v0.11.1 and older delete those.
+  - The plain file names are still in the build for phones on v0.11.1 or older.
+  - `src/view/loadGuard.ts` asks again for downloads that stood still for 8 s. The box in `index.html` shows only on an error or after 15 s without any movement (45 s before the game's code runs).
 
 ## Deferred minors (known, not fixed)
 - Chef contest:

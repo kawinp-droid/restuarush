@@ -8,6 +8,7 @@ import { getSave, updateSave } from '../saveStore';
 import { listCards } from '../view/branchLayout';
 import { W } from '../view/layout';
 import { centerView, edges, FULL } from '../view/screen';
+import { artUrl } from '../view/artUrl';
 import { burst, button, COLORS, nightBg, panel, shade, text, TXT, wrapWords } from '../view/ui';
 import { coinBadge } from './MenuScene';
 import { dropBranchArtWhenLeaving } from '../view/branchArt';
@@ -29,7 +30,7 @@ export class BranchListScene extends Phaser.Scene {
   preload(): void {
     for (const b of BRANCH_IDS) {
       const key = `br_${b}_bg`;
-      if (RASTER[key] && !this.textures.exists(key)) this.load.image(key, `assets/${key}.webp`);
+      if (RASTER[key] && !this.textures.exists(key)) this.load.image(key, artUrl(key));
     }
   }
 

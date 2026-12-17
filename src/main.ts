@@ -33,6 +33,7 @@ import { ChefScene } from './scenes/ChefScene';
 import { setLang, t } from './i18n';
 import { getSave } from './saveStore';
 import { startVersionGate } from './net/versionGate';
+import { guardLoads } from './view/loadGuard';
 
 setLang(getSave().lang);
 // an out-of-date copy gets a wall saying to close and reopen the app
@@ -54,6 +55,7 @@ const game = new Phaser.Game({
   audio: { noAudio: true },
   scene: [BootScene, MenuScene, LevelMapScene, GameScene, ResultScene, ShopScene, RankingScene, MissionsScene, DecorScene, FriendsScene, HelpersScene, ProfileScene, ChefScene, ContestScene, ContestHubScene, CutsceneScene, BranchListScene, BranchHubScene, BranchMapScene, BranchScene, BranchShopScene, DuoHubScene, DuoLobbyScene, DuoScene, DuoResultScene],
 });
+guardLoads(game);
 
 // iOS (home-screen app especially) settles the safe-area insets and the viewport after rotating or
 // launching without a window resize Phaser trusts, leaving the canvas taller than the screen and its

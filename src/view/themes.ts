@@ -1,3 +1,4 @@
+import { artUrl } from './artUrl';
 import type Phaser from 'phaser';
 import type { ThemeId } from '../core/themes';
 import { RASTER } from './art';
@@ -36,7 +37,7 @@ export function queueTheme(scene: Phaser.Scene, id: ThemeId, parts: 'wall' | 'al
   if (!themeReady(id) || id === 'diner') return;
   const art = themeArt(id);
   for (const key of parts === 'wall' ? [art.wall] : [art.wall, art.kitchen]) {
-    if (!scene.textures.exists(key)) scene.load.image(key, `assets/${key}.webp`);
+    if (!scene.textures.exists(key)) scene.load.image(key, artUrl(key));
   }
 }
 

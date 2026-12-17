@@ -17,6 +17,7 @@ const th = {
   'common.home': 'หน้าแรก',
   'common.ranking': 'Ranking',
 
+  'boot.loading': 'กำลังโหลด… {n}%',
   'boot.tap': 'แตะเพื่อเริ่ม',
   'boot.offline': 'เน็ตหลุด โหลดรูปในเกมไม่ครบ',
   'boot.offlineSub': 'ยังขาดอีก {n} รูป · ต่อเน็ตแล้วลองใหม่',
@@ -430,6 +431,7 @@ const en: Record<TextKey, string> = {
   'common.home': 'Home',
   'common.ranking': 'Ranking',
 
+  'boot.loading': 'Loading… {n}%',
   'boot.tap': 'Tap to start',
   'boot.offline': 'Connection lost: some pictures did not load',
   'boot.offlineSub': '{n} still missing · reconnect and try again',

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { centerView } from '../view/screen';
+import { artUrl } from '../view/artUrl';
 import { setMusicMuted } from '../music';
 import { getSave, updateSave } from '../saveStore';
 import { applyTestLink, resumeAfterClose } from '../core/contest/progress';
@@ -24,7 +25,13 @@ import { t } from '../i18n';
 function stage(name: string): void {
   const w = window as unknown as { __restuarushStage?: string; __restuarushReady?: boolean };
   w.__restuarushStage = name;
+  alive();
   if (name === 'ready') w.__restuarushReady = true;
+}
+
+/** Something arrived: index.html only worries once this has stood still for a while. */
+function alive(): void {
+  (window as unknown as { __restuarushAlive?: number }).__restuarushAlive = Date.now();
 }
 
 export class BootScene extends Phaser.Scene {
@@ -42,23 +49,28 @@ export class BootScene extends Phaser.Scene {
       this.failed.push({ key: f.key, url: String(f.url), svg: f.type === 'svg' });
     });
     centerView(this);
+    document.getElementById('loading')?.remove();
     const bar = this.add.graphics();
+    const label = text(this, 640, 360, t('boot.loading', { n: 0 }), 30, '#ffffff', true);
+    this.load.on('fileprogress', alive);
     this.load.on('progress', (p: number) => {
+      alive();
+      label.setText(t('boot.loading', { n: Math.floor(p * 100) }));
       bar.clear();
       bar.fillStyle(COLORS.ink, 1).fillRoundedRect(440, 400, 400, 32, 16);
       bar.fillStyle(COLORS.tomato, 1).fillRoundedRect(446, 406, 388 * p, 20, 10);
     });
     // AI raster art where it exists, the original SVG otherwise
     for (const key of ASSET_KEYS) {
-      if (RASTER[key]) this.load.image(key, `assets/${key}.webp`);
-      else this.load.svg(key, `assets/${key}.svg`);
+      if (RASTER[key]) this.load.image(key, artUrl(key));
+      else this.load.svg(key, artUrl(key, 'svg'));
     }
     // theme pictures: only the one in use (the others load in the Decor page)
     // contest pictures load with the contest screens; only its rewards (shop, profile, ranking) load here
     // branch pictures load with the branch screens
     const contest = new Set<string>(CONTEST_ART_KEYS);
     const branch = new Set<string>(ALL_BRANCH_KEYS);
-    for (const key of rasterKeys(ASSET_KEYS)) if (!isThemeKey(key) && !branch.has(key) && (!contest.has(key) || keepOnDrop(key))) this.load.image(key, `assets/${key}.webp`);
+    for (const key of rasterKeys(ASSET_KEYS)) if (!isThemeKey(key) && !branch.has(key) && (!contest.has(key) || keepOnDrop(key))) this.load.image(key, artUrl(key));
     // the modular chef's standing/trophy bodies, for the menu badge and profile portraits
     queueChefArt(this, MC_BOOT_KEYS);
     queueTheme(this, getSave().themes.current);

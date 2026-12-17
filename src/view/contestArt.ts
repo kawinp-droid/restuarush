@@ -1,3 +1,4 @@
+import { artUrl } from './artUrl';
 import type Phaser from 'phaser';
 import { CONTEST_ART_KEYS, artLabel, keepOnDrop } from './contestArtKeys';
 import { RASTER, fit } from './art';
@@ -26,7 +27,7 @@ function tint(key: string): number {
 
 /** Load the contest pictures that are in the build (call from preload). */
 export function queueContestArt(scene: Phaser.Scene, keys: readonly string[] = CONTEST_ART_KEYS): void {
-  for (const k of new Set(keys.map(inBuild))) if (RASTER[k] && !scene.textures.exists(k)) scene.load.image(k, `assets/${k}.webp`);
+  for (const k of new Set(keys.map(inBuild))) if (RASTER[k] && !scene.textures.exists(k)) scene.load.image(k, artUrl(k));
   queueChefArt(scene);
 }
 
@@ -34,7 +35,7 @@ export function queueContestArt(scene: Phaser.Scene, keys: readonly string[] = C
 export function loadContestArt(scene: Phaser.Scene, keys: readonly string[], done: () => void): void {
   const missing = [...new Set(keys.map(inBuild))].filter((k) => RASTER[k] && !scene.textures.exists(k));
   if (missing.length === 0) return done();
-  for (const k of missing) scene.load.image(k, `assets/${k}.webp`);
+  for (const k of missing) scene.load.image(k, artUrl(k));
   scene.load.once('complete', done);
   scene.load.start();
 }

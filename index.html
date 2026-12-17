@@ -17,13 +17,15 @@
       #rotate .phone { width: 64px; height: 110px; border: 5px solid #ff7eb6; border-radius: 14px; animation: turn 1.6s ease-in-out infinite; }
       @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
       @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+      #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font: 700 22px Kanit, sans-serif; }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <div id="loading">กำลังโหลด…</div>
     <div id="rotate"><div class="phone"></div><div>หมุนโทรศัพท์เป็นแนวนอน<br><span style="font-weight:400;font-size:17px;color:#c9bdf0">เกมนี้เล่นแนวนอนนะ</span></div></div>
     <script>
-      // Self-diagnosis: if the game errors or is not on screen after a few seconds, show what the
+      // Self-diagnosis: if the game errors or its loading stands still, show what the
       // phone reports so a screenshot explains the problem. Plain script so it runs even if the game
       // code fails to load.
       (function () {
@@ -48,7 +50,7 @@
             shown = document.createElement('pre');
             shown.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:60;margin:0;padding:8px 10px;white-space:pre-wrap;word-break:break-all;'
               + 'background:rgba(0,0,0,0.88);color:#7fffa0;font:12px/1.35 monospace;border:2px solid #ff7eb6;border-radius:8px';
-            shown.addEventListener('click', function () { shown.remove(); });
+            shown.addEventListener('click', function () { if (shown) shown.remove(); shown = null; });
             document.body.appendChild(shown);
           }
           shown.textContent = text + '\n(แตะเพื่อปิด)';
@@ -61,11 +63,24 @@
           errors.push('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason));
           report('เกิด error');
         });
-        setTimeout(function () {
+        // Slow is fine as long as it moves: BootScene stamps __restuarushAlive whenever something
+        // arrives. Before that the game's own code is downloading, which reports nothing, so it
+        // gets longer. The box goes away by itself if the loading moves again.
+        var since = Date.now(), last = since, seen = 0, stalled = false;
+        var timer = setInterval(function () {
+          var now = Date.now();
+          var alive = window.__restuarushAlive || 0;
+          // moved, or the phone had the app asleep (timers late) or in the background
+          if (alive !== seen || document.hidden || now - last > 4000) { seen = alive; since = now; }
+          last = now;
           var c = document.querySelector('#game canvas');
           var b = c && c.getBoundingClientRect();
-          if (!window.__restuarushReady || !b || b.width < 50 || b.height < 50) report('เกมไม่ขึ้นภายใน 15 วินาที');
-        }, 15000);
+          var up = window.__restuarushReady && b && b.width >= 50 && b.height >= 50;
+          var still = !up && now - since >= (seen ? 15000 : 45000);
+          if (still && !stalled) { stalled = true; report('โหลดค้าง ไม่ขยับเลย ' + (seen ? 15 : 45) + ' วินาที'); }
+          if (!still && stalled) { stalled = false; if (shown && !errors.length) { shown.remove(); shown = null; } }
+          if (up) clearInterval(timer);
+        }, 1000);
       })();
     </script>
     <script type="module" src="/src/main.ts"></script>

@@ -1,3 +1,4 @@
+import { artUrl } from './artUrl';
 import type Phaser from 'phaser';
 import type { BranchId } from '../core/branch/data';
 import { ALL_BRANCH_KEYS, branchArtKeys, branchCutKeys, leavesBranch } from './branchArtKeys';
@@ -26,7 +27,7 @@ export function loadBranchArt(scene: Phaser.Scene, b: BranchId, done: (ok: boole
   let failed = 0;
   const onError = (): void => { failed++; };
   scene.load.on('loaderror', onError);
-  for (const k of missing) scene.load.image(k, `assets/${k}.webp`);
+  for (const k of missing) scene.load.image(k, artUrl(k));
   scene.load.once('complete', () => {
     scene.load.off('loaderror', onError);
     done(failed === 0);

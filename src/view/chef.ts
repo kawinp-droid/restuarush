@@ -1,3 +1,4 @@
+import { artUrl } from './artUrl';
 import Phaser from 'phaser';
 import {
   chefBodyKey, chefKey, finKey, HAIR_ANCHOR, HEAD_ANCHOR, MC_ART_KEYS, PLAYER_POSE, STAND_HEAD_W, STYLE_OPTIONS,
@@ -16,7 +17,7 @@ const hexRgb = (hex: string): [number, number, number] => [
 
 /** Load every modular-chef picture that is not in yet (call from preload). */
 export function queueChefArt(scene: Phaser.Scene, keys: readonly string[] = MC_ART_KEYS): void {
-  for (const k of keys) if (!scene.textures.exists(k)) scene.load.image(k, `assets/${k}.webp`);
+  for (const k of keys) if (!scene.textures.exists(k)) scene.load.image(k, artUrl(k));
 }
 
 function sourceImage(scene: Phaser.Scene, key: string): { img: CanvasImageSource; w: number; h: number } | null {

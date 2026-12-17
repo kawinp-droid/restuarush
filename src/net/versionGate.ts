@@ -1,5 +1,6 @@
 import { isOutdated } from '../core/version';
 import { t } from '../i18n';
+import { PICTURE_CACHE, staleArt } from '../view/artUrl';
 
 /**
  * Version gate: every build publishes version.json next to the game, so the live site always says
@@ -10,15 +11,16 @@ const TIMEOUT_MS = 8000;
 /** Coming back to the app checks again, but not more often than this. */
 const RECHECK_MS = 30000;
 
-/** The art cache of the running version (named in vite.config.ts); older versions' caches are dropped below. */
-const ART_CACHE = `art-${__VERSION__}`;
-
-/** Drop art caches of other versions so they do not pile up on the phone; the running version's stays. */
-async function dropOldArtCaches(): Promise<void> {
+/** Free the pictures this version does not use, and the per-version caches of v0.11.1 and older. */
+async function dropOldArt(): Promise<void> {
   try {
     if (!('caches' in window)) return;
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k.startsWith('art-') && k !== ART_CACHE).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k.startsWith('art-')).map((k) => caches.delete(k)));
+    if (!keys.includes(PICTURE_CACHE)) return;
+    const kept = await caches.open(PICTURE_CACHE);
+    const urls = (await kept.keys()).map((r) => r.url);
+    await Promise.all(staleArt(urls).map((u) => kept.delete(u)));
   } catch {
     // never mind: an old cache is only wasted space
   }
@@ -80,7 +82,7 @@ function showWall(required: string): void {
 
 /**
  * The way out when the new version will not install by itself: drop the service worker and every
- * stored copy of the game's files, then load the game fresh from the site. The save lives in
+ * stored copy of the game's code (pictures are named by content, so a kept one is never old), then load the game fresh from the site. The save lives in
  * localStorage, which this leaves alone.
  */
 async function forceUpdate(btn: HTMLButtonElement): Promise<void> {
@@ -89,7 +91,7 @@ async function forceUpdate(btn: HTMLButtonElement): Promise<void> {
   try {
     const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];
     await Promise.all(regs.map((r) => r.unregister()));
-    if ('caches' in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+    if ('caches' in window) await Promise.all((await caches.keys()).filter((k) => k !== PICTURE_CACHE).map((k) => caches.delete(k)));
   } catch {
     // reload anyway: the site answers with the new version whenever the worker is out of the way
   }
@@ -110,7 +112,7 @@ async function check(): Promise<void> {
 
 /** Check on launch and each time the app comes back to the front. */
 export function startVersionGate(): void {
-  void dropOldArtCaches();
+  void dropOldArt();
   // A new version's service worker takes over by itself but leaves this page on the old code:
   // reload into the new one at once instead of waiting for the next launch.
   // (Not on the very first install, when there was no old worker.)
@@ -118,20 +120,9 @@ export function startVersionGate(): void {
   if (sw) {
     const hadWorker = !!sw.controller;
     let reloading = false;
-    sw.addEventListener('controllerchange', async () => {
+    sw.addEventListener('controllerchange', () => {
       if (!hadWorker || reloading) return;
       reloading = true;
-      // redrawn pictures keep their file names, so the runtime art cache (StaleWhileRevalidate)
-      // would serve the old art on this launch and only refresh it in the background: drop that
-      // cache first, so the reload below fetches the new pictures (they repopulate it as they load)
-      try {
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.filter((k) => k.includes('art')).map((k) => caches.delete(k)));
-        }
-      } catch {
-        // reload anyway: the new worker is in charge either way
-      }
       location.reload();
     });
   }
