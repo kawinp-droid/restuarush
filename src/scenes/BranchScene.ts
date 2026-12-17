@@ -151,14 +151,14 @@ export class BranchScene extends Phaser.Scene {
   private rule: BranchBossRule | null = null;
   private row = new BossRow();
   private intro: BossIntro | null = null;
+  /** A shudder through the screen during an entrance (the pirates' ship coming to a stop); set by the act, spent here frame by frame. */
+  private quake = 0;
   private outro: { v: OrderView; t: number; speed: number; then: () => void } | null = null;
   private pauseBtn!: Phaser.GameObjects.Container;
   /** The isekai branch's effects; null in the other shops. */
   private fx: IsekaiFx | null = null;
   /** A boss level of the inn: how the cast is drawn and counted; null elsewhere. */
   private stage: ShowStage | null = null;
-  /** The room's backdrop picture (the pirates' entrance leaves their empty ship here instead). */
-  private roomBg: Phaser.GameObjects.Image | null = null;
   /** Each station's machine pictures, for the effects that move them. */
   private machinePics = new Map<string, Phaser.GameObjects.Image[]>();
 
@@ -254,7 +254,6 @@ export class BranchScene extends Phaser.Scene {
   /** The branch's view on the wall, the shop counter the customers stand behind, the kitchen floor. */
   private buildRoom(): void {
     const bg = branchImage(this, W / 2, this.g.counterY / 2 + 20, `br_${this.b}_bg`, FULL.w, this.g.counterY + 40);
-    this.roomBg = bg instanceof Phaser.GameObjects.Image ? bg : null;
     if (this.b === 'amphawa' && bg instanceof Phaser.GameObjects.Image) {
       // The picture's own bare planks across its foot (below 61% of its height) are the kitchen
       // floor: scale it so that deck's top edge lands exactly on the shop counter line and its foot
@@ -1131,10 +1130,11 @@ export class BranchScene extends Phaser.Scene {
     this.addOrder(o.id);
     const v = this.orders.get(o.id)!;
     this.tweens.killTweensOf(v.c);
-    v.c.setAlpha(show.name === 'pirates' ? 1 : 0).setY(0);
+    v.c.setAlpha(0).setY(0);
     v.bubble.setVisible(false);
     v.patience.setVisible(false);
     this.pauseBtn.setVisible(false);
+    this.quake = 0;
     const say = (key: string) => tx(`branch.boss.${show.name}.${key}`);
     const id = bossTipId(this.level);
     const p = this.stage.placeOf(show.name, o);
@@ -1152,8 +1152,8 @@ export class BranchScene extends Phaser.Scene {
       roarSound: () => isekaiSfx('roar'),
       bellSound: () => isekaiSfx('bell'),
       splashSound: () => isekaiSfx('splash'),
+      shake: () => { this.quake = 1; },
       counterY: this.g.counterY,
-      bg: this.roomBg,
     };
     const texts = { title: say('title'), name: say('name'), quote: say('quote'), hint: say('hint'), skip: tx('branch.boss.skip') };
     const short = getSave().branches[this.b].tips.includes(id);
@@ -1258,6 +1258,14 @@ export class BranchScene extends Phaser.Scene {
     if (this.intro) {
       this.draw(dms);
       this.intro.update(dt);
+      // the intro puts the camera where it wants it every frame, so a shudder is laid over that here
+      if (this.quake > 0) {
+        const cam = this.cameras.main;
+        const amp = 5 * this.quake;
+        cam.scrollX += (Math.random() * 2 - 1) * amp;
+        cam.scrollY += (Math.random() * 2 - 1) * amp;
+        this.quake = Math.max(0, this.quake - dt / 0.43);
+      }
       return;
     }
     if (this.guide || this.fanGuide) {

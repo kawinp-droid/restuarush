@@ -5,6 +5,8 @@ import type { IntroFrame } from './introTimeline';
 export interface IntroAct {
   /** Where the camera closes in. */
   focus: { x: number; y: number };
+  /** Seconds he needs on top of the usual before the camera and the card come in. */
+  lead?(short: boolean): number;
   update(f: IntroFrame, t: number, short: boolean): void;
   /** Over or skipped: the kitchen looks the way the round wants it. */
   end(): void;

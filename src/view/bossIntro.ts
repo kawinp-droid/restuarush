@@ -108,7 +108,7 @@ export class BossIntro {
     if (this.over) return;
     this.t += dt;
     const { o, scene } = this;
-    const f = introFrame(this.t, o.short);
+    const f = introFrame(Math.max(0, this.t - (o.act.lead?.(o.short) ?? 0)), o.short);
     if (f.done) {
       this.end();
       return;

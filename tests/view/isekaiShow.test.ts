@@ -131,19 +131,22 @@ describe('the inn\'s boss levels on screen', () => {
     expect(dragonFrame(1)).toMatchObject({ alpha: 1, lift: 0, fall: true, land: true, shadowAlpha: 0 });
   });
 
-  it('the pirate entrance: the ship sails in, rings its bell, and the captain jumps ashore', () => {
-    expect(pirateFrame(0)).toMatchObject({ sail: 0, moor: false, jump: 0, land: false });
-    // gliding in, easing as she nears the mooring
-    expect(pirateFrame(0.275).sail).toBeCloseTo(0.875, 6);
-    expect(pirateFrame(0.55).sail).toBe(1);
-    expect(pirateFrame(0.54).moor).toBe(false);
-    expect(pirateFrame(0.55).moor).toBe(true);
-    // aboard until the jump, then airborne, then ashore
-    expect(pirateFrame(0.6).jump).toBe(0);
-    expect(pirateFrame(0.71).jump).toBeCloseTo(0.5, 6);
-    expect(pirateFrame(0.81).land).toBe(false);
-    expect(pirateFrame(0.82)).toMatchObject({ jump: 1, land: true });
-    expect(pirateFrame(1).land).toBe(true);
+  it('the pirate entrance: the ship glides in, smoke swallows her, and he walks out of it as a shadow first', () => {
+    expect(pirateFrame(0)).toMatchObject({ sail: 0, moor: false, smoke: 0, empty: false, walk: 0, shade: 0, light: 0, out: false });
+    // she stops in the middle, and the smoke is already coming up
+    expect(pirateFrame(0.35).moor).toBe(false);
+    expect(pirateFrame(0.36)).toMatchObject({ sail: 1, moor: true });
+    expect(pirateFrame(0.36).smoke).toBeGreaterThan(0);
+    // nobody sees the crew go: she is empty only once the smoke is at its thickest
+    for (let p = 0; p <= 1; p += 0.01) {
+      const f = pirateFrame(p);
+      if (f.empty && p < 0.5) expect(f.smoke).toBe(1);
+      // the captain is never seen before that, and is all shadow for most of his walk
+      if (!f.empty) expect(f.shade).toBe(0);
+      if (f.walk < 0.75) expect(f.light).toBe(0);
+      if (f.out) expect(f.walk).toBe(1);
+    }
+    expect(pirateFrame(1)).toMatchObject({ sail: 1, smoke: 0, empty: true, walk: 1, shade: 1, light: 1, out: true });
   });
 
   it('the captain looks the way he feels, and his crew keep their one picture', () => {

@@ -7,16 +7,8 @@ import { FOOT } from './showView';
 export interface ActBody {
   texture: { key: string };
   setTexture(key: string): unknown;
-}
-
-/** The room's backdrop picture, as far as an entrance needs it (the pirates swap it for their empty ship). */
-export interface PirateBg {
-  setTexture(key: string): unknown;
-  setScale(x: number, y?: number): unknown;
-  width: number;
-  height: number;
-  displayWidth: number;
-  displayHeight: number;
+  setTint(color: number): unknown;
+  clearTint(): unknown;
 }
 
 /** What an entrance act moves: the boss's order container and the effects around him. */
@@ -36,19 +28,24 @@ export interface ActCtx {
   roarSound?: () => void;
   bellSound?: () => void;
   splashSound?: () => void;
+  /** A shudder through the whole screen (the pirates' ship coming to a stop). */
+  shake?: () => void;
   /** The counter line on screen (the waterline the pirates' ship moors at). */
   counterY?: number;
-  /** The room backdrop, for an act that changes the scenery for good. */
-  bg?: PirateBg | null;
 }
 
-/** The pirates' ship, as far as their entrance needs it (sails in crewed, then is taken away). */
+/** The pirates' ship, as far as their entrance needs her: she stays behind the counter for the whole round. */
 export interface ActShip {
   displayWidth: number;
-  displayHeight: number;
   setPosition(x: number, y: number): unknown;
-  setVisible(v: boolean): unknown;
-  destroy?(): unknown;
+  /** Nobody aboard any more. */
+  empty(): void;
+}
+
+/** The bank of smoke on the pirates' deck: how thick it is behind and before whoever walks out of it (0..1). */
+export interface ActSmoke {
+  set(back: number, front: number, t: number): void;
+  destroy(): void;
 }
 
 /** The dragon's shadow overhead: one dark picture the entrance moves about and takes away. */
@@ -281,118 +278,117 @@ export class DragonAct implements IntroAct {
   }
 }
 
-/** One moment of the pirate captain's entrance, from how far he is through it (see `actAt`). */
+/** One moment of the pirate captain's entrance, from how far he is through it. */
 export interface PirateFrame {
-  /** How far the ship has sailed in (eased 0..1). */
+  /** How far the ship has glided in, slowing down (0..1). */
   sail: number;
-  /** Moored: the bell and the splash are due. */
+  /** She has stopped: the shudder, the bell and the splash are due. */
   moor: boolean;
-  /** The captain's jump from the bow: 0 aboard, 1 ashore. */
-  jump: number;
-  /** Feet on the ground: the backdrop becomes the empty ship. */
-  land: boolean;
+  /** How thick the smoke is (0..1). */
+  smoke: number;
+  /** Everybody has left the ship, behind the smoke. */
+  empty: boolean;
+  /** The captain's walk from the deck to the counter. */
+  walk: number;
+  /** How much of him shows at all, and how much of that is him and not his shadow. */
+  shade: number;
+  light: number;
+  /** Out of the smoke: the pose, then the card. */
+  out: boolean;
 }
 
-const PIRATE_MOOR = 0.55;
-const PIRATE_JUMP_AT = 0.6;
-const PIRATE_LAND = 0.82;
+const PIRATE_MOOR = 0.36;
+const PIRATE_EMPTY = 0.46;
+const PIRATE_WALK = [0.5, 0.88] as const;
+const between = (p: number, from: number, to: number): number => clamp((p - from) / (to - from));
+const soft = (v: number): number => v * v * (3 - 2 * v);
 
 export function pirateFrame(p: number): PirateFrame {
   const q = clamp(p);
-  const s = clamp(q / PIRATE_MOOR);
   return {
-    sail: 1 - (1 - s) ** 3,
+    sail: 1 - (1 - between(q, 0, PIRATE_MOOR)) ** 2,
     moor: q >= PIRATE_MOOR,
-    jump: clamp((q - PIRATE_JUMP_AT) / (PIRATE_LAND - PIRATE_JUMP_AT)),
-    land: q >= PIRATE_LAND,
+    smoke: soft(between(q, 0.32, 0.45)) * (1 - soft(between(q, 0.8, 1))),
+    empty: q >= PIRATE_EMPTY,
+    walk: between(q, ...PIRATE_WALK),
+    shade: soft(between(q, PIRATE_WALK[0], 0.6)),
+    light: soft(between(q, 0.79, 0.92)),
+    out: q >= PIRATE_WALK[1],
   };
 }
 
-/** The captain's ship sails in behind the shop; he jumps down from the bow, and the empty ship stays as the backdrop. */
+/** The shadow's colour on its way to the full picture (a tint multiplies, so dark is a silhouette and white is him). */
+const shadowTint = (light: number): number => {
+  const c = [0x1c, 0x16, 0x2c].map((v) => Math.round(v + (255 - v) * light));
+  return (c[0] << 16) | (c[1] << 8) | c[2];
+};
+
+/** The ship glides in with everybody aboard and stops; smoke rolls over her, and out of it walks the captain, a shadow first. */
 export class PirateAct implements IntroAct {
   readonly focus: { x: number; y: number };
   private moored = false;
-  private landed = false;
-  private swapped = false;
-  private aboard = false;
+  private emptied = false;
+  private out = false;
 
-  constructor(private ctx: ActCtx, private ship: ActShip) {
+  /** `at`: the middle of the ship where she stays. */
+  constructor(private ctx: ActCtx, private ship: ActShip, private smoke: ActSmoke, private at: { x: number; y: number }) {
     this.focus = { x: ctx.x, y: ctx.y };
   }
 
-  update(_f: IntroFrame, t: number, short: boolean): void {
-    const { ctx, ship } = this;
-    const fr = pirateFrame(actAt(t, short));
-    const waterY = ctx.counterY ?? ctx.y + 99;
-    const w = ship.displayWidth;
-    const h = ship.displayHeight;
-    // her mooring puts her bow just past the captain's place; she sails in from off the left, bobbing
-    const moorX = ctx.x + 90 + 70 - w / 2;
-    const shipX = moorX - 900 + 900 * fr.sail;
-    const shipY = waterY - h / 2 + 24 + Math.sin(t * 2.1) * 2.5;
-    ship.setVisible(!this.landed);
-    ship.setPosition(shipX, shipY);
-    const bowX = shipX + w / 2 - 70;
-    if (fr.moor && !this.moored) {
-      this.moored = true;
-      ctx.bellSound?.();
-      ctx.splashSound?.();
-      ctx.fx?.splash({ x: bowX, y: waterY - 12 }, 'intro');
-    }
-    const body = ctx.who();
-    if (!this.aboard) {
-      this.aboard = true;
-      if (body) body.setTexture(body.texture.key.replace(/_ok$/, '_in'));
-    }
-    // his feet on the deck: the deck line runs about a fifth down her picture
-    const deckOff = shipY + h * 0.2 - (waterY + FOOT);
-    if (fr.land) {
-      if (!this.landed) this.land(body, waterY);
-    } else if (fr.jump > 0) {
-      const u = fr.jump;
-      ctx.c.setX(bowX + (ctx.x - bowX) * u);
-      ctx.c.setY(deckOff * (1 - u) - Math.sin(Math.PI * u) * 120);
-    } else {
-      ctx.c.setX(bowX);
-      ctx.c.setY(deckOff);
-    }
-    ctx.c.setAlpha(1);
+  lead(short: boolean): number {
+    return short ? 0.8 : 1.4;
   }
 
-  /** Ashore: his own picture, a puff of dust, and the empty ship takes over the backdrop. */
-  private land(body: ActBody | null, waterY: number): void {
-    this.landed = true;
-    const { ctx } = this;
-    ctx.c.setX(ctx.x);
-    ctx.c.setY(0);
-    if (body) body.setTexture(body.texture.key.replace(/_in$/, '_ok'));
-    ctx.fx?.puff({ x: ctx.x, y: waterY + 8 }, 'intro');
-    this.ship.setVisible(false);
-    this.swapBg();
+  update(_f: IntroFrame, t: number, short: boolean): void {
+    const { ctx, ship, at } = this;
+    const fr = pirateFrame(t / ((short ? 0.95 : 2.4) + this.lead(short)));
+    const waterY = ctx.counterY ?? ctx.y + 99;
+    ship.setPosition(at.x - ship.displayWidth * (1 - fr.sail), at.y + Math.sin(t * 2.1) * 3 * (1 - fr.walk));
+    if (fr.moor && !this.moored) {
+      this.moored = true;
+      ctx.shake?.();
+      ctx.bellSound?.();
+      ctx.splashSound?.();
+      ctx.puffSound?.();
+    }
+    if (fr.empty) this.leave();
+    this.smoke.set(fr.smoke, fr.smoke * (1 - 0.8 * fr.walk), t);
+
+    const body = ctx.who();
+    if (fr.out && !this.out) {
+      this.out = true;
+      body?.setTexture(body.texture.key.replace(/_ok$/, '_in'));
+    }
+    if (fr.light >= 1) body?.clearTint();
+    else body?.setTint(shadowTint(fr.light));
+    // he comes up from far back on the deck, growing, and dips at every step; his feet stay behind the counter
+    const size = 0.6 + 0.4 * fr.walk;
+    const step = Math.abs(Math.sin(fr.walk * Math.PI * 4)) * 9;
+    ctx.c.setScale(size);
+    ctx.c.setX(ctx.x + 190 * (1 - fr.walk));
+    ctx.c.setY((waterY + FOOT) * (1 - size) - step);
+    ctx.c.setAlpha(fr.shade);
+  }
+
+  private leave(): void {
+    if (this.emptied) return;
+    this.emptied = true;
+    this.ship.empty();
   }
 
   /** The empty ship stays behind the counter for the whole round (also when the entrance is skipped). */
-  private swapBg(): void {
-    if (this.swapped) return;
-    this.swapped = true;
-    const bg = this.ctx.bg;
-    if (!bg) return;
-    const w = bg.displayWidth;
-    const h = bg.displayHeight;
-    bg.setTexture('br_isekai_boss_boat_empty');
-    const s = Math.max(w / bg.width, h / bg.height);
-    bg.setScale(s, s);
-  }
-
   end(): void {
     const { ctx } = this;
+    this.leave();
+    this.ship.setPosition(this.at.x, this.at.y);
+    this.smoke.destroy();
     ctx.c.setAlpha(1);
+    ctx.c.setScale(1);
     ctx.c.setX(ctx.x);
     ctx.c.setY(0);
     const body = ctx.who();
-    if (body) body.setTexture(body.texture.key.replace(/_in$/, '_ok'));
-    if (!this.landed) this.swapBg();
-    this.ship.destroy?.();
+    body?.clearTint();
+    body?.setTexture(body.texture.key.replace(/_in$/, '_ok'));
   }
 }
 
