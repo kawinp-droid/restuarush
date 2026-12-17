@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BRANCH_IDS, BRANCHES, type BranchId } from '../../../src/core/branch/data';
-import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, workPlate, GUIDE_MAX } from '../../../src/core/branch/guide';
-import { addToPlate, createKitchen, defaultBranchStats, load, serve, serveFromSlot, serveItem, take, trash, type Kitchen } from '../../../src/core/branch/kitchen';
+import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, servable, snapKitchen, restoreKitchen, whoWants, workPlate, GUIDE_MAX } from '../../../src/core/branch/guide';
+import { addToPlate, createKitchen, defaultBranchStats, load, moorBoss, serve, serveFromSlot, serveItem, take, trash, type Kitchen } from '../../../src/core/branch/kitchen';
 import { branchLevelSpec } from '../../../src/core/branch/levels';
 
 /** Do what the hand shows, the way a tap does it; returns the steps' texts. */
@@ -83,5 +83,32 @@ describe('branch dish guide', () => {
     const menu = ['a', 'b', 'c', 'd', 'e'];
     expect(dishesToGuide(menu, [guideTipId('a')])).toEqual(['b', 'c', 'd'].slice(0, GUIDE_MAX));
     expect(dishesToGuide(menu, menu.map(guideTipId))).toEqual([]);
+  });
+});
+
+describe('who a dish goes to', () => {
+  it('the most impatient customer who wants it', () => {
+    const k = kitchen('beach');
+    const [a, b] = [practiceOrder(k, k.spec.menu[0]), practiceOrder(k, k.spec.menu[0])];
+    k.orders = [a, b];
+    const dish = a.dishes[0];
+    b.patience = 5;
+    expect(whoWants(k, dish, null)).toBe(b.id);
+    expect(whoWants(k, 'nothing', null)).toBeNull();
+  });
+
+  it('during a lesson only the practice customer can be served, so a replay never tells the dragon\'s secret', () => {
+    const k = createKitchen(branchLevelSpec('isekai', 30), defaultBranchStats(), 7);
+    moorBoss(k);
+    const dragon = k.orders[0];
+    for (const dish of k.spec.menu) {
+      const snap = snapKitchen(k);
+      const o = practiceOrder(k, dish);
+      expect(whoWants(k, dish, o.id)).toBe(o.id);
+      expect(servable(dragon, o.id)).toBe(false);
+      expect(servable(o, o.id)).toBe(true);
+      restoreKitchen(k, snap);
+    }
+    expect(servable(dragon, null)).toBe(true);
   });
 });

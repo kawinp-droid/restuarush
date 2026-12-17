@@ -6,7 +6,7 @@ import { BoatLanes, LANES } from '../view/boatLanes';
 import { BossRow, bubbleRow, menuCard, pairMenuX } from '../view/bubbleRow';
 import { bossRule, type BranchBossRule } from '../core/branch/bosses';
 import { DRIFT_DROP_PAD, DRIFT_END_X, DRIFT_START_X, DRIFT_TRAVEL_MULT } from '../core/branch/gimmicks';
-import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, restoreKitchen, snapKitchen, type GuideAt, type KitchenSnap } from '../core/branch/guide';
+import { dishesToGuide, endPractice, guideStep, guideTipId, practiceOrder, practiceTick, restoreKitchen, servable, snapKitchen, whoWants, type GuideAt, type KitchenSnap } from '../core/branch/guide';
 import {
   abandonRound, addToPlate, binPlate, blendTakes, boatMates, createKitchen, dishOfParts, load, moorBoss, outputOf, plateDish, plateRuined, roundStars, serve, serveFromSlot, serveItem, soloDish, take, tickKitchen, trash,
   PLATE_MAX, type Kitchen, type KitchenEvent, type Order,
@@ -650,8 +650,14 @@ export class BranchScene extends Phaser.Scene {
     });
   }
 
+  /** The practice customer of the lesson going on, or null. */
+  private lesson(): number | null {
+    return this.guide ? this.guide.orderId : null;
+  }
+
   private orderTargets(): DropTarget[] {
-    if (this.k.show) {
+    const lesson = this.lesson();
+    if (this.k.show && lesson === null) {
       const name = this.k.show.name;
       return [...this.orders.values()].filter((v) => !v.leaving && this.inShow(v.o) && v.o.dishes.length > 0).map((v) => {
         const p = showPlace(name, v.o.spot, v.o.cast!.role);
@@ -669,8 +675,8 @@ export class BranchScene extends Phaser.Scene {
         };
       });
     }
-    if (this.rule) return this.bossTargets();
-    return [...this.orders.values()].filter((v) => !v.leaving).map((v) => ({
+    if (this.rule) return this.bossTargets().filter((x) => lesson === null || x.id === `order:${lesson}`);
+    return [...this.orders.values()].filter((v) => !v.leaving && servable(v.o, lesson)).map((v) => ({
       id: `order:${v.o.id}`,
       // the whole customer and their order bubble (beside the head on a boat) take the plate;
       // a boat moves under the finger, so its drop zone gets DRIFT_DROP_PAD of slack all round
@@ -829,8 +835,7 @@ export class BranchScene extends Phaser.Scene {
   /** The most impatient customer on screen who wants `dish`, or null. */
   private wants(dish: string | null): number | null {
     if (!dish) return null;
-    const o = [...this.k.orders].filter((x) => x.dishes.includes(dish) && this.orders.has(x.id)).sort((a, b) => a.patience - b.patience)[0];
-    return o ? o.id : null;
+    return whoWants(this.k, dish, this.lesson(), (id) => this.orders.has(id));
   }
 
   private slotToOrder(v: SlotView, orderId: number): boolean {
@@ -863,12 +868,12 @@ export class BranchScene extends Phaser.Scene {
       return;
     }
     // the most impatient customer who wants it
-    const want = [...this.k.orders].filter((o) => o.dishes.includes(dish) && this.orders.has(o.id)).sort((a, b) => a.patience - b.patience)[0];
-    if (!want) {
+    const want = this.wants(dish);
+    if (want === null) {
       sfx('reject');
       return;
     }
-    this.serveTo(i, want.id);
+    this.serveTo(i, want);
   }
 
   private dropPlate(i: number, tgt: DropTarget): boolean {
@@ -1302,11 +1307,11 @@ export class BranchScene extends Phaser.Scene {
           break;
         case 'fine': sfx('reject'); this.float(e.orderId, tx('branch.fine', { n: e.coins }), TXT.bad); break;
         case 'hotTip': this.float(e.orderId, tx('branch.hot', { n: e.coins }), TXT.pink, -40); break;
-        case 'course': sfx('coin'); this.float(e.orderId, `+${e.coins}`, TXT.gold); this.bossFeels(e.orderId, 'eat'); break;
+        case 'course': sfx('coin'); this.float(e.orderId, `+${e.coins}`, TXT.gold); break;
         case 'bossFull':
           if (e.coins > 0) this.float(e.orderId, `+${e.coins}`, TXT.good, -40);
-          this.bossFeels(e.orderId, 'eat');
-          if (!this.k.show) this.leave(e.orderId, true);
+          if (this.k.show) this.bossFeels(e.orderId, 'eat');
+          else this.leave(e.orderId, true);
           break;
         case 'bossHungry': sfx('angry'); this.bossFeels(e.orderId, 'angry'); break;
         case 'show': {

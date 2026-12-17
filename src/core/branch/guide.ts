@@ -72,6 +72,15 @@ export function practiceOrder(k: Kitchen, dish: string): Order {
   return o;
 }
 
+/** A plate may go to `o` now: during a lesson (`lesson` = the practice order's id) to that customer alone, so nobody real eats, or gives anything away. */
+export const servable = (o: Order, lesson: number | null): boolean => lesson === null || o.id === lesson;
+
+/** Who a tap hands `dish` to: the most impatient customer on screen who wants it, or null. */
+export function whoWants(k: Kitchen, dish: string, lesson: number | null, onScreen: (id: number) => boolean = () => true): number | null {
+  const who = k.orders.filter((o) => o.dishes.includes(dish) && servable(o, lesson) && onScreen(o.id)).sort((x, y) => x.patience - y.patience)[0];
+  return who ? who.id : null;
+}
+
 /** Practice time: food cooks, but no clock, no patience, no new customers, no twists. */
 export function practiceTick(k: Kitchen, dt: number): void {
   for (const s of k.def.stations) {
