@@ -290,6 +290,8 @@ export class DragonAct implements IntroAct {
 export interface PirateFrame {
   /** The ship's way from off the left edge to where she stays. */
   sail: number;
+  /** Blows she has struck against the left wall from outside; the last one lets her in. */
+  rams: number;
   /** Blows her bow has struck against the right wall so far. */
   hits: number;
   /** How hard the room shakes. */
@@ -306,9 +308,14 @@ export interface PirateFrame {
   out: boolean;
 }
 
-/** She strikes the wall, and is driven a little further in with every blow; `PIRATE_STOP`: she has come to rest. */
-export const PIRATE_HITS = [0.34, 0.4, 0.455, 0.51] as const;
-const PIRATE_STOP = 0.58;
+/** She rams the left wall from outside, unseen, and breaks through it at the last blow. */
+export const PIRATE_RAMS = [0.06, 0.115, 0.17] as const;
+const PIRATE_IN = PIRATE_RAMS[2];
+/** How far the last blow throws her into the shop. */
+const PIRATE_BURST = 0.2;
+/** She strikes the right wall, and is driven a little further in with every blow; `PIRATE_STOP`: she has come to rest. */
+export const PIRATE_HITS = [0.37, 0.425, 0.475, 0.525] as const;
+const PIRATE_STOP = 0.59;
 /** How far along she is at the first blow. */
 const PIRATE_WALL = 0.9;
 const PIRATE_EMPTY = 0.6;
@@ -323,9 +330,14 @@ export function pirateFrame(p: number): PirateFrame {
   const last = PIRATE_HITS[hits - 1] ?? 0;
   const next = PIRATE_HITS[hits] ?? PIRATE_STOP;
   const driven = hits === 0 ? 0 : (hits - 1 + (1 - (1 - between(q, last, next)) ** 2)) / PIRATE_HITS.length;
-  const quake = hits === 0 ? 0.45 * soft(between(q, 0, 0.12)) : 1 - 0.5 * between(q, last, next);
+  const rams = PIRATE_RAMS.filter((h) => q >= h).length;
+  const ram = rams === 0 ? 0 : 1 - between(q, PIRATE_RAMS[rams - 1], PIRATE_RAMS[rams - 1] + 0.05);
+  const quake = hits === 0 ? Math.max(0.45 * soft(between(q, 0, 0.12)), ram) : 1 - 0.5 * between(q, last, next);
+  const burst = 1 - (1 - between(q, PIRATE_IN, PIRATE_IN + 0.05)) ** 3;
+  const crossing = PIRATE_BURST * burst + (PIRATE_WALL - PIRATE_BURST) * between(q, PIRATE_IN + 0.02, PIRATE_HITS[0]) ** 1.15;
   return {
-    sail: hits === 0 ? PIRATE_WALL * between(q, 0.1, PIRATE_HITS[0]) ** 1.15 : q >= PIRATE_STOP ? 1 : PIRATE_WALL + (1 - PIRATE_WALL) * driven,
+    sail: hits === 0 ? crossing : q >= PIRATE_STOP ? 1 : PIRATE_WALL + (1 - PIRATE_WALL) * driven,
+    rams,
     hits,
     rumble: quake * (1 - soft(between(q, PIRATE_STOP - 0.02, 0.66))),
     smoke: between(q, PIRATE_HITS[0], PIRATE_STOP) * (1 - soft(between(q, 0.85, 1))),
@@ -344,12 +356,12 @@ const shadowTint = (light: number): number => {
 };
 
 /**
- * The room quakes, the ship comes in with everybody aboard and grinds into the right wall; bricks fly and smoke
+ * The room quakes, the ship rams her way in through the left wall with everybody aboard and grinds into the right wall; bricks fly and smoke
  * piles up until nothing else is left to see, and out of it, to the middle of the shop, walks the captain.
  */
 export class PirateAct implements IntroAct {
   readonly focus: { x: number; y: number };
-  private hits = 0;
+  private blows = 0;
   private growl = 0;
   private emptied = false;
   private out = false;
@@ -360,7 +372,7 @@ export class PirateAct implements IntroAct {
   }
 
   lead(short: boolean): number {
-    return short ? 2.4 : 8.4;
+    return short ? 2.9 : 9.8;
   }
 
   update(f: IntroFrame, t: number, short: boolean): void {
@@ -374,8 +386,8 @@ export class PirateAct implements IntroAct {
       this.growl = t + 0.9;
       ctx.rumbleSound?.();
     }
-    if (fr.hits > this.hits) {
-      this.hits = fr.hits;
+    if (fr.rams + fr.hits > this.blows) {
+      this.blows = fr.rams + fr.hits;
       ctx.crashSound?.();
       ctx.puffSound?.();
     }

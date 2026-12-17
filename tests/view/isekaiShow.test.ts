@@ -155,6 +155,21 @@ describe('the inn\'s boss levels on screen', () => {
     expect(pirateFrame((first.p + moored.p) / 2).smoke).toBeLessThan(0.8);
   });
 
+  it('she rams the left wall from outside before anybody sees her, and the last blow lets her in', () => {
+    const all = Array.from({ length: 401 }, (_, i) => ({ p: i / 400, ...pirateFrame(i / 400) }));
+    expect(all[0].rams).toBe(0);
+    const last = all.find((f) => f.rams === 3)!;
+    for (const f of all) if (f.rams < 3) expect(f.sail).toBe(0);
+    // each blow is felt harder than the shaking before it
+    for (let n = 1; n <= 3; n++) {
+      const i = all.findIndex((f) => f.rams === n);
+      expect(all[i].rumble).toBeGreaterThan(all[i - 1].rumble + 0.2);
+    }
+    // she bursts in, and has the whole shop to cross before the right wall
+    expect(pirateFrame(last.p + 0.03).sail).toBeGreaterThan(0.12);
+    expect(all.find((f) => f.hits === 1)!.p - last.p).toBeGreaterThan(0.15);
+  });
+
   it('then the captain walks out of the smoke, a shadow first', () => {
     for (let p = 0; p <= 1; p += 0.005) {
       const f = pirateFrame(p);

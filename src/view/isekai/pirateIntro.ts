@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BossIntro, type BossIntroOpts } from '../bossIntro';
-import { PIRATE_HITS, PirateAct, type ActCtx, type ActRubble, type ActShip, type ActSmoke } from './act';
+import { PIRATE_HITS, PIRATE_RAMS, PirateAct, type ActCtx, type ActRubble, type ActShip, type ActSmoke } from './act';
 
 /** The whole ship fills the screen behind the customers, sailing in and moored alike. */
 const SHIP_W = 1540;
@@ -94,9 +94,10 @@ function makeChunks(scene: Phaser.Scene): void {
   });
 }
 
-/** What comes off the wall at each blow, flying left and down, and what trickles off the ceiling while the room shakes. */
+/** What comes off either wall at each blow, flying into the shop, the dust of the left one, and what trickles off the ceiling while the room shakes. */
 function theRubble(scene: Phaser.Scene, foot: number): ActRubble {
   makeChunks(scene);
+  makeBillow(scene);
   const PER_HIT = 15;
   const bits = PIRATE_HITS.flatMap((hit, h) => Array.from({ length: PER_HIT }, (_, n) => {
     const i = h * PER_HIT + n;
@@ -110,6 +111,28 @@ function theRubble(scene: Phaser.Scene, foot: number): ActRubble {
       spin: (rnd(6) - 0.5) * 12, size: near ? 1.1 + rnd(7) * 0.6 : 0.4 + rnd(7) * 0.6,
     };
   }));
+  // the left wall: a few bricks at the first blows, and half the wall at the one that lets her in
+  const IN = [6, 10, 30];
+  const burst = PIRATE_RAMS.flatMap((hit, h) => Array.from({ length: IN[h] }, (_, n) => {
+    const i = 400 + h * 40 + n;
+    const rnd = (k: number): number => scatter(i, k);
+    const near = h === 2 && n % 4 === 0;
+    const hard = 0.5 + h * 0.25;
+    return {
+      img: scene.add.image(0, 0, `isk_chunk${Math.floor(rnd(8) * 4)}`).setDepth(near ? RUBBLE_NEAR : RUBBLE).setVisible(false),
+      from: hit, late: rnd(1) * 0.12,
+      x: -10 + rnd(2) * 150, y: foot - 250 + rnd(3) * 190,
+      vx: (80 + rnd(4) * 640) * hard, vy: -(100 + rnd(5) * 380) * hard, g: 1000,
+      spin: (rnd(6) - 0.5) * 12, size: near ? 1.1 + rnd(7) * 0.7 : 0.4 + rnd(7) * 0.6,
+    };
+  }));
+  const dust = PIRATE_RAMS.flatMap((hit, h) => Array.from({ length: [3, 4, 11][h] }, (_, n) => {
+    const rnd = (k: number): number => scatter(600 + h * 20 + n, k);
+    return {
+      img: scene.add.image(0, 0, 'isk_billow').setDepth(SMOKE_FRONT).setTint([0xffffff, 0xe3dccf, 0xc4bcae][n % 3]).setVisible(false),
+      from: hit, x: -20 + rnd(1) * 120, y: foot - 40 - rnd(2) * 230, drift: 60 + rnd(3) * (h === 2 ? 260 : 90), size: (h === 2 ? 1.2 : 0.8) + rnd(4) * 0.5, life: h === 2 ? 2 : 1.1,
+    };
+  }));
   const grit = Array.from({ length: 34 }, (_, n) => {
     const rnd = (k: number): number => scatter(n + 200, k);
     return {
@@ -118,7 +141,7 @@ function theRubble(scene: Phaser.Scene, foot: number): ActRubble {
       vx: (rnd(4) - 0.5) * 30, vy: 20 + rnd(5) * 60, g: 620, spin: (rnd(6) - 0.5) * 8, size: 0.14 + rnd(7) * 0.22,
     };
   });
-  const all = [...bits, ...grit];
+  const all = [...bits, ...burst, ...grit];
   return {
     set: (t, sec) => {
       for (const b of all) {
@@ -127,8 +150,13 @@ function theRubble(scene: Phaser.Scene, foot: number): ActRubble {
         b.img.setVisible(s > 0 && y < 800);
         if (b.img.visible) b.img.setPosition(b.x + b.vx * s, y).setRotation(b.spin * s).setScale(b.size);
       }
+      for (const d of dust) {
+        const p = (t - d.from * sec) / d.life;
+        d.img.setVisible(p > 0 && p < 1);
+        if (d.img.visible) d.img.setPosition(d.x + d.drift * (1 - (1 - p) ** 2), d.y - 30 * p).setScale(d.size * (0.5 + 0.7 * p)).setAlpha(Math.min(1, p * 8) * (1 - p));
+      }
     },
-    destroy: () => { for (const b of all) b.img.destroy(); },
+    destroy: () => { for (const b of [...all, ...dust]) b.img.destroy(); },
   };
 }
 
