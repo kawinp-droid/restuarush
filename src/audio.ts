@@ -39,6 +39,9 @@ const SOUNDS = {
   roar: [0.5, 0.05, 75, 0.06, 0.45, 0.45, 2, 1.8, -0.6, 0, 0, 0, 0, 1.2, 4],
   bell: [0.4, 0, 620, 0.01, 0.12, 0.7, 0, 1, 0, 0, 0, 0, 0.3, 0, 30],
   splash: [0.35, 0.1, 240, 0.02, 0.12, 0.4, 4, 0.3, -1, 0, 0, 0, 0, 1.4],
+  // the pirates' ship: the ground shaking as she comes, and her bow going through the wall
+  rumble: [0.55, 0.1, 38, 0.15, 0.5, 0.6, 4, 0.5, 0, 0, 0, 0, 0, 3, 5],
+  crash: [0.6, 0.1, 55, 0, 0.12, 0.6, 4, 1.8, -0.8, 0, 0, 0, 0, 2.2, 0, 0.3],
 } satisfies Record<string, number[]>;
 
 export type SfxName = keyof typeof SOUNDS;

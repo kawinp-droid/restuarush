@@ -151,7 +151,7 @@ export class BranchScene extends Phaser.Scene {
   private rule: BranchBossRule | null = null;
   private row = new BossRow();
   private intro: BossIntro | null = null;
-  /** A shudder through the screen during an entrance (the pirates' ship coming to a stop); set by the act, spent here frame by frame. */
+  /** A shudder through the screen during an entrance (the pirates' ship coming through the wall); set by the act, spent here frame by frame. */
   private quake = 0;
   private outro: { v: OrderView; t: number; speed: number; then: () => void } | null = null;
   private pauseBtn!: Phaser.GameObjects.Container;
@@ -1152,7 +1152,9 @@ export class BranchScene extends Phaser.Scene {
       roarSound: () => isekaiSfx('roar'),
       bellSound: () => isekaiSfx('bell'),
       splashSound: () => isekaiSfx('splash'),
-      shake: () => { this.quake = 1; },
+      rumbleSound: () => sfx('rumble'),
+      crashSound: () => sfx('crash'),
+      shake: (hard: number) => { this.quake = Math.max(this.quake, hard); },
       counterY: this.g.counterY,
     };
     const texts = { title: say('title'), name: say('name'), quote: say('quote'), hint: say('hint'), skip: tx('branch.boss.skip') };
@@ -1166,14 +1168,6 @@ export class BranchScene extends Phaser.Scene {
         now.patience.setVisible(true);
         now.bubble.setVisible(true);
         this.tweens.add({ targets: now.bubble, scale: { from: 0.3, to: SHOW_BUBBLE_SCALE }, duration: 250, ease: 'Back.out' });
-      }
-      if (show.name === 'pirates') {
-        // the crew comes aboard the counter now the ship has moored and her captain is ashore
-        this.syncShow();
-        for (const v of this.orders.values()) {
-          if (v.o.cast?.role === 'crew' && this.fx) this.fx.puff({ x: v.c.x, y: this.g.custY }, `show-${v.o.id}`);
-        }
-        isekaiSfx('bell');
       }
       then();
     };
@@ -1261,7 +1255,7 @@ export class BranchScene extends Phaser.Scene {
       // the intro puts the camera where it wants it every frame, so a shudder is laid over that here
       if (this.quake > 0) {
         const cam = this.cameras.main;
-        const amp = 5 * this.quake;
+        const amp = 9 * this.quake;
         cam.scrollX += (Math.random() * 2 - 1) * amp;
         cam.scrollY += (Math.random() * 2 - 1) * amp;
         this.quake = Math.max(0, this.quake - dt / 0.43);
@@ -1333,7 +1327,7 @@ export class BranchScene extends Phaser.Scene {
             }
             break;
           }
-          // a fed crewman walks out and the next comes aboard: smoke where he stood and where his replacement sits, and the ship's bell
+          // one of the crew sits down, or a fed one walks out and the next takes over: smoke at either seat, and the ship's bell
           if (e.what === 'crew') {
             const at = new Map<number, number>();
             for (const v of this.orders.values()) if (this.inShow(v.o)) at.set(v.o.id, v.c.x);

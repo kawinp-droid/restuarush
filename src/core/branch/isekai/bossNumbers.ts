@@ -17,6 +17,9 @@ export const SHOW_PATIENCE: Record<ShowName, { main: readonly number[]; crew: re
   pirates: { main: [0.8, 0.75, 0.7], crew: [1.4, 1.25, 1.1] },
 };
 
+/** The pirates: seconds between one of the crew sitting down and the next, until their three seats are taken. */
+export const CREW_EVERY = 2.5;
+
 /** Two stars ask for this share of what the boss pays when every dish arrives at once (three stars: 1.5 times as much). */
 export const SHOW_TARGET: Record<ShowName, number> = { ninja: 0.5, slime: 0.5, dragon: 0.5, pirates: 0.5 };
 

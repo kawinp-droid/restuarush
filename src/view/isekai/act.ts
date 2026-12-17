@@ -28,8 +28,10 @@ export interface ActCtx {
   roarSound?: () => void;
   bellSound?: () => void;
   splashSound?: () => void;
-  /** A shudder through the whole screen (the pirates' ship coming to a stop). */
-  shake?: () => void;
+  rumbleSound?: () => void;
+  crashSound?: () => void;
+  /** The whole screen shakes this hard (0..1) for a moment. */
+  shake?: (hard: number) => void;
   /** The counter line on screen (the waterline the pirates' ship moors at). */
   counterY?: number;
 }
@@ -40,6 +42,12 @@ export interface ActShip {
   setPosition(x: number, y: number): unknown;
   /** Nobody aboard any more. */
   empty(): void;
+}
+
+/** Bricks and plaster flying off the wall at every blow, and dust off the ceiling: drawn from the act's clock, `sec` being all of it. */
+export interface ActRubble {
+  set(t: number, sec: number): void;
+  destroy(): void;
 }
 
 /** The bank of smoke on the pirates' deck: how thick it is behind and before whoever walks out of it (0..1). */
@@ -280,15 +288,16 @@ export class DragonAct implements IntroAct {
 
 /** One moment of the pirate captain's entrance, from how far he is through it. */
 export interface PirateFrame {
-  /** How far the ship has glided in, slowing down (0..1). */
+  /** The ship's way from off the left edge to where she stays. */
   sail: number;
-  /** She has stopped: the shudder, the bell and the splash are due. */
-  moor: boolean;
-  /** How thick the smoke is (0..1). */
+  /** Blows her bow has struck against the right wall so far. */
+  hits: number;
+  /** How hard the room shakes. */
+  rumble: number;
   smoke: number;
   /** Everybody has left the ship, behind the smoke. */
   empty: boolean;
-  /** The captain's walk from the deck to the counter. */
+  /** The captain's walk from the wreckage to the middle of the shop. */
   walk: number;
   /** How much of him shows at all, and how much of that is him and not his shadow. */
   shade: number;
@@ -297,22 +306,33 @@ export interface PirateFrame {
   out: boolean;
 }
 
-const PIRATE_MOOR = 0.36;
-const PIRATE_EMPTY = 0.46;
-const PIRATE_WALK = [0.5, 0.88] as const;
+/** She strikes the wall, and is driven a little further in with every blow; `PIRATE_STOP`: she has come to rest. */
+export const PIRATE_HITS = [0.34, 0.4, 0.455, 0.51] as const;
+const PIRATE_STOP = 0.58;
+/** How far along she is at the first blow. */
+const PIRATE_WALL = 0.9;
+const PIRATE_EMPTY = 0.6;
+const PIRATE_WALK = [0.62, 0.9] as const;
 const between = (p: number, from: number, to: number): number => clamp((p - from) / (to - from));
 const soft = (v: number): number => v * v * (3 - 2 * v);
 
 export function pirateFrame(p: number): PirateFrame {
   const q = clamp(p);
+  const hits = PIRATE_HITS.filter((h) => q >= h).length;
+  // each blow drives her in, then she sticks until the next
+  const last = PIRATE_HITS[hits - 1] ?? 0;
+  const next = PIRATE_HITS[hits] ?? PIRATE_STOP;
+  const driven = hits === 0 ? 0 : (hits - 1 + (1 - (1 - between(q, last, next)) ** 2)) / PIRATE_HITS.length;
+  const quake = hits === 0 ? 0.45 * soft(between(q, 0, 0.12)) : 1 - 0.5 * between(q, last, next);
   return {
-    sail: 1 - (1 - between(q, 0, PIRATE_MOOR)) ** 2,
-    moor: q >= PIRATE_MOOR,
-    smoke: soft(between(q, 0.32, 0.45)) * (1 - soft(between(q, 0.8, 1))),
+    sail: hits === 0 ? PIRATE_WALL * between(q, 0.1, PIRATE_HITS[0]) ** 1.15 : q >= PIRATE_STOP ? 1 : PIRATE_WALL + (1 - PIRATE_WALL) * driven,
+    hits,
+    rumble: quake * (1 - soft(between(q, PIRATE_STOP - 0.02, 0.66))),
+    smoke: between(q, PIRATE_HITS[0], PIRATE_STOP) * (1 - soft(between(q, 0.85, 1))),
     empty: q >= PIRATE_EMPTY,
     walk: between(q, ...PIRATE_WALK),
-    shade: soft(between(q, PIRATE_WALK[0], 0.6)),
-    light: soft(between(q, 0.79, 0.92)),
+    shade: soft(between(q, PIRATE_WALK[0], 0.7)),
+    light: soft(between(q, 0.83, 0.94)),
     out: q >= PIRATE_WALK[1],
   };
 }
@@ -323,36 +343,45 @@ const shadowTint = (light: number): number => {
   return (c[0] << 16) | (c[1] << 8) | c[2];
 };
 
-/** The ship glides in with everybody aboard and stops; smoke rolls over her, and out of it walks the captain, a shadow first. */
+/**
+ * The room quakes, the ship comes in with everybody aboard and grinds into the right wall; bricks fly and smoke
+ * piles up until nothing else is left to see, and out of it, to the middle of the shop, walks the captain.
+ */
 export class PirateAct implements IntroAct {
   readonly focus: { x: number; y: number };
-  private moored = false;
+  private hits = 0;
+  private growl = 0;
   private emptied = false;
   private out = false;
 
-  /** `at`: the middle of the ship where she stays. */
-  constructor(private ctx: ActCtx, private ship: ActShip, private smoke: ActSmoke, private at: { x: number; y: number }) {
-    this.focus = { x: ctx.x, y: ctx.y };
+  /** `at`: the middle of the ship where she stays, and of the shop. */
+  constructor(private ctx: ActCtx, private ship: ActShip, private smoke: ActSmoke, private rubble: ActRubble, private at: { x: number; y: number }) {
+    this.focus = { x: at.x, y: ctx.y };
   }
 
   lead(short: boolean): number {
-    return short ? 0.8 : 1.4;
+    return short ? 2.4 : 8.4;
   }
 
-  update(_f: IntroFrame, t: number, short: boolean): void {
+  update(f: IntroFrame, t: number, short: boolean): void {
     const { ctx, ship, at } = this;
-    const fr = pirateFrame(t / ((short ? 0.95 : 2.4) + this.lead(short)));
+    const sec = (short ? 0.95 : 2.4) + this.lead(short);
+    const fr = pirateFrame(t / sec);
     const waterY = ctx.counterY ?? ctx.y + 99;
     ship.setPosition(at.x - ship.displayWidth * (1 - fr.sail), at.y + Math.sin(t * 2.1) * 3 * (1 - fr.walk));
-    if (fr.moor && !this.moored) {
-      this.moored = true;
-      ctx.shake?.();
-      ctx.bellSound?.();
-      ctx.splashSound?.();
+    if (fr.rumble > 0) ctx.shake?.(fr.rumble);
+    if (fr.rumble > 0.1 && t >= this.growl) {
+      this.growl = t + 0.9;
+      ctx.rumbleSound?.();
+    }
+    if (fr.hits > this.hits) {
+      this.hits = fr.hits;
+      ctx.crashSound?.();
       ctx.puffSound?.();
     }
     if (fr.empty) this.leave();
     this.smoke.set(fr.smoke, fr.smoke * (1 - 0.8 * fr.walk), t);
+    this.rubble.set(t, sec);
 
     const body = ctx.who();
     if (fr.out && !this.out) {
@@ -361,11 +390,12 @@ export class PirateAct implements IntroAct {
     }
     if (fr.light >= 1) body?.clearTint();
     else body?.setTint(shadowTint(fr.light));
-    // he comes up from far back on the deck, growing, and dips at every step; his feet stay behind the counter
+    // he comes up from the wreckage on the right, growing, and dips at every step; his feet stay behind the counter
     const size = 0.6 + 0.4 * fr.walk;
-    const step = Math.abs(Math.sin(fr.walk * Math.PI * 4)) * 9;
+    const step = Math.abs(Math.sin(fr.walk * Math.PI * 5)) * 9;
     ctx.c.setScale(size);
-    ctx.c.setX(ctx.x + 190 * (1 - fr.walk));
+    // behind the card he goes to his seat
+    ctx.c.setX(f.card >= 1 ? ctx.x : at.x + 250 * (1 - fr.walk));
     ctx.c.setY((waterY + FOOT) * (1 - size) - step);
     ctx.c.setAlpha(fr.shade);
   }
@@ -382,6 +412,7 @@ export class PirateAct implements IntroAct {
     this.leave();
     this.ship.setPosition(this.at.x, this.at.y);
     this.smoke.destroy();
+    this.rubble.destroy();
     ctx.c.setAlpha(1);
     ctx.c.setScale(1);
     ctx.c.setX(ctx.x);

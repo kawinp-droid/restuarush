@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BossIntro, type BossIntroOpts } from '../bossIntro';
-import { PirateAct, type ActCtx, type ActShip, type ActSmoke } from './act';
+import { PIRATE_HITS, PirateAct, type ActCtx, type ActRubble, type ActShip, type ActSmoke } from './act';
 
 /** The whole ship fills the screen behind the customers, sailing in and moored alike. */
 const SHIP_W = 1540;
@@ -11,6 +11,13 @@ const SHIP_DEPTH = 0.5;
 const SMOKE_BACK = 9.7;
 const SMOKE_FRONT = 10.6;
 const MID = 640;
+/** Rubble flies over the smoke; the ceiling's dust falls before everything behind the counter. */
+const RUBBLE = 10.8;
+/** Pieces that come out towards the camera, over the kitchen. */
+const RUBBLE_NEAR = 26;
+
+/** A fixed scatter: no two frames, and no two entrances, need to agree on a random number. */
+const scatter = (i: number, k: number): number => { const v = Math.sin((i + 1) * 127.1 * k) * 43758.5; return v - Math.floor(v); };
 
 /** One billow: a heap of round puffs, lit from above and darker underneath, soft only at its rim. Made once per game. */
 function makeBillow(scene: Phaser.Scene): void {
@@ -39,14 +46,15 @@ function theSmoke(scene: Phaser.Scene, foot: number): ActSmoke {
   makeBillow(scene);
   const bank = (n: number, rows: number, size: number, depth: number, colors: readonly number[]) => Array.from({ length: n * rows }, (_, i) => {
     const row = Math.floor(i / n);
-    // a fixed scatter: no two frames, and no two entrances, need to agree on a random number
-    const rnd = (k: number): number => { const v = Math.sin((i + 1) * 127.1 * k) * 43758.5; return v - Math.floor(v); };
+    const rnd = (k: number): number => scatter(i, k);
+    const x = MID + (((i % n) + 0.5 + (row % 2) * 0.5) / n - 0.5) * 1760 + (rnd(1) - 0.5) * 60;
     return {
       img: scene.add.image(0, 0, 'isk_billow').setDepth(depth).setTint(colors[i % colors.length]).setAlpha(0),
-      x: MID + (((i % n) + 0.5 + (row % 2) * 0.5) / n - 0.5) * 1760 + (rnd(1) - 0.5) * 60,
+      x,
       y: foot - 70 - (row / Math.max(1, rows - 1)) * 270 + (rnd(2) - 0.5) * 40,
       size: size * (0.85 + rnd(3) * 0.4),
-      late: rnd(4) * 0.35,
+      // it pours out of the hole on the right, from the floor up, and reaches the left last
+      late: Phaser.Math.Clamp((1240 - x) / 1500, 0, 0.6) + (row / rows) * 0.14 + rnd(4) * 0.1,
       turn: rnd(5) * 6.28,
     };
   });
@@ -66,7 +74,65 @@ function theSmoke(scene: Phaser.Scene, foot: number): ActSmoke {
   };
 }
 
-/** The pirate captain's entrance on the shared boss-intro frame: his ship glides in, and he walks out of the smoke on her deck. */
+/** Broken brick, plaster and stone, outlined like the rest of the inn's pictures. Made once per game. */
+function makeChunks(scene: Phaser.Scene): void {
+  if (scene.textures.exists('isk_chunk0')) return;
+  const shapes: [number, number, number[][]][] = [
+    [0xb5563a, 0xd67a55, [[6, 14], [40, 6], [54, 16], [50, 38], [14, 44], [5, 34]]],
+    [0xeadfc8, 0xfff7e6, [[8, 20], [26, 5], [50, 14], [54, 34], [30, 44], [10, 38]]],
+    [0x8d8478, 0xb0a799, [[10, 10], [34, 5], [53, 22], [44, 42], [20, 45], [5, 28]]],
+    [0x9c4630, 0xc2664a, [[5, 18], [30, 8], [44, 20], [36, 42], [12, 40]]],
+  ];
+  shapes.forEach(([dark, light, pts], i) => {
+    const g = scene.make.graphics({}, false);
+    const poly = pts.map(([x, y]) => new Phaser.Geom.Point(x, y));
+    g.fillStyle(dark, 1).fillPoints(poly, true);
+    g.fillStyle(light, 1).fillPoints(pts.map(([x, y]) => new Phaser.Geom.Point(x * 0.72 + 6, y * 0.6 + 5)), true);
+    g.lineStyle(4, 0x2a1822, 1).strokePoints(poly, true, true);
+    g.generateTexture(`isk_chunk${i}`, 60, 50);
+    g.destroy();
+  });
+}
+
+/** What comes off the wall at each blow, flying left and down, and what trickles off the ceiling while the room shakes. */
+function theRubble(scene: Phaser.Scene, foot: number): ActRubble {
+  makeChunks(scene);
+  const PER_HIT = 15;
+  const bits = PIRATE_HITS.flatMap((hit, h) => Array.from({ length: PER_HIT }, (_, n) => {
+    const i = h * PER_HIT + n;
+    const rnd = (k: number): number => scatter(i, k);
+    const near = n % 5 === 0;
+    return {
+      img: scene.add.image(0, 0, `isk_chunk${i % 4}`).setDepth(near ? RUBBLE_NEAR : RUBBLE).setVisible(false),
+      from: hit, late: rnd(1) * 0.25,
+      x: 1090 + h * 40 + rnd(2) * 110, y: foot - 250 + rnd(3) * 190,
+      vx: -(60 + rnd(4) * (near ? 520 : 420)), vy: -(120 + rnd(5) * 360), g: 1000,
+      spin: (rnd(6) - 0.5) * 12, size: near ? 1.1 + rnd(7) * 0.6 : 0.4 + rnd(7) * 0.6,
+    };
+  }));
+  const grit = Array.from({ length: 34 }, (_, n) => {
+    const rnd = (k: number): number => scatter(n + 200, k);
+    return {
+      img: scene.add.image(0, 0, `isk_chunk${n % 3 === 0 ? 2 : 1}`).setDepth(RUBBLE).setVisible(false),
+      from: 0.06 + (n / 34) * 0.46, late: 0, x: 40 + rnd(2) * 1200, y: 40,
+      vx: (rnd(4) - 0.5) * 30, vy: 20 + rnd(5) * 60, g: 620, spin: (rnd(6) - 0.5) * 8, size: 0.14 + rnd(7) * 0.22,
+    };
+  });
+  const all = [...bits, ...grit];
+  return {
+    set: (t, sec) => {
+      for (const b of all) {
+        const s = t - b.from * sec - b.late;
+        const y = b.y + b.vy * s + (b.g * s * s) / 2;
+        b.img.setVisible(s > 0 && y < 800);
+        if (b.img.visible) b.img.setPosition(b.x + b.vx * s, y).setRotation(b.spin * s).setScale(b.size);
+      }
+    },
+    destroy: () => { for (const b of all) b.img.destroy(); },
+  };
+}
+
+/** The pirate captain's entrance on the shared boss-intro frame: his ship comes through the wall, and he walks out of the smoke. */
 export function pirateIntro(
   scene: Phaser.Scene,
   ctx: ActCtx,
@@ -77,7 +143,7 @@ export function pirateIntro(
   const foot = ctx.counterY ?? ctx.y + 99;
   const ship = theShip(scene, foot + 34 - SHIP_H);
   return new BossIntro(scene, {
-    act: new PirateAct(ctx, ship, theSmoke(scene, foot), { x: MID, y: ship.y }),
+    act: new PirateAct(ctx, ship, theSmoke(scene, foot), theRubble(scene, foot), { x: MID, y: ship.y }),
     art: 'br_isekai_boss_captain_in',
     boss: 'pirates',
     texts,

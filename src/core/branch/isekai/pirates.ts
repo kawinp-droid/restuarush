@@ -1,10 +1,12 @@
+import { EPS } from '../../config';
 import { branchDish } from '../data';
 import type { Kitchen } from '../kitchen';
+import { CREW_EVERY } from './bossNumbers';
 import type { BossPlay } from './show';
 import { finishShow, seat, want } from './show';
 
 /**
- * The pirate captain: he moors with three of his crew behind him and seven more waiting their turn.
+ * The pirate captain: he comes ashore and orders alone; his crew follow one at a time until three are seated.
  * He himself wants four meat dishes in a row and is the most impatient man at the counter; once fed
  * he sits full and watches the rest. Crew come one dish at a time from the whole menu, eat, walk out,
  * and the next man takes the seat — never more than three crew seated at once. Total: 4 + 8 = 12 dishes.
@@ -43,10 +45,16 @@ export const pirates: BossPlay = {
     s.captain = 0;
     s.crew = [...CREW];
     seat(k, CAPTAIN_SPOT, 'boss', 'captain', [meatDish(k)]);
-    for (const spot of CREW_SPOTS) {
-      const who = s.crew!.shift()!;
-      seat(k, spot, 'crew', who, [pick(k, k.spec.menu)]);
-    }
+    s.crewIn = CREW_EVERY;
+  },
+  tick(k, dt, out) {
+    const s = k.show!;
+    const spot = CREW_SPOTS.find((x) => !k.orders.some((o) => o.spot === x));
+    if (spot === undefined || !s.crew?.length) return;
+    s.crewIn = (s.crewIn ?? CREW_EVERY) - dt;
+    if (s.crewIn > EPS) return;
+    s.crewIn = CREW_EVERY;
+    out.push({ type: 'show', what: 'crew', orderId: seat(k, spot, 'crew', s.crew.shift()!, [pick(k, k.spec.menu)]).id });
   },
   served(k, o, _dish, out) {
     const s = k.show!;

@@ -37,6 +37,8 @@ export interface BossShow {
   wrong?: string[];
   /** The pirates: his crew still to come aboard, in the order they take a seat. */
   crew?: string[];
+  /** The pirates: seconds until the next of them sits down, while a seat is free. */
+  crewIn?: number;
   /** The pirates: how many of his four meat dishes the captain has eaten so far. */
   captain?: number;
 }

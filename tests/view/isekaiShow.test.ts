@@ -131,22 +131,39 @@ describe('the inn\'s boss levels on screen', () => {
     expect(dragonFrame(1)).toMatchObject({ alpha: 1, lift: 0, fall: true, land: true, shadowAlpha: 0 });
   });
 
-  it('the pirate entrance: the ship glides in, smoke swallows her, and he walks out of it as a shadow first', () => {
-    expect(pirateFrame(0)).toMatchObject({ sail: 0, moor: false, smoke: 0, empty: false, walk: 0, shade: 0, light: 0, out: false });
-    // she stops in the middle, and the smoke is already coming up
-    expect(pirateFrame(0.35).moor).toBe(false);
-    expect(pirateFrame(0.36)).toMatchObject({ sail: 1, moor: true });
-    expect(pirateFrame(0.36).smoke).toBeGreaterThan(0);
-    // nobody sees the crew go: she is empty only once the smoke is at its thickest
-    for (let p = 0; p <= 1; p += 0.01) {
+  it('the pirate entrance: the room quakes, she grinds into the right wall, and only smoke is left to see', () => {
+    expect(pirateFrame(0)).toMatchObject({ sail: 0, hits: 0, rumble: 0, smoke: 0, empty: false, walk: 0, shade: 0, light: 0, out: false });
+    const all = Array.from({ length: 201 }, (_, i) => ({ p: i / 200, ...pirateFrame(i / 200) }));
+    for (let i = 1; i < all.length; i++) {
+      expect(all[i].sail).toBeGreaterThanOrEqual(all[i - 1].sail);
+      expect(all[i].hits).toBeGreaterThanOrEqual(all[i - 1].hits);
+    }
+    const first = all.find((f) => f.hits === 1)!;
+    const moored = all.find((f) => f.sail === 1)!;
+    // the floor trembles before she is there, she strikes short of her mooring and takes several blows to get in
+    expect(pirateFrame(first.p - 0.05).rumble).toBeGreaterThan(0.2);
+    expect(first.sail).toBeLessThan(0.95);
+    expect(moored.hits).toBeGreaterThanOrEqual(4);
+    expect(moored.p - first.p).toBeGreaterThan(0.2);
+    // the smoke starts at the first blow, only ever thickens, and hides her by the time she stops
+    for (const f of all) {
+      if (f.p < first.p) expect(f.smoke).toBe(0);
+      if (f.p >= moored.p && f.p < 0.8) expect(f.smoke).toBe(1);
+      if (f.empty && f.p < 0.8) expect(f.smoke).toBe(1);
+    }
+    expect(pirateFrame((first.p + moored.p) / 2).smoke).toBeGreaterThan(0.2);
+    expect(pirateFrame((first.p + moored.p) / 2).smoke).toBeLessThan(0.8);
+  });
+
+  it('then the captain walks out of the smoke, a shadow first', () => {
+    for (let p = 0; p <= 1; p += 0.005) {
       const f = pirateFrame(p);
-      if (f.empty && p < 0.5) expect(f.smoke).toBe(1);
-      // the captain is never seen before that, and is all shadow for most of his walk
       if (!f.empty) expect(f.shade).toBe(0);
-      if (f.walk < 0.75) expect(f.light).toBe(0);
+      if (f.walk > 0) expect(f.rumble).toBeLessThan(0.3);
+      if (f.walk < 0.7) expect(f.light).toBe(0);
       if (f.out) expect(f.walk).toBe(1);
     }
-    expect(pirateFrame(1)).toMatchObject({ sail: 1, smoke: 0, empty: true, walk: 1, shade: 1, light: 1, out: true });
+    expect(pirateFrame(1)).toMatchObject({ sail: 1, rumble: 0, smoke: 0, empty: true, walk: 1, shade: 1, light: 1, out: true });
   });
 
   it('the captain looks the way he feels, and his crew keep their one picture', () => {

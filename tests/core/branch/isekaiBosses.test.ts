@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { branchDish } from '../../../src/core/branch/data';
-import { SHOW_SECONDS } from '../../../src/core/branch/isekai/bossNumbers';
+import { CREW_EVERY, SHOW_SECONDS } from '../../../src/core/branch/isekai/bossNumbers';
 import { ENDING_SEC, PHASE_SEC } from '../../../src/core/branch/isekai/show';
 import {
   addToPlate, createKitchen, defaultBranchStats, load, moorBoss, patienceFor, roundStars, serve, tickKitchen, type Kitchen, type KitchenEvent, type Order,
@@ -375,27 +375,57 @@ describe('the pirate captain', () => {
   const crew = (k: Kitchen): Order[] => k.orders.filter((o) => o.cast?.role === 'crew');
   const seated = (k: Kitchen): string[] => crew(k).map((o) => o.who.replace('br_isekai_boss_', ''));
 
-  it('moors with three of his crew: he wants meat, they want anything, five more crew behind them', () => {
+  /** The captain has ordered and his first three men have followed him ashore. */
+  const aboard = (seed = 1): Kitchen => {
+    const k = opened(40, seed);
+    run(k, CREW_EVERY * 3 + TICK);
+    return k;
+  };
+
+  it('orders before anybody else: he sits alone at first, wanting meat', () => {
     const k = opened(40);
     expect(MENU).toHaveLength(9);
     expect(MENU).toEqual(expect.arrayContaining(MEAT));
     const cap = captain(k);
+    expect(k.orders).toEqual([cap]);
     expect(cap).toMatchObject({ who: 'br_isekai_boss_captain', spot: 0, cast: { role: 'boss', full: false } });
     expect(cap.dishes).toHaveLength(1);
     expect(MEAT).toContain(cap.dishes[0]);
+    expect(k.show).toMatchObject({ name: 'pirates', total: 12, served: 0, captain: 0, crew: CREW });
+  });
+
+  it('his crew follow one at a time, each with an order, until three are seated', () => {
+    const k = opened(40);
+    for (let n = 1; n <= 3; n++) {
+      expect(shows(run(k, CREW_EVERY - 2 * TICK))).toEqual([]);
+      expect(crew(k)).toHaveLength(n - 1);
+      expect(shows(run(k, 2 * TICK))).toEqual(['crew']);
+      expect(seated(k)).toEqual(CREW.slice(0, n));
+    }
     expect(crew(k).map((o) => o.spot)).toEqual([1, 2, 3]);
-    expect(seated(k)).toEqual(['crew_1', 'crew_2', 'crew_3']);
     for (const o of crew(k)) {
       expect(o.dishes).toHaveLength(1);
       expect(MENU).toContain(o.dishes[0]);
     }
-    expect(k.orders).toHaveLength(4);
-    expect(k.show).toMatchObject({ name: 'pirates', total: 12, served: 0, captain: 0 });
-    expect(k.show!.crew).toEqual(['crew_4', 'crew_5', 'crew_6', 'crew_7', 'crew_8']);
+    expect(shows(run(k, CREW_EVERY * 2))).toEqual([]);
+    expect(k.show!.crew).toEqual(CREW.slice(3));
+  });
+
+  it('a cook who outruns the crew never runs out of them: the rest still come', () => {
+    const k = opened(40);
+    for (let i = 0; i < 4; i++) give(k, captain(k));
+    expect(hungry(k)).toEqual([]);
+    run(k, CREW_EVERY + TICK);
+    give(k, crew(k)[0]);
+    expect(seated(k)).toEqual(['crew_2']);
+    run(k, CREW_EVERY * 2);
+    expect(crew(k)).toHaveLength(3);
+    while (!k.show!.ending) give(k, hungry(k)[0]);
+    expect(k.show).toMatchObject({ served: 12 });
   });
 
   it('is the most impatient man at the counter, while his crew can afford to wait', () => {
-    const k = opened(40);
+    const k = aboard();
     const cap = captain(k);
     expect(cap.patienceMax).toBeCloseTo(patienceFor(k, cap.dishes) * 0.8, 4);
     const [hand] = crew(k);
@@ -403,7 +433,7 @@ describe('the pirate captain', () => {
   });
 
   it('his four dishes are all meat, then he sits full and waits for the rest of the crew', () => {
-    const k = opened(40);
+    const k = aboard();
     const cap = captain(k);
     for (let i = 0; i < 4; i++) {
       const dish = cap.dishes[0];
@@ -420,7 +450,7 @@ describe('the pirate captain', () => {
   });
 
   it('a fed crewman walks out and the next takes his seat, never more than three at the counter', () => {
-    const k = opened(40);
+    const k = aboard();
     const first = crew(k)[0];
     const ev = give(k, first);
     expect(shows(ev)).toEqual(['crew']);
@@ -443,7 +473,7 @@ describe('the pirate captain', () => {
   });
 
   it('captain and crew together: twelve dishes, one bow, and a star', () => {
-    const k = opened(40);
+    const k = aboard();
     let bows = 0;
     let guard = 0;
     while (!k.show!.ending && guard++ < 40) {
@@ -466,7 +496,7 @@ describe('the pirate captain', () => {
     const crewDishes = new Set<string>();
     const captainDishes = new Set<string>();
     for (let seed = 1; seed <= 60; seed++) {
-      const k = opened(40, seed);
+      const k = aboard(seed);
       crewDishes.add(crew(k)[0].dishes[0]);
       captainDishes.add(captain(k).dishes[0]);
       expect(MEAT).toContain(captain(k).dishes[0]);
@@ -476,7 +506,7 @@ describe('the pirate captain', () => {
   });
 
   it('kept waiting, captain and crew sulk on the same dish and neither leaves', () => {
-    const k = opened(40);
+    const k = aboard();
     const cap = captain(k);
     const dish = cap.dishes[0];
     k.combo = 5;
@@ -494,7 +524,7 @@ describe('the pirate captain', () => {
   });
 
   it('time out with crew still hungry: no star, however many coins', () => {
-    const k = opened(40);
+    const k = aboard();
     k.coins = 1e6;
     expect(starsAtEnd(run(k, k.seconds + 1))).toBe(0);
     expect(roundStars(k)).toBe(0);
