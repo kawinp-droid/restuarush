@@ -7,7 +7,7 @@ export const SHOW_OF: Record<BossKind, ShowName> = { sumo: 'ninja', eater: 'slim
 // Data only. Lists hold one value per time the boss has come round; the last one is the floor, for good.
 
 /** Length of the round: this decides who passes. */
-export const SHOW_SECONDS: Record<ShowName, readonly number[]> = { ninja: [75], slime: [75], dragon: [75], pirates: [75] };
+export const SHOW_SECONDS: Record<ShowName, readonly number[]> = { ninja: [65], slime: [35], dragon: [35], pirates: [50] };
 
 /** Patience, as a share of an ordinary order of the same dish. `main` is the boss, `crew` whoever comes along. */
 export const SHOW_PATIENCE: Record<ShowName, { main: readonly number[]; crew: readonly number[] }> = {
@@ -21,7 +21,7 @@ export const SHOW_PATIENCE: Record<ShowName, { main: readonly number[]; crew: re
 export const CREW_EVERY = 2.5;
 
 /** Two stars ask for this share of what the boss pays when every dish arrives at once (three stars: 1.5 times as much). */
-export const SHOW_TARGET: Record<ShowName, number> = { ninja: 0.5, slime: 0.5, dragon: 0.5, pirates: 0.5 };
+export const SHOW_TARGET: Record<ShowName, number> = { ninja: 0.6, slime: 0.65, dragon: 0.6, pirates: 0.5 };
 
 /** What a dish pays, against the price on the menu. */
 export const SHOW_PAY: Record<ShowName, number> = { ninja: 2, slime: 2, dragon: 1, pirates: 2 };
