@@ -46,6 +46,9 @@ export default defineConfig({
         // ~200 pictures in here too (8.5 MB) the download could fail on a phone, and one failed file
         // leaves the old version running for good (v0.2.9 stuck on the update wall).
         globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*.{png,svg}'],
+        // the game's code is one file, past the tool's 2 MiB default since the isekai bosses; left
+        // out of here the game would not open offline, so the build refuses to go on
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // pictures are kept as the game loads them, so play still works offline after one launch;
         // the cache is named per version: redrawn pictures keep their file names, so a shared
         // cache would serve the old art after an update (StaleWhileRevalidate only refreshes it
